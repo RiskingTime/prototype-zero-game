@@ -8,7 +8,7 @@ const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const GameState = preload("res://scripts/game_state.gd")
-const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Gnome", "Dragonborn"]
+const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
 const CLASS_ATTRIBUTES := {
     "Knight": ["Strength"], "Archer": ["Dexterity"], "Cleric": ["Wisdom"],
     "Wizard": ["Intelligence"], "Paladin": ["Strength", "Wisdom"],
@@ -69,7 +69,7 @@ func _run() -> void:
         await ac6_layout_at_1280x800()
     check(completed == 6, "All six acceptance groups reached their final assertion (%d)" % completed)
     if failures == 0:
-        print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 8 ancestries and 10 classes "
+        print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 6 ancestries and 10 classes "
             + "single-select, choices survive Back/Next, Dwarf Scout reaches Camp, 6 destinations "
             + "return to Camp, fresh New Game after a finished and an abandoned character, "
             + "layout at 1280x800.")
@@ -101,12 +101,12 @@ func ac1_new_game_opens_creator() -> bool:
     return opened
 
 
-# --- AC2: all eight ancestries and ten classes reachable; one of each selected -------------
+# --- AC2: all six ancestries and ten classes reachable; one of each selected -------------
 
 func ac2_single_select_ancestry_and_class() -> void:
     var c = current_scene
     var values: Array = c.option_values("ancestry")
-    check(values == ANCESTRIES, "Exactly the eight ancestries, in order: " + str(values))
+    check(values == ANCESTRIES, "Exactly the six ancestries, in order: " + str(values))
     for ancestry in ANCESTRIES:
         await click(c.option_button("ancestry", ancestry))
         check(pressed_values(c, "ancestry") == [ancestry], "Only %s selected" % ancestry)

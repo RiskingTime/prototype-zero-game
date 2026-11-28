@@ -318,7 +318,7 @@ func _build_identity_page(parent: Control) -> Control:
     random.pressed.connect(randomize_name)
     name_row.add_child(random)
 
-    _option_grid(_section(page, "Ancestry"), "ancestry", 4)
+    _option_grid(_section(page, "Ancestry"), "ancestry", 3)
 
     _option_grid(_section(page, "Gender"), "gender", 2)
     for value in Options.GENDERS:
