@@ -1,4 +1,18 @@
-# Prototype Zero — Godot 4-vs-4 encounter playtest
+# Prototype Zero — Godot playtest
+
+## This build: character creation and camp (Stage 6)
+
+1. Extract the Windows build ZIP and keep `PrototypeZero.exe`, `PrototypeZero.pck` and `BUILD.txt` together.
+2. Open `PrototypeZero.exe` and select **New Game** at the gate. The character creator opens. The build appears at the bottom of the screen, for example `Build 1a2b3c4`.
+3. Step 1, Identity and form: type a name or press **Random name**, then choose an ancestry, the male or female symbol, a frame and a build. The summary on the left updates with each choice.
+4. Press **Next** for Face and hair, then Marks and adornment, then Class. **Back** returns to earlier steps without losing choices.
+5. Choose a class. Its key attributes are highlighted. **Finish** is enabled once the character has a name, ancestry, gender and class.
+6. Camp shows your character's name, ancestry and class. Each of the six buttons opens a placeholder page with **Back to Camp**.
+7. Close the window to exit. Selecting **New Game** again starts a new, blank character.
+
+Portraits, sprites, attribute scores, camp services and missions come in later stages. The 4-vs-4 battle below is not reachable from the menu in this build; it returns when missions launch it from Town Square.
+
+## 4-vs-4 encounter
 
 This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard and Cleric against a Sword Brute, Light Melee, Bowman and Enemy Mage. The units use candidate character art that is not yet approved. The panels keep the combat names, so the Ogre is the Sword Brute, the Rampart Sentry is the Light Melee and the Ash Examiner is the Enemy Mage. HTML v0.13 is the rules reference.
 
