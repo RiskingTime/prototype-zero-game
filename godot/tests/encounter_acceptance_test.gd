@@ -69,16 +69,11 @@ func _run() -> void:
         quit(1)
         return
     rules_script = load(RULES_PATH)
-    change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+    # Stage 6: New Game now opens character creation (character_creation_acceptance_test.gd).
+    # The battle has no menu route until the mission stage, so open encounter.tscn directly.
+    change_scene_to_file(SCENE_PATH)
     await scene_changed
-    var new_game := current_scene.get_node_or_null("Artwork/NewGame") as Button
-    if new_game == null:
-        printerr("ENCOUNTER ACCEPTANCE FAILED: New Game missing from opening menu.")
-        quit(1)
-        return
-    new_game.pressed.emit()
-    await scene_changed
-    check(current_scene.scene_file_path == SCENE_PATH, "New Game launches encounter.tscn")
+    check(current_scene.scene_file_path == SCENE_PATH, "encounter.tscn opens as the current scene")
     unload_current_scene()
     roster_and_turns()
     movement()
