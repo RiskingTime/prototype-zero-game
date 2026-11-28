@@ -43,6 +43,7 @@ var _active_label: Label
 var _action_bar: HBoxContainer
 var _preview_label: Label
 var _log_label: Label
+var _camp_button: Button
 var _end_button: Button
 var _action_bar_key := ""
 
@@ -501,6 +502,9 @@ func _build_encounter_hud() -> void:
     controls.add_child(spacer)
     _end_button = _button(controls, "End turn", end_player_turn)
     _end_button.name = "EndTurn"
+    _camp_button = _button(controls, "Return to Camp", _return_to_camp)
+    _camp_button.name = "ReturnToCamp"
+    _camp_button.focus_mode = Control.FOCUS_ALL
     var restart := _button(controls, "Restart (same seed)", restart_same_seed)
     restart.name = "Restart"
     var fresh := _button(controls, "New battle", func() -> void: new_battle())
@@ -517,6 +521,13 @@ func _build_encounter_hud() -> void:
     _log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _log_label.clip_text = true
     _log_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+func _return_to_camp() -> void:
+    if not battle.outcome.is_empty():
+        var result := get_tree().change_scene_to_file("res://scenes/camp.tscn")
+        if result != OK:
+            _active_label.text = "Camp could not be opened. Try Return to Camp again."
 
 
 func _button(parent: Node, text: String, callback: Callable) -> Button:
@@ -568,8 +579,11 @@ func _refresh_hud() -> void:
 
     var actor = battle.active
     _refresh_action_bar()
-    if not battle.outcome.is_empty():
-        _active_label.text = "%s. Restart with the same seed or start a new battle." % battle.outcome
+    var finished := not battle.outcome.is_empty()
+    _end_button.visible = not finished
+    _camp_button.visible = finished
+    if finished:
+        _active_label.text = "Battle complete. Return to Camp when ready."
     elif _hero_turn():
         _active_label.text = "%s · %d/3 AP%s" % [
             actor.name, actor.ap, " · Slowed" if battle.is_slowed(actor) else ""]

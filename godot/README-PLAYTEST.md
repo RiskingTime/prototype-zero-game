@@ -22,7 +22,7 @@ This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard 
 4. Choose an action with the buttons at the bottom or keys 1–4. Legal targets are outlined. Hover over a target to see the hit chance, roll mode, AP cost and dice, then click the unit to act.
 5. The Wizard has Arcane Dart, Arcane Bolt, Force Push and Slow. The Cleric's Healing Light targets the Cleric or an ally, once per round.
 6. A hero's turn ends at 0 AP or with **End turn**. Enemies then act on their own.
-7. Play to victory or defeat. **Restart (same seed)** replays the same battle; **New battle** picks a new seed. Esc quits.
+7. After victory or defeat, select **Return to Camp** to see your character and choose another mission in Town Square. **Restart (same seed)** replays the same battle; **New battle** picks a new seed. Esc quits.
 
 When reporting an issue, include a screenshot showing the seed and build line. An official release requires a successful Windows playtest.
 

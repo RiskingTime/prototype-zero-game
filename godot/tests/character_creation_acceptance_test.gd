@@ -246,16 +246,34 @@ func ac5_destinations_and_fresh_game() -> void:
         check(GameState.character == before, "Character record unchanged after " + destination)
         check(HERO_NAME in visible_text(camp), "Camp still shows the character after " + destination)
 
-    await click(camp.destination_button("Town Square"))
-    var board = camp.find_child("MissionBoard", true, false)
-    var launch: Button = board.get_node("StartMission")
-    check(launch.disabled, "Select a mission before starting")
-    await click(board.get_node("Mossgate"))
-    check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
-        "Selecting Trouble at Mossgate displays the objective and enables Start mission")
-    await click(launch)
-    check(await wait_for_scene("res://scenes/encounter.tscn"), "Start mission opens the battlefield")
-    check(GameState.character == before, "Entering battle preserves the created character")
+    # Complete two missions in succession, one with each possible outcome.
+    for defeated_team in ["enemy", "hero"]:
+        camp = current_scene
+        await click(camp.destination_button("Town Square"))
+        var board = camp.find_child("MissionBoard", true, false)
+        var launch: Button = board.get_node("StartMission")
+        check(launch.disabled, "Select a mission before starting")
+        await click(board.get_node("Mossgate"))
+        check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
+            "Selecting Trouble at Mossgate displays the objective and enables Start mission")
+        await click(launch)
+        check(await wait_for_scene("res://scenes/encounter.tscn"), "Start mission opens the battlefield")
+        check(GameState.character == before, "Entering battle preserves the created character")
+        var encounter = current_scene
+        var return_button: Button = encounter.find_child("ReturnToCamp", true, false)
+        check(not return_button.is_visible_in_tree(), "Camp action hidden during combat")
+        for unit in encounter.battle.living(defeated_team):
+            unit.hp = 0
+        encounter.battle._check_outcome()
+        encounter._refresh()
+        await process_frame
+        var outcome := "Victory" if defeated_team == "enemy" else "Defeat"
+        check(encounter.battle.outcome == outcome, "Battle resolved as " + outcome)
+        await click(return_button)
+        check(await wait_for_scene(CAMP), outcome + " returns to Camp")
+        check(GameState.character == before and HERO_NAME in visible_text(current_scene),
+            "Camp retains the same character after " + outcome)
+
 
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
