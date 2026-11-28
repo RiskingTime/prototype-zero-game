@@ -32,13 +32,16 @@ var _summary_values := {}   # field -> Label
 var _name_edit: LineEdit
 var _summary_name: Label
 var _summary_attributes: Label
+var _summary_scores: Label
 var _step_label: Label
 var _back_button: Button
 var _next_button: Button
 var _hint_label: Label
 var _class_heading: Label
 var _class_attributes: Label
-var _attribute_chips := {}  # attribute code -> Label
+var _attribute_chips := {}  # attribute code -> name Label
+var _score_labels := {}     # attribute code -> score Label
+var _modifier_labels := {}  # attribute code -> modifier Label
 
 
 func _ready() -> void:
@@ -92,6 +95,7 @@ func summary_text() -> String:
     for field in _summary_values:
         bits.append("%s: %s" % [Options.FIELD_LABELS[field], _summary_values[field].text])
     bits.append("Key attributes: " + _summary_attributes.text)
+    bits.append("Scores: " + _summary_scores.text)
     return "\n".join(bits)
 
 
@@ -238,6 +242,7 @@ func _build_summary(parent: Control) -> void:
         _summary_values[field] = _summary_row(grid, Options.FIELD_LABELS[field])
     _summary_attributes = _summary_row(grid, "Key attributes")
     _summary_attributes.name = "SummaryAttributes"
+    _summary_scores = _summary_row(grid, "Scores")
 
 
 func _summary_row(grid: GridContainer, caption: String) -> Label:
@@ -366,17 +371,33 @@ func _build_class_page(parent: Control) -> Control:
     _class_attributes = MenuTheme.label(rows, "", 17)
     _class_attributes.name = "ClassAttributes"
     _class_attributes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    var chips := HBoxContainer.new()
-    chips.name = "AttributeChips"
-    chips.add_theme_constant_override("separation", 18)
-    rows.add_child(chips)
+    var scores := GridContainer.new()
+    scores.name = "AttributeScores"
+    scores.columns = Options.ATTRIBUTE_ORDER.size()
+    scores.add_theme_constant_override("h_separation", 28)
+    rows.add_child(scores)
     for code in Options.ATTRIBUTE_ORDER:
-        var chip := MenuTheme.label(chips, Options.ATTRIBUTE_NAMES[code], 16, MenuTheme.MUTED)
-        chip.name = code
+        var cell := VBoxContainer.new()
+        cell.name = code
+        cell.add_theme_constant_override("separation", 0)
+        scores.add_child(cell)
+        var chip := MenuTheme.label(cell, Options.ATTRIBUTE_NAMES[code], 16, MenuTheme.MUTED)
+        chip.name = "Name"
+        chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         _attribute_chips[code] = chip
+        var score := MenuTheme.label(cell, "—", 30)
+        score.name = "Score"
+        score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _score_labels[code] = score
+        var mod := MenuTheme.label(cell, "", 15, MenuTheme.MUTED)
+        mod.name = "Modifier"
+        mod.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _modifier_labels[code] = mod
     var note := MenuTheme.label(rows,
-        "Constitution is the fifth attribute. Attribute scores are set in a later stage.",
+        "Provisional class presets: %d points in total, modifier = score − 5. Ancestry does not change them." \
+            % Options.ATTRIBUTE_TOTAL,
         14, MenuTheme.MUTED)
+    note.name = "ScoresNote"
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     return page
 
@@ -426,12 +447,22 @@ func _refresh() -> void:
     for code in key:
         names.append(Options.ATTRIBUTE_NAMES[code])
     _summary_attributes.text = ", ".join(names) if not names.is_empty() else "—"
+    var scores := Options.starting_scores(class_id)
+    _summary_scores.text = Options.scores_text(scores) if not scores.is_empty() else "—"
     _class_heading.text = class_id if not class_id.is_empty() else "Choose a class"
     _class_attributes.text = ("Key attributes: " + Options.key_attribute_text(class_id)) \
         if not class_id.is_empty() else "Each class has one or two key attributes."
     for code in _attribute_chips:
-        _attribute_chips[code].add_theme_color_override("font_color",
-            MenuTheme.ACCENT if code in key else MenuTheme.MUTED)
+        var colour := MenuTheme.ACCENT if code in key else MenuTheme.MUTED
+        _attribute_chips[code].add_theme_color_override("font_color", colour)
+        _score_labels[code].add_theme_color_override("font_color",
+            MenuTheme.ACCENT if code in key else MenuTheme.TEXT)
+        if scores.has(code):
+            _score_labels[code].text = str(scores[code])
+            _modifier_labels[code].text = "modifier " + Options.modifier_text(scores[code])
+        else:
+            _score_labels[code].text = "—"
+            _modifier_labels[code].text = ""
 
     _step_label.text = "Step %d of %d · %s" % [_step + 1, STEPS.size(), STEPS[_step].title]
     _back_button.text = "Back to title" if _step == 0 else "Back"
