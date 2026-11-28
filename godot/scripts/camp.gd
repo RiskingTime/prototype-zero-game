@@ -193,6 +193,7 @@ func _show_character() -> void:
         "Class: " + record["class"],
         "Gender: " + record["gender"],
         "Key attributes: " + ", ".join(names),
+        "Scores: " + Options.scores_text(record.get("attributes", {})),
         "Frame: %s · Build: %s" % [record["frame"], record["build"]],
         "Complexion: " + record["complexion"],
         "Hair: " + record["hair"],

@@ -8,7 +8,8 @@ const Options = preload("res://scripts/character_options.gd")
 
 # The character being built in the creator. Empty until a game starts.
 static var draft: Dictionary = {}
-# The finished character record. Empty until the creator's Finish is pressed.
+# The finished character record. Empty until the creator's Finish is pressed. Holds the
+# draft fields plus "key_attributes" (codes) and "attributes" (code -> starting score).
 static var character: Dictionary = {}
 
 
@@ -33,6 +34,7 @@ static func finish_draft() -> Dictionary:
     var record := draft.duplicate(true)
     record["name"] = str(record["name"]).strip_edges()
     record["key_attributes"] = Options.key_attributes(record["class"]).duplicate()
+    record["attributes"] = Options.starting_scores(record["class"])
     character = record
     # The draft is used up; reopening the creator starts from the defaults.
     draft = {}
