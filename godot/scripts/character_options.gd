@@ -12,7 +12,7 @@ const ATTRIBUTE_NAMES := {
 }
 const ATTRIBUTE_ORDER := ["STR", "DEX", "CON", "INT", "WIS"]
 
-const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Halfling", "Dragonborn"]
+const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Gnome", "Dragonborn"]
 const GENDERS := ["Male", "Female"]
 const FRAMES := ["Slender", "Medium", "Broad"]
 const BUILDS := ["Lean", "Average", "Athletic", "Stocky"]

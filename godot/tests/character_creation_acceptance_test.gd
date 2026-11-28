@@ -8,7 +8,7 @@ const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const GameState = preload("res://scripts/game_state.gd")
-const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Halfling", "Dragonborn"]
+const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Gnome", "Dragonborn"]
 const CLASS_ATTRIBUTES := {
     "Knight": ["Strength"], "Archer": ["Dexterity"], "Cleric": ["Wisdom"],
     "Wizard": ["Intelligence"], "Paladin": ["Strength", "Wisdom"],

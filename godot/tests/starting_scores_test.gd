@@ -23,7 +23,7 @@ const EXPECTED := {
     "Mage": [7, 3, 5, 7, 3],
     "Sorcerer": [2, 5, 4, 7, 7],
 }
-const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Halfling", "Dragonborn"]
+const ANCESTRIES := ["Human", "Elf", "Dwarf", "Tiefling", "Ogre", "Goblin", "Gnome", "Dragonborn"]
 const HERO_NAME := "Brannoc Ashby"
 
 var failures := 0
