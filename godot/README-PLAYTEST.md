@@ -12,12 +12,12 @@
 
 Portraits, sprites, attribute scores, camp services and missions come in later stages. The 4-vs-4 battle below is not reachable from the menu in this build; it returns when missions launch it from Town Square.
 
-## 4-vs-4 encounter
+## 4-vs-4 encounter (not reachable in this build)
 
 This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard and Cleric against a Sword Brute, Light Melee, Bowman and Enemy Mage. The units use candidate character art that is not yet approved. The panels keep the combat names, so the Ogre is the Sword Brute, the Rampart Sentry is the Light Melee and the Ash Examiner is the Enemy Mage. HTML v0.13 is the rules reference.
 
 1. Extract the Windows build ZIP and keep `PrototypeZero.exe`, `PrototypeZero.pck` and `BUILD.txt` together.
-2. Open `PrototypeZero.exe` and select **New Game** at the gate. Check that the build and seed appear under the turn order at the top, for example `Seed 123456 · Build 1a2b3c4`.
+2. In this Stage 6 build the battle can't be opened: **New Game** opens the character creator, and the battle returns when missions launch it from Town Square in a later stage. When the battle opens, check that the build and seed appear under the turn order at the top, for example `Seed 123456 · Build 1a2b3c4`.
 3. Units act in initiative order, shown at the top. On a hero's turn its reachable tiles are coloured by AP cost: green 1 AP, amber 2 AP, red 3 AP. Click a coloured tile to move.
 4. Choose an action with the buttons at the bottom or keys 1–4. Legal targets are outlined. Hover over a target to see the hit chance, roll mode, AP cost and dice, then click the unit to act.
 5. The Wizard has Arcane Dart, Arcane Bolt, Force Push and Slow. The Cleric's Healing Light targets the Cleric or an ally, once per round.
@@ -28,7 +28,7 @@ When reporting an issue, include a screenshot showing the seed and build line. A
 
 ## Battlefield views
 
-A normal launch shows the battle over the Mossgate painting. Two development views are available in the same build:
+These views change only the battle, which this Stage 6 build can't open, so the options below have no visible effect until missions launch the battle. When the battle opens, it is shown over the Mossgate painting by default. Two development views are available in the same build:
 
 - **Registration guide** (`--backdrop=guide`): shows how the board lines up with painted scenery. The build line ends with `· Guide backdrop`.
 - **Tiled board** (`--backdrop=tiles`): the original tiles, without the painting. The build line ends with `· Tiled board`.
@@ -37,7 +37,7 @@ To open one:
 
 1. Open the extracted folder.
 2. Right-click an empty area and choose **Open in Terminal**. On Windows 10, hold Shift, right-click and choose **Open PowerShell window here**.
-3. Run `.\PrototypeZero.exe --backdrop=guide` (or `--backdrop=tiles`), then select **New Game** at the gate.
+3. Run `.\PrototypeZero.exe --backdrop=guide` (or `--backdrop=tiles`). The view appears when the battle opens; in this Stage 6 build **New Game** opens the character creator instead.
 4. Include the build line in screenshots.
 
 To launch a view by double-clicking instead, create a shortcut to `PrototypeZero.exe` and add ` --backdrop=guide` or ` --backdrop=tiles` to the end of the shortcut's **Target**.

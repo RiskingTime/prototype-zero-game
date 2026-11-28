@@ -31,6 +31,12 @@ const STEP_OF := {
     "name": 0, "ancestry": 0, "gender": 0, "frame": 0, "build": 0,
     "complexion": 1, "hair": 1, "beard": 1, "marking": 2, "class": 3,
 }
+# Appearance a fresh draft starts with, and the unfinished character abandoned in AC5.
+const DEFAULT_APPEARANCE := {
+    "frame": "Medium", "build": "Average", "complexion": "Olive", "hair": "Cropped",
+    "beard": "None", "marking": "None",
+}
+const ABANDONED_NAME := "Unfinished Wren"
 # Opening-screen button rectangle (anchors) that lines up with the painted New Game label.
 const NEW_GAME_ANCHORS := [0.028, 0.454167, 0.224, 0.522917]
 
@@ -65,7 +71,8 @@ func _run() -> void:
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 8 ancestries and 10 classes "
             + "single-select, choices survive Back/Next, Dwarf Scout reaches Camp, 6 destinations "
-            + "return to Camp, fresh New Game, layout at 1280x800.")
+            + "return to Camp, fresh New Game after a finished and an abandoned character, "
+            + "layout at 1280x800.")
     quit(0 if failures == 0 else 1)
 
 
@@ -213,6 +220,7 @@ func ac4_finish_as_dwarf_scout() -> bool:
 
 
 # --- AC5: open a destination and return; record survives; fresh New Game has no leaks -------
+# Checked twice: after a finished character, and after an unfinished one left by Back to title.
 
 func ac5_destinations_and_fresh_game() -> void:
     var camp = current_scene
@@ -255,6 +263,33 @@ func ac5_destinations_and_fresh_game() -> void:
         check(line_with(summary, caption + ":") == caption + ": —",
             "No leaked %s in the new summary: %s" % [caption, line_with(summary, caption + ":")])
     check(not HERO_NAME in all_steps, "Previous name does not appear in the new draft")
+
+    # Start a character, change its name, ancestry and hair, abandon it through Back to title,
+    # then start again with New Game. Nothing from the unfinished character may carry over.
+    while c.current_step() > 0:
+        await click(c.back_button())
+    await click(c.name_field())
+    await type_text(ABANDONED_NAME)
+    await click(c.option_button("ancestry", "Elf"))
+    await click(c.next_button())
+    await click(c.option_button("hair", "Topknot"))
+    check(c.draft()["name"] == ABANDONED_NAME and c.draft()["ancestry"] == "Elf"
+        and c.draft()["hair"] == "Topknot" and ABANDONED_NAME in c.summary_text(),
+        "Unfinished character has the typed name, Elf and Topknot")
+    await click(c.back_button())
+    check(c.current_step() == 0 and c.back_button().text == "Back to title",
+        "Step 1 offers Back to title")
+    await click(c.back_button())
+    check(await wait_for_scene(OPENING), "Back to title leaves the unfinished character")
+    await click(current_scene.get_node("Artwork/NewGame"))
+    check(await wait_for_scene(CREATOR), "New Game after abandoning opens the creator")
+    c = current_scene
+    check_fresh(c, "New Game after abandoning")
+    check(c.draft()["hair"] == DEFAULT_APPEARANCE["hair"]
+        and pressed_values(c, "hair") == [DEFAULT_APPEARANCE["hair"]],
+        "Hair is back to the default, not Topknot")
+    check(pressed_values(c, "ancestry").is_empty() and not ABANDONED_NAME in visible_text(c),
+        "Abandoned name and Elf do not carry over")
     completed += 1
 
 
@@ -362,8 +397,10 @@ func check_fresh(c, label: String) -> void:
     check(d["name"] == "" and c.name_field().text == "", label + ": name is blank")
     for field in ["ancestry", "gender", "class"]:
         check(d[field] == "" and pressed_values(c, field).is_empty(), label + ": no " + field)
-    for field in ["frame", "build", "complexion", "hair", "beard", "marking"]:
-        check(pressed_values(c, field) == [d[field]], label + ": one default " + field)
+    for field in DEFAULT_APPEARANCE:
+        check(d[field] == DEFAULT_APPEARANCE[field]
+            and pressed_values(c, field) == [DEFAULT_APPEARANCE[field]],
+            "%s: %s is the default %s" % [label, field, DEFAULT_APPEARANCE[field]])
     check(c.summary_text().begins_with("Unnamed"), label + ": summary starts unnamed")
 
 
