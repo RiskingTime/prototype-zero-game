@@ -246,6 +246,17 @@ func ac5_destinations_and_fresh_game() -> void:
         check(GameState.character == before, "Character record unchanged after " + destination)
         check(HERO_NAME in visible_text(camp), "Camp still shows the character after " + destination)
 
+    await click(camp.destination_button("Town Square"))
+    var board = camp.find_child("MissionBoard", true, false)
+    var launch: Button = board.get_node("StartMission")
+    check(launch.disabled, "Select a mission before starting")
+    await click(board.get_node("Mossgate"))
+    check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
+        "Selecting Trouble at Mossgate displays the objective and enables Start mission")
+    await click(launch)
+    check(await wait_for_scene("res://scenes/encounter.tscn"), "Start mission opens the battlefield")
+    check(GameState.character == before, "Entering battle preserves the created character")
+
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
     await click(current_scene.get_node("Artwork/NewGame"))
