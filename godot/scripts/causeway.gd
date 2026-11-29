@@ -33,7 +33,7 @@ func _centre_on(cell: Vector2i) -> void:
 func _set_focus(point: Vector3) -> void:
     focus = point.clamp(cell_to_world(Vector2i.ZERO), cell_to_world(layout.size - Vector2i.ONE))
     get_camera().position = camera_origin + focus
-    _set_hover(_cell_under(get_viewport().get_mouse_position()))
+    _set_hover(_cell_under(get_viewport().get_mouse_position(), Input.is_key_pressed(KEY_SHIFT)))
 
 
 # Convert screen-relative pan to ground-plane travel at the current camera angle.
@@ -101,7 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
         left_held = true
         dragging = false
         press_position = event.position
-        press_cell = _cell_under(event.position)
+        press_cell = _cell_under(event.position, event.shift_pressed)
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and event.keycode == KEY_F:

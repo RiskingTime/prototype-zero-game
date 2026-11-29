@@ -228,7 +228,9 @@ func _enemy_step() -> void:
 # --- Input -----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed and not event.echo:
+    if event is InputEventKey and event.keycode == KEY_SHIFT:
+        _set_hover(_cell_under(get_viewport().get_mouse_position(), event.pressed))
+    elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:
             get_tree().quit()
         elif event.keycode >= KEY_1 and event.keycode <= KEY_4 and _hero_turn():
@@ -237,13 +239,15 @@ func _unhandled_input(event: InputEvent) -> void:
             if index < actions.size():
                 select_action(actions[index])
     elif event is InputEventMouseMotion:
-        _set_hover(_cell_under(event.position))
+        _set_hover(_cell_under(event.position, event.shift_pressed))
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        play_cell(_cell_under(event.position))
+        play_cell(_cell_under(event.position, event.shift_pressed))
 
 
 # The cell of the unit under the cursor (nearest to the camera wins), or else the ground cell.
-func _cell_under(screen_position: Vector2) -> Vector2i:
+func _cell_under(screen_position: Vector2, exact_tile := false) -> Vector2i:
+    if exact_tile:
+        return screen_to_cell(screen_position)
     var camera := get_camera()
     var origin := camera.project_ray_origin(screen_position)
     var direction := camera.project_ray_normal(screen_position)
@@ -636,6 +640,9 @@ func _refresh_preview() -> void:
         _preview_label.text = _hint
     elif on_board:
         _preview_label.text = preview_for(_hover_cell)
+        var ground := screen_to_cell(get_viewport().get_mouse_position())
+        if ground != _hover_cell and layout.contains(ground):
+            _preview_label.text += "  ·  Shift+click for tile (%d, %d)" % [ground.x, ground.y]
     else:
         _preview_label.text = ""
 

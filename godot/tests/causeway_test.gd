@@ -20,6 +20,8 @@ func _verify() -> void:
     root.add_child(scene)
     await process_frame
     var rules = scene.battle
+    check_obscured_tile(scene)
+    scene.restart_same_seed()
     check_left_drag(scene)
     scene.restart_same_seed()
     var map = scene.layout
@@ -81,11 +83,12 @@ func _verify() -> void:
         print("CAUSEWAY TEST PASSED")
     quit(1 if failures else 0)
 
-func left_button(point: Vector2, down: bool) -> void:
+func left_button(point: Vector2, down: bool, exact_tile := false) -> void:
     var event := InputEventMouseButton.new()
     event.position = point
     event.global_position = point
     event.button_index = MOUSE_BUTTON_LEFT
+    event.shift_pressed = exact_tile
     event.pressed = down
     event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
     root.push_input(event, true)
@@ -117,3 +120,25 @@ func check_left_drag(scene) -> void:
     check(knight.cell == start, "Press waits for release")
     left_button(screen + Vector2(1, 1), false)
     check(knight.cell == dest and knight.ap == ap - 1, "Short click still moves once")
+
+func check_obscured_tile(scene) -> void:
+    var rules = scene.battle
+    var knight = rules.unit("K")
+    var ogre = rules.unit("S")
+    var rear = rules.unit("L")
+    ogre.cell = Vector2i(5, 5)
+    var dest := Vector2i(4, 4)
+    rules.active = knight
+    scene._turn_changed()
+    var screen: Vector2 = scene.get_camera().unproject_position(scene.cell_to_world(dest))
+    check(scene._cell_under(screen) == ogre.cell, "Ogre intercepts the ordinary torso click")
+    check(scene._cell_under(screen, true) == dest, "Exact tile picks the ground behind the ogre")
+    rear.cell = dest
+    scene._refresh()
+    check(rules.unit_at(scene._cell_under(screen, true)) == rear, "Exact tile selects rear occupant")
+    rear.cell = Vector2i(8, 4)
+    scene._refresh()
+    var ap: int = knight.ap
+    left_button(screen, true, true)
+    left_button(screen, false, true)
+    check(knight.cell == dest and knight.ap == ap - 1, "Shift-click moves to the obscured tile once")
