@@ -87,14 +87,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/itch build/templates
-          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-          if [[ ! -s "$templates/web_nothreads_release.zip" || ! -s "$templates/web_nothreads_debug.zip" ]]; then
-            curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o build/templates.tpz
-            unzip -j build/templates.tpz 'templates/web_nothreads_*.zip' -d build/templates
-          else
-            cp "$templates"/web_nothreads_{debug,release}.zip build/templates/
-          fi
+          mkdir -p build/itch
           godot --headless --path godot --export-release Web "$GITHUB_WORKSPACE/build/itch/index.html"
           for file in index.html index.js index.wasm index.pck; do test -s "build/itch/$file"; done
           cp build/windows/BUILD.txt build/itch/BUILD.txt
