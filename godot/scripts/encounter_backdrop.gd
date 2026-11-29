@@ -100,3 +100,13 @@ func _fit_header_panel() -> void:
     var rect := Rect2(header.position, header.size).grow(6)
     backing.position = rect.position
     backing.size = rect.size
+
+
+func _zoom_camera(steps: float) -> void:
+    super._zoom_camera(steps)
+    var art := get_node_or_null("Backdrop/Art") as TextureRect
+    if art != null:
+        # The painted canvas already shows the entire gate at the starting size.
+        get_camera().size = minf(get_camera().size, DEFAULT_CAMERA_SIZE)
+        art.pivot_offset = get_camera().unproject_position(Vector3.ZERO) - art.position
+        art.scale = Vector2.ONE * DEFAULT_CAMERA_SIZE / get_camera().size

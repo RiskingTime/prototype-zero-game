@@ -23,6 +23,8 @@ func _verify() -> void:
     var rules = scene.battle
     check_obscured_tile(scene)
     scene.restart_same_seed()
+    check_washout_route(scene)
+    scene.restart_same_seed()
     check_left_drag(scene)
     scene.restart_same_seed()
     var map = scene.layout
@@ -43,8 +45,12 @@ func _verify() -> void:
     wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
     wheel.pressed = true
     var start_focus: Vector3 = scene.focus
+    var start_size := camera.size
     scene._unhandled_input(wheel)
-    check(not scene.focus.is_equal_approx(start_focus), "Scroll pans camera")
+    check(scene.focus.is_equal_approx(start_focus) and camera.size > start_size, "Wheel down widens view in place")
+    wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+    scene._unhandled_input(wheel)
+    check(is_equal_approx(camera.size, start_size), "Wheel up restores magnification")
     rules.active = bowman
     var centre := InputEventKey.new()
     centre.keycode = KEY_F
@@ -164,3 +170,23 @@ func check_landscape(scene) -> void:
                 check(hit is Vector3 and absf(hit.x) < floor_mesh.mesh.size.x/2
                     and absf(hit.z) < floor_mesh.mesh.size.y/2, "Camera edge has scenery")
     scene._centre_on(scene.battle.unit("K").cell)
+
+func check_washout_route(scene) -> void:
+    var rules = scene.battle
+    var knight = rules.unit("K")
+    rules.active = knight
+    knight.cell = Vector2i(7, 7)
+    scene._turn_changed()
+    var dest := Vector2i(11, 7)
+    scene._set_hover(dest)
+    var route: Array = rules.movement_path(knight, dest)
+    check(not route.is_empty(), "A route exists around the washout")
+    if route.is_empty():
+        return
+    for i in range(1, route.size()):
+        check(rules.layout.allows_step(route[i-1],route[i]) and rules.distance(route[i-1],route[i]) == 1,
+            "Preview follows adjacent traversable cells")
+    var cost: int = rules.movement_cost(knight,dest)
+    check(scene._route_cost.text == "%d AP" % cost, "Destination shows quoted AP")
+    var ap: int = knight.ap
+    check(scene.play_cell(dest) and knight.ap == ap - cost, "Executed move charges the quoted amount")

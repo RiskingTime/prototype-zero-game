@@ -43,6 +43,7 @@ func _set_focus(point: Vector3) -> void:
     focus = point.clamp(cell_to_world(Vector2i.ZERO), cell_to_world(layout.size - Vector2i.ONE))
     get_camera().position = camera_origin + focus
     _set_hover(_cell_under(get_viewport().get_mouse_position(), Input.is_key_pressed(KEY_SHIFT)))
+    _project_route()
 
 
 # Convert screen-relative pan to ground-plane travel at the current camera angle.
@@ -125,14 +126,10 @@ func _unhandled_input(event: InputEvent) -> void:
         _centre_on(battle.active.cell)
     elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
         _drag_pan(event.relative)
-    elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-        var amount: float = event.factor if event.factor > 0 else 1.0
-        var step: float = amount if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -amount
-        _pan(Vector2(step, 0) if event.shift_pressed else Vector2(0, step))
     else:
         super._unhandled_input(event)
 
 
 func _refresh_hud() -> void:
     super._refresh_hud()
-    _build_label.text += " · Arrows / WASD / drag / wheel to pan · F to centre"
+    _build_label.text += " · Drag / arrows / WASD to pan · Wheel to zoom · F to centre"

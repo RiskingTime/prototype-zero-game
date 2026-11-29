@@ -5,10 +5,8 @@ extends "res://scripts/battlefield.gd"
 
 const EncounterRules = preload("res://scripts/encounter_rules.gd")
 const RollDialog = preload("res://scripts/roll_dialog.gd")
-const REACH_SHADER := preload("res://shaders/reach_cell.gdshader")
+const DEFAULT_CAMERA_SIZE := VIEWPORT_HEIGHT_PX / PIXELS_PER_UNIT
 const ENEMY_STEP_SECONDS := 0.55
-# Reachable-tile colours from the browser build (.cell.move1/2/3 in v0.13).
-const MOVE_COLOURS := {1: Color("#4d8a61"), 2: Color("#b08a43"), 3: Color("#a45e46")}
 const UNIT_COLOURS := {
     "K": Color(0.29, 0.62, 0.98), "A": Color(0.33, 0.82, 0.86),
     "W": Color(0.55, 0.52, 0.98), "C": Color(0.93, 0.93, 0.98),
@@ -32,8 +30,10 @@ var roll_dialog_enabled := true
 
 var _unit_nodes := {}
 var _hp_labels := {}
-var _overlay := {}
-var _overlay_root: Node3D
+var _route_cells: Array[Vector2i] = []
+var _route := Line2D.new()
+var _route_border := Line2D.new()
+var _route_cost := Label.new()
 var _marks_root: Node3D
 var _hover_marker: Node3D
 var _hover_cell := Vector2i(-1, -1)
@@ -63,9 +63,23 @@ func _ready() -> void:
     _pawn.hide()
     _seed_rng.randomize()
     _build_reference = _read_build_reference()
-    _overlay_root = Node3D.new()
-    _overlay_root.name = "ReachOverlay"
-    add_child(_overlay_root)
+    _route_border.width = 6
+    _route_border.default_color = Color("#362e29")
+    _route_border.joint_mode = Line2D.LINE_JOINT_ROUND
+    _route_border.end_cap_mode = Line2D.LINE_CAP_ROUND
+    $HUD.add_child(_route_border)
+    _route.width = 3
+    _route.default_color = Color("#fff0bc")
+    _route.joint_mode = Line2D.LINE_JOINT_ROUND
+    _route.end_cap_mode = Line2D.LINE_CAP_ROUND
+    _route_border.add_child(_route)
+    _route_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _route_cost.add_theme_constant_override("outline_size", 5)
+    _route_cost.add_theme_color_override("font_outline_color", Color("#221e19"))
+    _route_border.add_child(_route_cost)
+    _route_border.hide()
+    get_viewport().size_changed.connect(_project_route)
+    get_window().mouse_exited.connect(_clear_hover)
     _marks_root = Node3D.new()
     _marks_root.name = "TargetMarks"
     add_child(_marks_root)
@@ -158,7 +172,7 @@ func is_roll_dialog_open() -> bool:
 
 
 func reachable_overlay() -> Dictionary:
-    return _overlay.duplicate()
+    return battle.reachable(battle.active) if _hero_turn() else {}
 
 
 func build_reference() -> String:
@@ -273,6 +287,7 @@ func _show_roll(serial_before: int, continuation: Callable) -> bool:
     if not roll_dialog_enabled or _resolution_serial() == serial_before \
             or battle.last_resolution.is_empty():
         return false
+    _route_border.hide()
     _roll_dialog.open(battle.last_resolution, continuation)
     return true
 
@@ -288,6 +303,14 @@ func _unhandled_input(event: InputEvent) -> void:
     # The roll dialog is modal: it handles its own keys and its backdrop takes the mouse.
     if is_roll_dialog_open():
         return
+    if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        var amount: float = event.factor if event.factor > 0 else 1.0
+        var steps := amount if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -amount
+        _zoom_camera(steps)
+        _set_hover(_cell_under(event.position, event.shift_pressed))
+        _refresh_preview()
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.keycode == KEY_SHIFT:
         _set_hover(_cell_under(get_viewport().get_mouse_position(), event.pressed))
     elif event is InputEventKey and event.pressed and not event.echo:
@@ -302,6 +325,11 @@ func _unhandled_input(event: InputEvent) -> void:
         _set_hover(_cell_under(event.position, event.shift_pressed))
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         play_cell(_cell_under(event.position, event.shift_pressed))
+
+
+# Orthographic size changes magnification while keeping the established camera angles.
+func _zoom_camera(steps: float) -> void:
+    get_camera().size = clampf(get_camera().size * pow(1.15, steps), DEFAULT_CAMERA_SIZE * 0.55, DEFAULT_CAMERA_SIZE * 2.5)
 
 
 # The cell of the unit under the cursor (nearest to the camera wins), or else the ground cell.
@@ -336,6 +364,10 @@ func _ray_hits_capsule(node: MeshInstance3D, ray_origin: Vector3, ray_end: Vecto
     var closest := Geometry3D.get_closest_points_between_segments(
         ray_origin, ray_end, node.to_global(-axis), node.to_global(axis))
     return closest[0].distance_squared_to(closest[1]) <= capsule.radius * capsule.radius
+
+
+func _clear_hover() -> void:
+    _set_hover(Vector2i(-1,-1))
 
 
 func _set_hover(cell: Vector2i) -> void:
@@ -403,18 +435,6 @@ func _outline(color: Color, width: float) -> Node3D:
     return root
 
 
-func _tile_fill(color: Color) -> MeshInstance3D:
-    var fill := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(CELL_SPACING - 0.12, CELL_SPACING - 0.12)
-    fill.mesh = plane
-    var material := ShaderMaterial.new()
-    material.shader = REACH_SHADER
-    material.set_shader_parameter("ap_color", color)
-    fill.material_override = material
-    return fill
-
-
 func _refresh_board() -> void:
     for who in battle.units:
         var node: MeshInstance3D = _unit_nodes[who.id]
@@ -425,18 +445,10 @@ func _refresh_board() -> void:
     _selection.visible = battle.outcome.is_empty() and battle.active != null
     if _selection.visible:
         _selection.position = cell_to_world(battle.active.cell) + Vector3(0, 0.01, 0)
-    for child in _overlay_root.get_children():
-        child.queue_free()
     for child in _marks_root.get_children():
         child.queue_free()
-    _overlay = {}
     if not _hero_turn():
         return
-    _overlay = battle.reachable(battle.active)
-    for cell in _overlay:
-        var fill := _tile_fill(MOVE_COLOURS[_overlay[cell]])
-        fill.position = cell_to_world(cell) + Vector3(0, 0.012, 0)
-        _overlay_root.add_child(fill)
     var chosen: Dictionary = battle.action(battle.active, selected_action_id)
     var mark_colour := Color(0.45, 0.95, 0.55) if chosen.get("kind") == "heal" else Color(1.0, 0.36, 0.3)
     for who in battle.units:
@@ -487,6 +499,7 @@ func _panel(parent: Node) -> PanelContainer:
     var card := PanelContainer.new()
     card.theme = _theme
     card.mouse_filter = Control.MOUSE_FILTER_STOP
+    card.mouse_entered.connect(_clear_hover)
     parent.add_child(card)
     return card
 
@@ -697,6 +710,7 @@ func _refresh_action_bar() -> void:
 func _refresh_preview() -> void:
     if _hover_marker == null:
         return
+    _refresh_route()
     var on_board := layout.contains(_hover_cell)
     _hover_marker.visible = on_board and _hero_turn()
     if _hover_marker.visible:
@@ -714,6 +728,29 @@ func _refresh_preview() -> void:
         _preview_label.text = ""
 
 
+func _refresh_route() -> void:
+    _route_border.hide()
+    if not _hero_turn() or is_roll_dialog_open() or is_instance_valid(sheet_panel) or not layout.contains(_hover_cell):
+        return
+    _route_cells = battle.movement_path(battle.active, _hover_cell)
+    if _route_cells.size() < 2:
+        return
+    _route_cost.text = "%d AP" % battle.movement_cost(battle.active, _hover_cell)
+    _route_border.show()
+    _project_route()
+
+
+func _project_route() -> void:
+    if not _route_border.visible:
+        return
+    var points := PackedVector2Array()
+    for cell in _route_cells:
+        points.append(get_camera().unproject_position(cell_to_world(cell)))
+    _route_border.points = points
+    _route.points = points
+    _route_cost.position = points[-1] + Vector2(10,-25)
+
+
 func _read_build_reference() -> String:
     var path := OS.get_executable_path().get_base_dir().path_join("BUILD.txt")
     if FileAccess.file_exists(path):
@@ -729,6 +766,7 @@ func _read_build_reference() -> String:
 func open_character(who) -> void:
     if is_roll_dialog_open() or is_instance_valid(sheet_panel):
         return
+    _route_border.hide()
     _enemy_timer.stop()
     # Hide underlying focus targets as well as blocking board clicks.
     for control in $HUD.get_children():
