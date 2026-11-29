@@ -18,6 +18,10 @@ const HERO_TEXT := Color(0.55, 0.78, 1.0)
 const ENEMY_TEXT := Color(1.0, 0.56, 0.48)
 const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 
+const Sheet = preload("res://scripts/character_sheet.gd")
+const State = preload("res://scripts/game_state.gd")
+var sheet_panel: PanelContainer
+
 var battle := EncounterRules.new(Vector2i(GRID_WIDTH, GRID_DEPTH))
 var selected_action_id := ""
 var auto_enemy := true
@@ -189,7 +193,7 @@ func preview_for(cell: Vector2i) -> String:
 
 func _start(battle_seed: int) -> void:
     _enemy_timer.stop()
-    battle.start(battle_seed)
+    battle.start(battle_seed, State.inventory)
     _hint = ""
     _turn_changed()
 
@@ -228,6 +232,11 @@ func _enemy_step() -> void:
 # --- Input -----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+    if is_instance_valid(sheet_panel):
+        if event.is_action_pressed("ui_cancel"):
+            close_character()
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:
             get_tree().quit()
@@ -559,7 +568,14 @@ func _refresh_hud() -> void:
         var status := "defeated" if not who.alive() else "%d/%d HP%s" % [
             who.hp, who.max_hp, ", Slowed" if battle.is_slowed(who) else ""]
         var colour := ACTIVE_TEXT if marker != "   " else (Color(0.5, 0.52, 0.55) if not who.alive() else Color(0.88, 0.9, 0.92))
-        _label(rows, 14, colour).text = "%s%s  %s  %s" % [marker, who.id, who.name, status]
+        var caption := "%s%s  %s  %s" % [marker, who.id, who.name, status]
+        if who.team == "hero":
+            var inspect := _button(rows, caption, open_character.bind(who))
+            inspect.add_theme_font_size_override("font_size", 14)
+            inspect.add_theme_color_override("font_color", colour)
+            inspect.tooltip_text = "Open character profile and inventory"
+        else:
+            _label(rows, 14, colour).text = caption
 
     var names: Array[String] = []
     for who in battle.order:
@@ -650,3 +666,41 @@ func _read_build_reference() -> String:
                 if sha.length() >= 7:
                     return sha.substr(0, 7)
     return "dev build"
+
+
+func open_character(who) -> void:
+    if is_instance_valid(sheet_panel):
+        return
+    _enemy_timer.stop()
+    # Hide underlying focus targets as well as blocking board clicks.
+    for control in $HUD.get_children():
+        if control is Control and control.visible:
+            control.set_meta("sheet_hidden", true)
+            control.hide()
+    sheet_panel = PanelContainer.new()
+    sheet_panel.theme = preload("res://scripts/menu_theme.gd").build()
+    $HUD.add_child(sheet_panel)
+    sheet_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var column := VBoxContainer.new()
+    sheet_panel.add_child(column)
+    var sheet := Sheet.new()
+    sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    column.add_child(sheet)
+    sheet.configure(false, battle, who)
+    var back := _button(column, "Back to battlefield", close_character)
+    back.focus_mode = Control.FOCUS_ALL
+    back.grab_focus()
+
+func close_character() -> void:
+    sheet_panel.hide()
+    sheet_panel.queue_free()
+    sheet_panel = null
+    for control in $HUD.get_children():
+        if control.has_meta("sheet_hidden"):
+            control.remove_meta("sheet_hidden")
+            control.show()
+    if _hero_turn() and not selected_action_id in battle.actions_for(battle.active):
+        selected_action_id = battle.actions_for(battle.active)[0]
+    _action_bar_key = ""
+    _refresh()
+    _schedule_enemy()

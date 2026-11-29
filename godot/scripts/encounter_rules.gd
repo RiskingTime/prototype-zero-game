@@ -34,6 +34,7 @@ class Unit:
     var stats: Dictionary
     var weapon: Dictionary
     var spells: Array[String] = []
+    var gear_initiative := 0
     var gear_attack := 0
     var gear_ac := 0
     var gear_mr := 0
@@ -75,7 +76,7 @@ func _init(grid_size: Vector2i) -> void:
 
 # Sets up the fixed deployment and rolls initiative for round 1. The same seed and the
 # same actions reproduce the same battle.
-func start(battle_seed: int) -> void:
+func start(battle_seed: int, inventory = null) -> void:
     seed = battle_seed
     last_action = {}
     _rng.seed = battle_seed
@@ -100,6 +101,9 @@ func start(battle_seed: int) -> void:
         _weapon("Ash Wand", "wis", "magic", 2, 7, Vector2i(3, 6)), 0, 0, 0, 3)
     unit("W").spells.assign(["arcane_dart", "arcane_bolt", "force_push", "slow"])
     unit("C").spells.assign(["healing_light"])
+    if inventory != null:
+        for hero in living("hero"):
+            inventory.apply_to(hero)
     round_number = 0
     outcome = ""
     last_error = ""
@@ -202,7 +206,7 @@ func magic_defense(who: Unit) -> int:
 
 
 func initiative_bonus(who: Unit) -> int:
-    return who.stats["int"]
+    return who.stats["int"] + who.gear_initiative
 
 
 func defense_for(target: Unit, damage_type: String) -> int:

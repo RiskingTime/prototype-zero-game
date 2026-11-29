@@ -15,6 +15,8 @@ var _destination_title: Label
 var _town_square: VBoxContainer
 var _destination_body: Label
 var _back_to_camp: Button
+var sheet: VBoxContainer
+var profile_button: Button
 var _open := ""
 var _character_name: Label
 var _character_identity: Label
@@ -58,7 +60,14 @@ func open_destination(destination: String) -> bool:
     _choose.hide()
     _destination_panel.show()
     _town_square.visible = destination == "Town Square"
-    _destination_body.visible = not _town_square.visible
+    _destination_body.visible = not _town_square.visible and destination != "Character Inventory"
+    if destination == "Character Inventory":
+        sheet = preload("res://scripts/character_sheet.gd").new()
+        sheet.size_flags_vertical = SIZE_EXPAND_FILL
+        _destination_panel.add_child(sheet)
+        _destination_panel.move_child(sheet, _back_to_camp.get_index())
+        sheet.configure(true)
+    profile_button.disabled = true
     if _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
     else:
@@ -67,6 +76,11 @@ func open_destination(destination: String) -> bool:
 
 
 func close_destination() -> void:
+    if is_instance_valid(sheet):
+        sheet.hide()
+        sheet.queue_free()
+        sheet = null
+    profile_button.disabled = false
     var previous := _open
     _open = ""
     _destination_panel.hide()
@@ -125,6 +139,13 @@ func _build_layout() -> void:
     _character_details.name = "CharacterDetails"
     _character_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _character_details.custom_minimum_size = Vector2(300, 0)
+
+    profile_button = Button.new()
+    profile_button.text = "Character profile"
+    rows.add_child(profile_button)
+    profile_button.pressed.connect(func():
+        open_destination("Character Inventory")
+        sheet.switch_page())
 
     var area := PanelContainer.new()
     area.name = "Destinations"
