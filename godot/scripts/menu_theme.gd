@@ -17,14 +17,14 @@ static func build() -> Theme:
     result.set_color("font_color", "Label", TEXT)
     var panel := StyleBoxFlat.new()
     panel.bg_color = Color(0.06, 0.08, 0.1, 0.92)
-    panel.border_color = Color(0.25, 0.32, 0.36)
+    panel.border_color = Color(0.46, 0.40, 0.29)
     panel.set_border_width_all(1)
     panel.set_corner_radius_all(6)
     panel.set_content_margin_all(16)
     result.set_stylebox("panel", "PanelContainer", panel)
     var states := {
-        "normal": [Color(0.17, 0.24, 0.3), Color(0.42, 0.56, 0.66)],
-        "hover": [Color(0.24, 0.33, 0.41), Color(0.62, 0.76, 0.86)],
+        "normal": [Color(0.13, 0.15, 0.17), Color(0.53, 0.47, 0.34)],
+        "hover": [Color(0.24, 0.25, 0.26), Color(0.82, 0.70, 0.48)],
         "pressed": [Color(0.55, 0.42, 0.12), ACCENT],
         "hover_pressed": [Color(0.6, 0.46, 0.14), Color(1.0, 0.88, 0.45)],
         "disabled": [Color(0.12, 0.14, 0.16), Color(0.22, 0.25, 0.28)],
