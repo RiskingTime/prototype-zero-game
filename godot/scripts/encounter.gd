@@ -4,6 +4,7 @@ extends "res://scripts/battlefield.gd"
 # Rules live in encounter_rules.gd; this script handles the board, input and HUD.
 
 const EncounterRules = preload("res://scripts/encounter_rules.gd")
+const CombatFeedback = preload("res://scripts/combat_feedback.gd")
 const RollDialog = preload("res://scripts/roll_dialog.gd")
 const DEFAULT_CAMERA_SIZE := VIEWPORT_HEIGHT_PX / PIXELS_PER_UNIT
 const ENEMY_STEP_SECONDS := 0.55
@@ -24,9 +25,9 @@ var sheet_panel: PanelContainer
 var battle := EncounterRules.new(layout.size, layout)
 var selected_action_id := ""
 var auto_enemy := true
-# Stage 10: show the roll dialog after each successful action. Tests that chain several
-# actions without dismissing it can turn it off.
-var roll_dialog_enabled := true
+# The detailed roll view remains available to the deterministic dialog tests.
+var roll_dialog_enabled := false
+var _feedback := Node2D.new()
 
 var _unit_nodes := {}
 var _hp_labels := {}
@@ -92,6 +93,8 @@ func _ready() -> void:
     _enemy_timer.one_shot = true
     _enemy_timer.timeout.connect(_enemy_step)
     add_child(_enemy_timer)
+    _feedback.name = "CombatFeedback"
+    $HUD.add_child(_feedback)
     _build_encounter_hud()
     _roll_dialog = RollDialog.new()
     _roll_dialog.name = "RollDialog"
@@ -124,8 +127,7 @@ func select_action(id: String) -> bool:
 
 
 # Acts on a cell for the active hero: the selected action if a unit stands there,
-# otherwise a move. Returns true if something happened. A successful action opens the roll
-# dialog; the turn advance and the board refresh wait until it is dismissed.
+# otherwise a move. Returns true if something happened.
 func play_cell(cell: Vector2i) -> bool:
     if not _hero_turn() or is_roll_dialog_open():
         return false
@@ -145,7 +147,7 @@ func play_cell(cell: Vector2i) -> bool:
             _hint = battle.last_error if cell.x >= 0 else ""
     if done:
         _hint = ""
-        if not _show_roll(serial, _after_hero_action):
+        if not _present_resolution(serial, _after_hero_action):
             _after_hero_action()
         return true
     _refresh()
@@ -227,6 +229,9 @@ func _start(battle_seed: int) -> void:
     if _roll_dialog != null:
         _roll_dialog.cancel()
     _enemy_timer.stop()
+    for caption in _feedback.get_children():
+        _feedback.remove_child(caption)
+        caption.queue_free()
     battle.start(battle_seed, State.inventory)
     _hint = ""
     _turn_changed()
@@ -254,7 +259,7 @@ func _enemy_step() -> void:
         return
     var serial := _resolution_serial()
     var acted: bool = battle.enemy_step()
-    if not _show_roll(serial, _after_enemy_step.bind(acted)):
+    if not _present_resolution(serial, _after_enemy_step.bind(acted)):
         _after_enemy_step(acted)
 
 
@@ -281,11 +286,18 @@ func _resolution_serial() -> int:
     return int(battle.last_resolution.get("serial", 0))
 
 
-# Opens the roll dialog when an action has just resolved. `continuation` runs once, after
-# the player dismisses it. Returns false when there is nothing to show.
-func _show_roll(serial_before: int, continuation: Callable) -> bool:
-    if not roll_dialog_enabled or _resolution_serial() == serial_before \
-            or battle.last_resolution.is_empty():
+# Only the detailed roll view defers the combat continuation.
+func _present_resolution(serial_before: int, continuation: Callable) -> bool:
+    if _resolution_serial() == serial_before or battle.last_resolution.is_empty():
+        return false
+    if not roll_dialog_enabled:
+        var head: Node3D = _hp_labels[battle.last_resolution["target"]]
+        for previous in _feedback.get_children():
+            if previous.anchor == head:
+                previous.stack_offset += 28.0
+        var caption := CombatFeedback.new()
+        _feedback.add_child(caption)
+        caption.show_result(battle.last_resolution, head)
         return false
     _route_border.hide()
     _roll_dialog.open(battle.last_resolution, continuation)
