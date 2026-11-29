@@ -23,7 +23,7 @@ const Sheet = preload("res://scripts/character_sheet.gd")
 const State = preload("res://scripts/game_state.gd")
 var sheet_panel: PanelContainer
 
-var battle := EncounterRules.new(Vector2i(GRID_WIDTH, GRID_DEPTH))
+var battle := EncounterRules.new(layout.size, layout)
 var selected_action_id := ""
 var auto_enemy := true
 # Stage 10: show the roll dialog after each successful action. Tests that chain several
@@ -174,7 +174,7 @@ func preview_for(cell: Vector2i) -> String:
         var cost: int = battle.movement_cost(actor, cell)
         if cost > 0:
             return "Move to (%d, %d): %d AP, %d AP left after." % [cell.x, cell.y, cost, actor.ap - cost]
-        if battle.reachable(actor).is_empty() or not Rect2i(Vector2i.ZERO, Vector2i(GRID_WIDTH, GRID_DEPTH)).has_point(cell):
+        if battle.reachable(actor).is_empty() or not layout.contains(cell):
             return ""
         return "Out of reach this turn."
     if target == actor and selected_action_id != "healing_light":
@@ -288,7 +288,9 @@ func _unhandled_input(event: InputEvent) -> void:
     # The roll dialog is modal: it handles its own keys and its backdrop takes the mouse.
     if is_roll_dialog_open():
         return
-    if event is InputEventKey and event.pressed and not event.echo:
+    if event is InputEventKey and event.keycode == KEY_SHIFT:
+        _set_hover(_cell_under(get_viewport().get_mouse_position(), event.pressed))
+    elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:
             get_tree().quit()
         elif event.keycode >= KEY_1 and event.keycode <= KEY_4 and _hero_turn():
@@ -297,13 +299,15 @@ func _unhandled_input(event: InputEvent) -> void:
             if index < actions.size():
                 select_action(actions[index])
     elif event is InputEventMouseMotion:
-        _set_hover(_cell_under(event.position))
+        _set_hover(_cell_under(event.position, event.shift_pressed))
     elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        play_cell(_cell_under(event.position))
+        play_cell(_cell_under(event.position, event.shift_pressed))
 
 
 # The cell of the unit under the cursor (nearest to the camera wins), or else the ground cell.
-func _cell_under(screen_position: Vector2) -> Vector2i:
+func _cell_under(screen_position: Vector2, exact_tile := false) -> Vector2i:
+    if exact_tile:
+        return screen_to_cell(screen_position)
     var camera := get_camera()
     var origin := camera.project_ray_origin(screen_position)
     var direction := camera.project_ray_normal(screen_position)
@@ -693,7 +697,7 @@ func _refresh_action_bar() -> void:
 func _refresh_preview() -> void:
     if _hover_marker == null:
         return
-    var on_board := Rect2i(Vector2i.ZERO, Vector2i(GRID_WIDTH, GRID_DEPTH)).has_point(_hover_cell)
+    var on_board := layout.contains(_hover_cell)
     _hover_marker.visible = on_board and _hero_turn()
     if _hover_marker.visible:
         _hover_marker.position = cell_to_world(_hover_cell) + Vector3(0, 0.03, 0)
@@ -703,6 +707,9 @@ func _refresh_preview() -> void:
         _preview_label.text = _hint
     elif on_board:
         _preview_label.text = preview_for(_hover_cell)
+        var ground := screen_to_cell(get_viewport().get_mouse_position())
+        if ground != _hover_cell and layout.contains(ground):
+            _preview_label.text += "  ·  Shift+click for tile (%d, %d)" % [ground.x, ground.y]
     else:
         _preview_label.text = ""
 

@@ -67,6 +67,7 @@ func _run() -> void:
         if await ac4_finish_as_dwarf_scout():
             await ac5_destinations_and_fresh_game()
         await ac6_layout_at_1280x800()
+        await check_random_start()
     check(completed == 6, "All six acceptance groups reached their final assertion (%d)" % completed)
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 6 ancestries and 10 classes "
@@ -246,18 +247,20 @@ func ac5_destinations_and_fresh_game() -> void:
         check(GameState.character == before, "Character record unchanged after " + destination)
         check(HERO_NAME in visible_text(camp), "Camp still shows the character after " + destination)
 
-    # Complete two missions in succession, one with each possible outcome.
-    for defeated_team in ["enemy", "hero"]:
+    # Exercise both outcomes on the gate, then launch and return from the causeway.
+    for run in [["Mossgate", "enemy"], ["Mossgate", "hero"], ["Causeway", "enemy"]]:
+        var defeated_team: String = run[1]
         camp = current_scene
         await click(camp.destination_button("Town Square"))
         var board = camp.find_child("MissionBoard", true, false)
         var launch: Button = board.get_node("StartMission")
         check(launch.disabled, "Select a mission before starting")
-        await click(board.get_node("Mossgate"))
+        await click(board.get_node(run[0]))
         check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
-            "Selecting Trouble at Mossgate displays the objective and enables Start mission")
+            "Selecting %s displays the objective and enables Start mission" % run[0])
         await click(launch)
-        check(await wait_for_scene("res://scenes/encounter.tscn"), "Start mission opens the battlefield")
+        var mission := "causeway" if run[0] == "Causeway" else "encounter"
+        check(await wait_for_scene("res://scenes/%s.tscn" % mission), "Start opens " + mission)
         check(GameState.character == before, "Entering battle preserves the created character")
         var encounter = current_scene
         var return_button: Button = encounter.find_child("ReturnToCamp", true, false)
@@ -501,3 +504,23 @@ func check_layout(scene: Control, where: String) -> void:
                 check(not other.get_global_rect().intersects(rect),
                     "Buttons do not overlap: %s and %s" % [path, other.name])
             buttons.append(widget)
+
+func check_random_start() -> void:
+    var records := []
+    for rng_seed in [15, 42]:
+        change_scene_to_file(OPENING)
+        await wait_for_scene(OPENING)
+        await click(current_scene.get_node("Artwork/NewGame"))
+        await wait_for_scene(CREATOR)
+        current_scene.name_rng.seed = rng_seed
+        await click(current_scene.find_child("RandomCharacter", true, false))
+        check(await wait_for_scene(CAMP), "Random character reaches Camp in one click")
+        var record := GameState.character
+        check(not str(record.get("name", "")).strip_edges().is_empty(), "Generated name")
+        for field in GameState.Options.CHOICES:
+            check(GameState.Options.is_valid_choice(field, record.get(field, "")), "Valid generated " + field)
+        check(record.get("attributes") == GameState.Options.starting_scores(record.get("class", "")),
+            "Generated character receives normal class scores")
+        check(GameState.draft.is_empty(), "Generated draft was finalized")
+        records.append(record.duplicate(true))
+    check(records[0] != records[1], "Different seeds can generate different characters")

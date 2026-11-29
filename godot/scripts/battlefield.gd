@@ -18,6 +18,9 @@ const VIEWPORT_HEIGHT_PX: float = 800.0
 const PIXELS_PER_UNIT: float = 90.50966799187809
 const HIGHLIGHT_RENDER_PRIORITY: int = 10
 
+const BattleMap = preload("res://scripts/battle_map.gd")
+var layout := BattleMap.new()
+
 var selected_cell: Vector2i = Vector2i(3, 3)
 
 var _camera: Camera3D
@@ -67,8 +70,10 @@ func _build_lighting_and_camera() -> void:
 
 
 func _build_board() -> void:
-    for z in range(GRID_DEPTH):
-        for x in range(GRID_WIDTH):
+    for z in range(layout.size.y):
+        for x in range(layout.size.x):
+            if not layout.contains(Vector2i(x, z)):
+                continue
             var tile := MeshInstance3D.new()
             tile.name = "Tile_%d_%d" % [x, z]
             var box := BoxMesh.new()
@@ -149,7 +154,7 @@ func _build_hud() -> void:
 
 
 func move_to_cell(cell: Vector2i) -> bool:
-    if cell.x < 0 or cell.x >= GRID_WIDTH or cell.y < 0 or cell.y >= GRID_DEPTH:
+    if not layout.contains(cell):
         return false
     selected_cell = cell
     var world_pos := cell_to_world(cell)
@@ -185,17 +190,17 @@ func screen_to_cell(screen_position: Vector2) -> Vector2i:
     var hit = Plane(Vector3.UP, 0.0).intersects_ray(ray_origin, ray_direction)
     if not (hit is Vector3):
         return Vector2i(-1, -1)
-    var cell_x := int(round(hit.x / CELL_SPACING + float(GRID_WIDTH - 1) / 2.0))
-    var cell_z := int(round(hit.z / CELL_SPACING + float(GRID_DEPTH - 1) / 2.0))
+    var cell_x := int(round(hit.x / CELL_SPACING + float(layout.size.x - 1) / 2.0))
+    var cell_z := int(round(hit.z / CELL_SPACING + float(layout.size.y - 1) / 2.0))
     return Vector2i(cell_x, cell_z)
 
 
 # World position of a cell's centre on the ground plane. The board is centred on the origin.
 func cell_to_world(cell: Vector2i) -> Vector3:
     return Vector3(
-        (float(cell.x) - float(GRID_WIDTH - 1) / 2.0) * CELL_SPACING,
+        (float(cell.x) - float(layout.size.x - 1) / 2.0) * CELL_SPACING,
         0.0,
-        (float(cell.y) - float(GRID_DEPTH - 1) / 2.0) * CELL_SPACING
+        (float(cell.y) - float(layout.size.y - 1) / 2.0) * CELL_SPACING
     )
 
 

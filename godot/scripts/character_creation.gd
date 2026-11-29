@@ -120,6 +120,14 @@ func randomize_name() -> String:
     return GameState.draft["name"]
 
 
+func _start_random_character() -> void:
+    GameState.draft["name"] = Options.random_name(name_rng)
+    for field in Options.CHOICES:
+        var choices: Array = Options.CHOICES[field]
+        GameState.draft[field] = choices[name_rng.randi_range(0, choices.size() - 1)]
+    finish()
+
+
 func go_next() -> void:
     if _step < STEPS.size() - 1:
         _show_step(_step + 1)
@@ -170,6 +178,12 @@ func _build_layout() -> void:
     var title := MenuTheme.label(header, "Create your character", 28)
     title.name = "Title"
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var quick_start := Button.new()
+    quick_start.name = "RandomCharacter"
+    quick_start.text = "Random character → Camp"
+    quick_start.tooltip_text = "Generate a complete character and go straight to Camp."
+    quick_start.pressed.connect(_start_random_character)
+    header.add_child(quick_start)
     _step_label = MenuTheme.label(header, "", 18, MenuTheme.ACCENT)
     _step_label.name = "StepLabel"
     _step_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
