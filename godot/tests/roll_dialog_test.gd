@@ -34,6 +34,7 @@ func check(ok: bool, reason: String) -> void:
 
 func _run() -> void:
     scene = load(SCENE_PATH).instantiate()
+    scene.roll_dialog_enabled = true
     scene.auto_enemy = false
     root.add_child(scene)
     await process_frame

@@ -201,6 +201,13 @@ func _registration() -> void:
         var live := camera.unproject_position(world)
         var error := live.distance_to(logical)
         _check(error <= 1.0, "%s: guide %s vs live %s (%.2f px)." % [mark["name"], logical, live, error])
+    scene._zoom_camera(-3)
+    var art: TextureRect = scene.get_node("Backdrop/Art")
+    for mark in marks["marks"]:
+        var world := Vector3(mark["world"][0], mark["world"][1], mark["world"][2])
+        var logical := Vector2(mark["logical"][0], mark["logical"][1])
+        _check(camera.unproject_position(world).distance_to(art.get_transform() * logical) < 2,
+            "Zoom keeps painted mark aligned: " + str(mark["name"]))
     _mark_count = marks["marks"].size()
     _check(_mark_count >= 93, "All vertex, centre, cell and spawn marks are present (%d)." % _mark_count)
 
