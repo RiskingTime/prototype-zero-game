@@ -19,7 +19,10 @@ func _verify() -> void:
     scene.auto_enemy = false
     root.add_child(scene)
     await process_frame
+    check_landscape(scene)
     var rules = scene.battle
+    check_obscured_tile(scene)
+    scene.restart_same_seed()
     check_left_drag(scene)
     scene.restart_same_seed()
     var map = scene.layout
@@ -81,11 +84,12 @@ func _verify() -> void:
         print("CAUSEWAY TEST PASSED")
     quit(1 if failures else 0)
 
-func left_button(point: Vector2, down: bool) -> void:
+func left_button(point: Vector2, down: bool, exact_tile := false) -> void:
     var event := InputEventMouseButton.new()
     event.position = point
     event.global_position = point
     event.button_index = MOUSE_BUTTON_LEFT
+    event.shift_pressed = exact_tile
     event.pressed = down
     event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
     root.push_input(event, true)
@@ -117,3 +121,46 @@ func check_left_drag(scene) -> void:
     check(knight.cell == start, "Press waits for release")
     left_button(screen + Vector2(1, 1), false)
     check(knight.cell == dest and knight.ap == ap - 1, "Short click still moves once")
+
+func check_obscured_tile(scene) -> void:
+    var rules = scene.battle
+    var knight = rules.unit("K")
+    var ogre = rules.unit("S")
+    var rear = rules.unit("L")
+    ogre.cell = Vector2i(5, 5)
+    var dest := Vector2i(4, 4)
+    rules.active = knight
+    scene._turn_changed()
+    var screen: Vector2 = scene.get_camera().unproject_position(scene.cell_to_world(dest))
+    check(scene._cell_under(screen) == ogre.cell, "Ogre intercepts the ordinary torso click")
+    check(scene._cell_under(screen, true) == dest, "Exact tile picks the ground behind the ogre")
+    rear.cell = dest
+    scene._refresh()
+    check(rules.unit_at(scene._cell_under(screen, true)) == rear, "Exact tile selects rear occupant")
+    rear.cell = Vector2i(8, 4)
+    scene._refresh()
+    var ap: int = knight.ap
+    left_button(screen, true, true)
+    left_button(screen, false, true)
+    check(knight.cell == dest and knight.ap == ap - 1, "Shift-click moves to the obscured tile once")
+
+func check_landscape(scene) -> void:
+    var floor_mesh: MeshInstance3D = scene.get_node("MarshLandscape/MarshFloor")
+    var mask: Texture2D = floor_mesh.material_override.get_shader_parameter("shore_map")
+    var image := mask.get_image()
+    var margin := int(floor_mesh.material_override.get_shader_parameter("margin"))
+    for y in scene.layout.size.y:
+        for x in scene.layout.size.x:
+            var painted_land := image.get_pixel(x + margin, y + margin).r > 0.5
+            check(painted_land == scene.layout.contains(Vector2i(x,y)), "Shoreline matches cell (%d,%d)" % [x,y])
+    # At each pan limit, every viewport corner must still hit the extended landscape.
+    for x in [0, scene.layout.size.x - 1]:
+        for y in [0, scene.layout.size.y - 1]:
+            scene._centre_on(Vector2i(x,y))
+            for corner in [Vector2.ZERO, Vector2(1280,0), Vector2(0,800), Vector2(1280,800)]:
+                var camera: Camera3D = scene.get_camera()
+                var hit = Plane(Vector3.UP, floor_mesh.position.y).intersects_ray(
+                    camera.project_ray_origin(corner), camera.project_ray_normal(corner))
+                check(hit is Vector3 and absf(hit.x) < floor_mesh.mesh.size.x/2
+                    and absf(hit.z) < floor_mesh.mesh.size.y/2, "Camera edge has scenery")
+    scene._centre_on(scene.battle.unit("K").cell)
