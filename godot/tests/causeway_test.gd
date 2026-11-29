@@ -64,7 +64,7 @@ func _verify() -> void:
     bowman.cell = Vector2i(7, 7)
     rules.queue_rolls([3])
     var before: int = bowman.hp
-    rules._push("Test", {"push": 5}, bowman)
+    rules._push("Test", {"push": 5}, bowman, {})
     check(bowman.cell == Vector2i(7, 7) and bowman.hp == before - 3, "Push collides with the hole")
     # Concave test footprint: only route from the left arm to the hero initially leads away.
     map.rows = ["#...#", "#...#", "#...#", "#...#", "#####"]

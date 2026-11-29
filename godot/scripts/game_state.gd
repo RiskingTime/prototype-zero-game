@@ -7,6 +7,7 @@ extends RefCounted
 const Options = preload("res://scripts/character_options.gd")
 
 # The character being built in the creator. Empty until a game starts.
+static var inventory := preload("res://scripts/party_inventory.gd").new()
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Finish is pressed. Holds the
 # draft fields plus "key_attributes" (codes) and "attributes" (code -> starting score).
@@ -15,6 +16,7 @@ static var character: Dictionary = {}
 
 # New Game: discard any earlier draft and character so no choice carries over.
 static func start_new_game() -> void:
+    inventory = preload("res://scripts/party_inventory.gd").new()
     draft = Options.default_draft()
     character = {}
 

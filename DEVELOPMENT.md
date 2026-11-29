@@ -10,6 +10,12 @@ Prototype Zero is in the Godot phase. Active development happens in `godot/` on 
 
 Browser v0.13 (`index.html`, `history/`, `releases/`) is frozen as the rules reference and is no longer developed. The browser release process, browser-stage exit criteria and Godot transition notes below are kept as the record of the browser phase.
 
+## itch.io browser build for every Godot release
+
+Ship Windows and Web from the same release commit. Download the **PrototypeZero-ItchIO** artifact from that commit’s Actions run. The downloaded ZIP is ready to upload as-is. Archive it alongside the Windows ZIP and include its link in the release handoff to James.
+
+On the private itch.io project, James sets the project kind to **HTML**, uploads the new Web ZIP, enables **This file will be played in the browser**, and saves. Open the player page with tester access, launch the game, and choose New Game. Give Jeremy the private player link once that version is live.
+
 ## Godot playtest build email (engineering tests)
 
 When a new Godot Windows build passes export in CI and is ready to test, email James and Jeremy. This email announces an **engineering test build**. It can be sent before official release approval. It is not the release-completion email described below, which is sent only for an official release that James has approved.

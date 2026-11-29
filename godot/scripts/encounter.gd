@@ -4,6 +4,7 @@ extends "res://scripts/battlefield.gd"
 # Rules live in encounter_rules.gd; this script handles the board, input and HUD.
 
 const EncounterRules = preload("res://scripts/encounter_rules.gd")
+const RollDialog = preload("res://scripts/roll_dialog.gd")
 const REACH_SHADER := preload("res://shaders/reach_cell.gdshader")
 const ENEMY_STEP_SECONDS := 0.55
 # Reachable-tile colours from the browser build (.cell.move1/2/3 in v0.13).
@@ -18,9 +19,16 @@ const HERO_TEXT := Color(0.55, 0.78, 1.0)
 const ENEMY_TEXT := Color(1.0, 0.56, 0.48)
 const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 
+const Sheet = preload("res://scripts/character_sheet.gd")
+const State = preload("res://scripts/game_state.gd")
+var sheet_panel: PanelContainer
+
 var battle := EncounterRules.new(layout.size, layout)
 var selected_action_id := ""
 var auto_enemy := true
+# Stage 10: show the roll dialog after each successful action. Tests that chain several
+# actions without dismissing it can turn it off.
+var roll_dialog_enabled := true
 
 var _unit_nodes := {}
 var _hp_labels := {}
@@ -46,6 +54,7 @@ var _log_label: Label
 var _camp_button: Button
 var _end_button: Button
 var _action_bar_key := ""
+var _roll_dialog: CanvasLayer
 
 
 func _ready() -> void:
@@ -70,6 +79,9 @@ func _ready() -> void:
     _enemy_timer.timeout.connect(_enemy_step)
     add_child(_enemy_timer)
     _build_encounter_hud()
+    _roll_dialog = RollDialog.new()
+    _roll_dialog.name = "RollDialog"
+    add_child(_roll_dialog)
     new_battle()
 
 
@@ -89,7 +101,7 @@ func restart_same_seed() -> void:
 
 
 func select_action(id: String) -> bool:
-    if not _hero_turn() or not battle.actions_for(battle.active).has(id):
+    if is_roll_dialog_open() or not _hero_turn() or not battle.actions_for(battle.active).has(id):
         return false
     selected_action_id = id
     _hint = ""
@@ -98,12 +110,14 @@ func select_action(id: String) -> bool:
 
 
 # Acts on a cell for the active hero: the selected action if a unit stands there,
-# otherwise a move. Returns true if something happened.
+# otherwise a move. Returns true if something happened. A successful action opens the roll
+# dialog; the turn advance and the board refresh wait until it is dismissed.
 func play_cell(cell: Vector2i) -> bool:
-    if not _hero_turn():
+    if not _hero_turn() or is_roll_dialog_open():
         return false
     var target = battle.unit_at(cell)
     var done := false
+    var serial := _resolution_serial()
     if target != null:
         if target == battle.active and selected_action_id != "healing_light":
             _hint = "That's %s. Click an empty tile to move or a target to act." % target.name
@@ -117,15 +131,15 @@ func play_cell(cell: Vector2i) -> bool:
             _hint = battle.last_error if cell.x >= 0 else ""
     if done:
         _hint = ""
-        if battle.outcome.is_empty() and battle.active.ap == 0:
-            end_player_turn()
-            return true
+        if not _show_roll(serial, _after_hero_action):
+            _after_hero_action()
+        return true
     _refresh()
     return done
 
 
 func end_player_turn() -> void:
-    if not _hero_turn():
+    if not _hero_turn() or is_roll_dialog_open():
         return
     battle.end_turn()
     _turn_changed()
@@ -133,6 +147,14 @@ func end_player_turn() -> void:
 
 func unit_node(id: String) -> Node3D:
     return _unit_nodes.get(id)
+
+
+func roll_dialog() -> CanvasLayer:
+    return _roll_dialog
+
+
+func is_roll_dialog_open() -> bool:
+    return _roll_dialog != null and _roll_dialog.is_open()
 
 
 func reachable_overlay() -> Dictionary:
@@ -188,8 +210,10 @@ func preview_for(cell: Vector2i) -> String:
 # --- Battle flow -----------------------------------------------------------------------
 
 func _start(battle_seed: int) -> void:
+    if _roll_dialog != null:
+        _roll_dialog.cancel()
     _enemy_timer.stop()
-    battle.start(battle_seed)
+    battle.start(battle_seed, State.inventory)
     _hint = ""
     _turn_changed()
 
@@ -211,9 +235,16 @@ func _schedule_enemy() -> void:
 
 
 func _enemy_step() -> void:
-    if not auto_enemy or not battle.outcome.is_empty() or battle.active.team != "enemy":
+    if not auto_enemy or not battle.outcome.is_empty() or battle.active.team != "enemy" \
+            or is_roll_dialog_open():
         return
+    var serial := _resolution_serial()
     var acted: bool = battle.enemy_step()
+    if not _show_roll(serial, _after_enemy_step.bind(acted)):
+        _after_enemy_step(acted)
+
+
+func _after_enemy_step(acted: bool) -> void:
     if not battle.outcome.is_empty():
         _refresh()
         return
@@ -225,9 +256,38 @@ func _enemy_step() -> void:
     _schedule_enemy()
 
 
+func _after_hero_action() -> void:
+    if battle.outcome.is_empty() and battle.active.ap == 0:
+        end_player_turn()
+        return
+    _refresh()
+
+
+func _resolution_serial() -> int:
+    return int(battle.last_resolution.get("serial", 0))
+
+
+# Opens the roll dialog when an action has just resolved. `continuation` runs once, after
+# the player dismisses it. Returns false when there is nothing to show.
+func _show_roll(serial_before: int, continuation: Callable) -> bool:
+    if not roll_dialog_enabled or _resolution_serial() == serial_before \
+            or battle.last_resolution.is_empty():
+        return false
+    _roll_dialog.open(battle.last_resolution, continuation)
+    return true
+
+
 # --- Input -----------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+    if is_instance_valid(sheet_panel):
+        if event.is_action_pressed("ui_cancel"):
+            close_character()
+        get_viewport().set_input_as_handled()
+        return
+    # The roll dialog is modal: it handles its own keys and its backdrop takes the mouse.
+    if is_roll_dialog_open():
+        return
     if event is InputEventKey and event.keycode == KEY_SHIFT:
         _set_hover(_cell_under(get_viewport().get_mouse_position(), event.pressed))
     elif event is InputEventKey and event.pressed and not event.echo:
@@ -528,7 +588,7 @@ func _build_encounter_hud() -> void:
 
 
 func _return_to_camp() -> void:
-    if not battle.outcome.is_empty():
+    if not battle.outcome.is_empty() and not is_roll_dialog_open():
         var result := get_tree().change_scene_to_file("res://scenes/camp.tscn")
         if result != OK:
             _active_label.text = "Camp could not be opened. Try Return to Camp again."
@@ -563,7 +623,14 @@ func _refresh_hud() -> void:
         var status := "defeated" if not who.alive() else "%d/%d HP%s" % [
             who.hp, who.max_hp, ", Slowed" if battle.is_slowed(who) else ""]
         var colour := ACTIVE_TEXT if marker != "   " else (Color(0.5, 0.52, 0.55) if not who.alive() else Color(0.88, 0.9, 0.92))
-        _label(rows, 14, colour).text = "%s%s  %s  %s" % [marker, who.id, who.name, status]
+        var caption := "%s%s  %s  %s" % [marker, who.id, who.name, status]
+        if who.team == "hero":
+            var inspect := _button(rows, caption, open_character.bind(who))
+            inspect.add_theme_font_size_override("font_size", 14)
+            inspect.add_theme_color_override("font_color", colour)
+            inspect.tooltip_text = "Open character profile and inventory"
+        else:
+            _label(rows, 14, colour).text = caption
 
     var names: Array[String] = []
     for who in battle.order:
@@ -657,3 +724,41 @@ func _read_build_reference() -> String:
                 if sha.length() >= 7:
                     return sha.substr(0, 7)
     return "dev build"
+
+
+func open_character(who) -> void:
+    if is_roll_dialog_open() or is_instance_valid(sheet_panel):
+        return
+    _enemy_timer.stop()
+    # Hide underlying focus targets as well as blocking board clicks.
+    for control in $HUD.get_children():
+        if control is Control and control.visible:
+            control.set_meta("sheet_hidden", true)
+            control.hide()
+    sheet_panel = PanelContainer.new()
+    sheet_panel.theme = preload("res://scripts/menu_theme.gd").build()
+    $HUD.add_child(sheet_panel)
+    sheet_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var column := VBoxContainer.new()
+    sheet_panel.add_child(column)
+    var sheet := Sheet.new()
+    sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    column.add_child(sheet)
+    sheet.configure(false, battle, who)
+    var back := _button(column, "Back to battlefield", close_character)
+    back.focus_mode = Control.FOCUS_ALL
+    back.grab_focus()
+
+func close_character() -> void:
+    sheet_panel.hide()
+    sheet_panel.queue_free()
+    sheet_panel = null
+    for control in $HUD.get_children():
+        if control.has_meta("sheet_hidden"):
+            control.remove_meta("sheet_hidden")
+            control.show()
+    if _hero_turn() and not selected_action_id in battle.actions_for(battle.active):
+        selected_action_id = battle.actions_for(battle.active)[0]
+    _action_bar_key = ""
+    _refresh()
+    _schedule_enemy()

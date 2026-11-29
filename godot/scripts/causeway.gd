@@ -53,6 +53,8 @@ func _pan(direction: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+    if is_roll_dialog_open() or is_instance_valid(sheet_panel):
+        return
     var right := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
     var left := Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
     var down := Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
@@ -74,6 +76,9 @@ func _notification(what: int) -> void:
 
 # Capture motion and release even when a board gesture crosses a HUD panel.
 func _input(event: InputEvent) -> void:
+    if is_roll_dialog_open() or is_instance_valid(sheet_panel):
+        left_held = false
+        return
     # Arrow keys pan here, even if the last clicked HUD button still has focus.
     if event is InputEventKey and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
         get_viewport().set_input_as_handled()
@@ -106,6 +111,9 @@ func _drag_pan(pixels: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+    if is_roll_dialog_open() or is_instance_valid(sheet_panel):
+        super._unhandled_input(event)
+        return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         left_held = true
         dragging = false
