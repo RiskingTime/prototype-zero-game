@@ -375,6 +375,8 @@ func check_hud_geometry(scene, hud) -> void:
 func scene_checks() -> void:
     var scene = load(SCENE_PATH).instantiate()
     scene.auto_enemy = false
+    # Stage 10: this test chains actions without dismissing the roll dialog (roll_dialog_test.gd covers it).
+    scene.roll_dialog_enabled = false
     root.add_child(scene)
     await process_frame
     await process_frame
