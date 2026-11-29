@@ -60,6 +60,12 @@ var last_error := ""
 # The latest successful action ({"actor", "target", "id", "count"}), for presentation only
 # (unit facing). It never affects rules.
 var last_action := {}
+# Stage 10: everything the latest successful action rolled and changed, for presentation only
+# (the roll dialog). use_action() publishes a fresh dictionary each time; "serial" counts the
+# actions since start(). Values are captured while the action resolves, so later changes to
+# the board can't alter what the dialog shows. It never affects rules.
+var last_resolution := {}
+var _resolution_serial := 0
 
 var _grid_size: Vector2i
 var _turn_index := 0
@@ -78,6 +84,8 @@ func _init(grid_size: Vector2i) -> void:
 func start(battle_seed: int) -> void:
     seed = battle_seed
     last_action = {}
+    last_resolution = {}
+    _resolution_serial = 0
     _rng.seed = battle_seed
     units.clear()
     # Fixed deployment, mirrored through the board centre so no unit stands directly behind
@@ -422,12 +430,14 @@ func _roll(sides: int) -> int:
     return _rng.randi_range(1, sides)
 
 
-func _roll_d20(mode: String) -> Array[int]:
-    var first := _roll(20)
-    if mode == "normal":
-        return [first, first]
-    var second := _roll(20)
-    return [kept_roll(mode, first, second), second]
+# One d20, or two under advantage or disadvantage, drawn in that order. Every die is kept for
+# the roll dialog (Stage 10); the draw order is unchanged from the earlier _roll_d20.
+func _draw_d20(mode: String) -> Dictionary:
+    var dice: Array[int] = [_roll(20)]
+    if mode != "normal":
+        dice.append(_roll(20))
+    return {"mode": mode, "dice": dice,
+        "kept": dice[0] if dice.size() == 1 else kept_roll(mode, dice[0], dice[1])}
 
 
 static func _signed(value: int) -> String:
@@ -448,35 +458,75 @@ func use_action(id: String, target: Unit) -> bool:
         return false
     last_error = ""
     var chosen := action(active, id)
+    var log_start := log.size()
+    var record := {
+        "actor": active.id, "actor_name": active.name, "actor_team": active.team,
+        "target": target.id, "target_name": target.name, "target_team": target.team,
+        "action": id, "action_name": chosen["name"], "kind": chosen["kind"], "type": chosen["type"],
+        "ap": chosen["ap"], "ap_before": active.ap,
+        "chance": hit_chance(active, target, id),
+        "round": round_number,
+    }
     active.ap -= chosen["ap"]
+    record["ap_after"] = active.ap
     if chosen["kind"] == "heal":
-        _heal(chosen, target)
+        _heal(chosen, target, record)
     else:
-        _resolve_opposed(id, chosen, target)
+        _resolve_opposed(id, chosen, target, record)
     last_action = {"actor": active.id, "target": target.id, "id": id, "count": int(last_action.get("count", 0)) + 1}
     _check_outcome()
+    record["battle_outcome"] = outcome
+    record["log"] = log.slice(log_start)
+    _resolution_serial += 1
+    record["serial"] = _resolution_serial
+    last_resolution = record
     return true
 
 
-func _heal(chosen: Dictionary, target: Unit) -> void:
+func _heal(chosen: Dictionary, target: Unit, record: Dictionary) -> void:
     var raw := _roll(6)
     var bonus := ability_mod(active.stats["int"])
     var rolled := maxi(1, raw + bonus)
     var restored := mini(target.max_hp - target.hp, rolled)
+    var before := target.hp
     target.hp += restored
     active.heal_used_round = round_number
+    record["result"] = "effect"
+    record["effect"] = {"kind": "heal", "dice": [raw], "sides": 6, "modifier": bonus,
+        "modifier_stat": "INT", "rolled": rolled, "restored": restored,
+        "hp_before": before, "hp_after": target.hp, "max_hp": target.max_hp}
     log.append("%s casts %s on %s: d6 %d %s, +%d HP (%d/%d)." % [
         active.name, chosen["name"], target.name, raw, _signed(bonus), restored, target.hp, target.max_hp])
 
 
-func _resolve_opposed(id: String, chosen: Dictionary, target: Unit) -> void:
+func _resolve_opposed(id: String, chosen: Dictionary, target: Unit, record: Dictionary) -> void:
     var modes := roll_modes(active, target, id)
     var bonus := attack_bonus(active, id)
     var defense := defense_for(target, chosen["type"])
-    var attack_die := _roll_d20(modes["attack"])[0]
-    var defense_die := _roll_d20(modes["defense"])[0]
+    var attack_roll := _draw_d20(modes["attack"])
+    var defense_roll := _draw_d20(modes["defense"])
+    var attack_die: int = attack_roll["kept"]
+    var defense_die: int = defense_roll["kept"]
     var attack_total := attack_die + bonus
     var defense_total := defense_die + defense
+    var magic: bool = chosen["type"] == "magic"
+    var stat: String = chosen["stat"]
+    record["attack"] = {"mode": modes["attack"], "reasons": modes["reasons"].duplicate(),
+        "dice": attack_roll["dice"], "kept": attack_die,
+        "stat": stat.to_upper(), "stat_mod": ability_mod(active.stats[stat]),
+        "proficiency": PROFICIENCY, "gear": active.gear_attack, "bonus": bonus, "total": attack_total}
+    record["defense"] = {"name": "MR" if magic else "AC", "mode": modes["defense"], "reasons": [],
+        "dice": defense_roll["dice"], "kept": defense_die,
+        "primary": "WIS" if magic else "CON",
+        "primary_mod": ability_mod(target.stats["wis" if magic else "con"]),
+        "secondary": "1/2 INT" if magic else "1/2 DEX",
+        "secondary_mod": half_mod(ability_mod(target.stats["int" if magic else "dex"])),
+        "gear": target.gear_mr if magic else target.gear_ac, "bonus": defense, "total": defense_total}
+    var hits := attack_hits(attack_die, defense_die, attack_total, defense_total)
+    var crit: bool = hits and chosen["kind"] == "basic" and chosen["type"] == "physical" and attack_die == 20
+    record["result"] = "critical_defense" if defense_die == 20 else (
+        "critical" if crit else ("hit" if hits else "defended"))
+    record["effect"] = {}
     var mode_note := "" if modes["attack"] == "normal" else " (%s)" % modes["attack"]
     var summary := "%s → %s, %s: d20 %d%s %s = %d vs d20 %d %s = %d" % [
         active.name, target.name, chosen["name"], attack_die, mode_note, _signed(bonus), attack_total,
@@ -493,22 +543,31 @@ func _resolve_opposed(id: String, chosen: Dictionary, target: Unit) -> void:
             for value in rolls:
                 damage += value
             var critical: bool = chosen["kind"] == "basic" and chosen["type"] == "physical" and attack_die == 20
+            var base := damage
             if critical:
                 damage *= 2
+            var before := target.hp
             target.hp = maxi(0, target.hp - damage)
+            record["effect"] = {"kind": "damage", "dice": rolls.duplicate(), "sides": chosen["dice"].y,
+                "base": base, "multiplier": 2 if critical else 1, "total": damage,
+                "hp_before": before, "hp_after": target.hp, "max_hp": target.max_hp,
+                "defeated": target.hp == 0}
             log.append("%s, %s for %d (%s%s). %s %s." % [
                 summary, "critical hit" if critical else "hit", damage, _dice_text(rolls),
                 " × 2" if critical else "", target.name,
                 "is defeated" if target.hp == 0 else "has %d/%d HP" % [target.hp, target.max_hp]])
         "slow":
             target.slow_until_turn_count = target.turn_count + 1
+            record["effect"] = {"kind": "slow", "turns": 1,
+                "until_turn_count": target.slow_until_turn_count}
             log.append("%s, hit. %s is Slowed through its next turn." % [summary, target.name])
         "push":
-            _push(summary, chosen, target)
+            _push(summary, chosen, target, record)
 
 
-func _push(summary: String, chosen: Dictionary, target: Unit) -> void:
+func _push(summary: String, chosen: Dictionary, target: Unit, record: Dictionary) -> void:
     var step := Vector2i(signi(target.cell.x - active.cell.x), signi(target.cell.y - active.cell.y))
+    var origin := target.cell
     var moved := 0
     var collision := ""
     for _tile in range(chosen["push"]):
@@ -523,11 +582,20 @@ func _push(summary: String, chosen: Dictionary, target: Unit) -> void:
         target.cell = next
         moved += 1
     var text := "%s, hit. %s is pushed %d tile%s" % [summary, target.name, moved, "" if moved == 1 else "s"]
+    var effect := {"kind": "push", "distance": chosen["push"], "moved": moved,
+        "from": [origin.x, origin.y], "to": [target.cell.x, target.cell.y], "collision": collision,
+        "dice": [], "sides": 6, "total": 0,
+        "hp_before": target.hp, "hp_after": target.hp, "max_hp": target.max_hp, "defeated": false}
+    record["effect"] = effect
     if collision.is_empty():
         log.append(text + ".")
         return
     var damage := _roll(6)
     target.hp = maxi(0, target.hp - damage)
+    effect["dice"] = [damage]
+    effect["total"] = damage
+    effect["hp_after"] = target.hp
+    effect["defeated"] = target.hp == 0
     log.append("%s into %s: collision d6 %d. %s %s." % [text, collision, damage, target.name,
         "is defeated" if target.hp == 0 else "has %d/%d HP" % [target.hp, target.max_hp]])
 
