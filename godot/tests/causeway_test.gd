@@ -20,6 +20,8 @@ func _verify() -> void:
     root.add_child(scene)
     await process_frame
     var rules = scene.battle
+    check_left_drag(scene)
+    scene.restart_same_seed()
     var map = scene.layout
     for row in map.rows:
         check(row.length() == map.size.x, "Map rows have equal width")
@@ -78,3 +80,40 @@ func _verify() -> void:
     if failures == 0:
         print("CAUSEWAY TEST PASSED")
     quit(1 if failures else 0)
+
+func left_button(point: Vector2, down: bool) -> void:
+    var event := InputEventMouseButton.new()
+    event.position = point
+    event.global_position = point
+    event.button_index = MOUSE_BUTTON_LEFT
+    event.pressed = down
+    event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+    root.push_input(event, true)
+
+
+func check_left_drag(scene) -> void:
+    var rules = scene.battle
+    var knight = rules.unit("K")
+    rules.active = knight
+    scene._turn_changed()
+    var camera: Camera3D = scene.get_camera()
+    var dest := Vector2i(4, 3)
+    var world: Vector3 = scene.cell_to_world(dest)
+    var screen := camera.unproject_position(world)
+    var start: Vector2i = knight.cell
+    var ap: int = knight.ap
+    var delta := Vector2(20, 40)
+    left_button(screen, true)
+    var motion := InputEventMouseMotion.new()
+    motion.position = screen + delta
+    motion.relative = delta
+    motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+    root.push_input(motion, true)
+    left_button(screen + delta, false)
+    check(knight.cell == start and knight.ap == ap, "Left drag spends no AP and never moves the unit")
+    check(camera.unproject_position(world).distance_to(screen + delta) < 1, "Ground follows the left drag")
+    screen = camera.unproject_position(world)
+    left_button(screen, true)
+    check(knight.cell == start, "Press waits for release")
+    left_button(screen + Vector2(1, 1), false)
+    check(knight.cell == dest and knight.ap == ap - 1, "Short click still moves once")

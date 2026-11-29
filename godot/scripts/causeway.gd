@@ -1,5 +1,11 @@
 extends "res://scripts/encounter_units.gd"
 
+const DRAG_THRESHOLD := 6.0
+
+var left_held := false
+var dragging := false
+var press_position := Vector2.ZERO
+var press_cell := Vector2i.ZERO
 var camera_origin: Vector3
 var focus := Vector3.ZERO
 
@@ -14,6 +20,7 @@ func _ready() -> void:
 
 
 func _start(battle_seed: int) -> void:
+    left_held = false
     super._start(battle_seed)
     if camera_origin != Vector3.ZERO:
         _centre_on(battle.unit("K").cell)
@@ -44,11 +51,57 @@ func _process(delta: float) -> void:
         _pan(direction.normalized() * delta * 8.0)
 
 
+func _turn_changed() -> void:
+    left_held = false
+    super._turn_changed()
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        left_held = false
+
+
+# Capture motion and release even when a board gesture crosses a HUD panel.
+func _input(event: InputEvent) -> void:
+    if not left_held:
+        return
+    if event is InputEventMouseMotion:
+        if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+            left_held = false
+            return
+        var offset: Vector2 = event.position - press_position
+        if not dragging and offset.length() >= DRAG_THRESHOLD:
+            dragging = true
+        if dragging:
+            _drag_pan(offset)
+            press_position = event.position
+        get_viewport().set_input_as_handled()
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+        left_held = false
+        var offset: Vector2 = event.position - press_position
+        if dragging or offset.length() >= DRAG_THRESHOLD:
+            _drag_pan(offset)
+        else:
+            play_cell(press_cell)
+        get_viewport().set_input_as_handled()
+
+
+func _drag_pan(pixels: Vector2) -> void:
+    _pan(-pixels * get_camera().size / get_viewport().get_visible_rect().size.y)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        left_held = true
+        dragging = false
+        press_position = event.position
+        press_cell = _cell_under(event.position)
+        get_viewport().set_input_as_handled()
+        return
     if event is InputEventKey and event.pressed and event.keycode == KEY_F:
         _centre_on(battle.active.cell)
     elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
-        _pan(-event.relative * get_camera().size / get_viewport().get_visible_rect().size.y)
+        _drag_pan(event.relative)
     elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
         var amount: float = event.factor if event.factor > 0 else 1.0
         var step: float = amount if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -amount
@@ -59,4 +112,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh_hud() -> void:
     super._refresh_hud()
-    _build_label.text += " · WASD / wheel to pan · F to centre"
+    _build_label.text += " · Left-drag / wheel / WASD to pan · F to centre"

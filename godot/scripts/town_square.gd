@@ -8,7 +8,7 @@ var mission := BATTLEFIELD
 
 func _select_mission(causeway: bool) -> void:
     mission = CAUSEWAY if causeway else BATTLEFIELD
-    $Briefing.text = ("Defeat the raiders along Mossgate Causeway.\n\nPan with WASD, middle-drag, or the wheel (Shift for sideways). Press F to centre the active unit."
+    $Briefing.text = ("Defeat the raiders along Mossgate Causeway.\n\nLeft-drag to pan. Click to move or act. WASD and the wheel also pan. Press F to centre the active unit."
         if causeway else road_briefing)
     $Briefing.show()
     $StartMission.disabled = false
