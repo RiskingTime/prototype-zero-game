@@ -13,6 +13,21 @@ func check(result: bool, message: String) -> void:
 
 func run() -> void:
     State.start_new_game()
+    var camp = load("res://scenes/camp.tscn").instantiate()
+    root.add_child(camp)
+    for profile in [true, false]:
+        if profile:
+            camp.profile_button.pressed.emit()
+        else:
+            camp.open_destination("Character Inventory")
+        for i in 3:
+            var expected := "Character Inventory" if camp.sheet.inventory_page else "Character Profile"
+            check(camp._destination_title.text == expected, "Heading follows the current page")
+            if i < 2:
+                camp.sheet.switch_page()
+        camp.back_to_camp_button().pressed.emit()
+        check(camp.open_destination_name() == "", "Back to Camp from either page")
+    camp.queue_free()
     var board = load("res://scenes/encounter.tscn").instantiate()
     board.auto_enemy = false
     root.add_child(board)
@@ -35,6 +50,20 @@ func run() -> void:
     check(cleric.hp == cleric.max_hp - 3 and State.inventory.bags.healingPotion == 2, "potion use")
     board.close_character()
     check(board.battle.round_number == round_before and board.sheet_panel == null, "resume encounter")
+    check(State.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
+    var brute = board.battle.unit("S")
+    cleric.cell = Vector2i(1,4)
+    brute.cell = Vector2i(7,4)
+    board.battle.active = cleric
+    cleric.ap = 3
+    board._turn_changed()
+    board.battle.queue_rolls([17,3,4])
+    check(board.play_cell(brute.cell) and board.is_roll_dialog_open(), "Six-tile staff attack opens dialog")
+    var record: Dictionary = board.roll_dialog()._record
+    check(record.get("action_name") == "Holy Staff" and record.get("target_name") == "Sword Brute",
+        "dialog identifies the equipped weapon and target")
+    check(record.get("log",[]).back() == board.battle.log.back()
+        and "Holy Staff" in board.battle.log.back(), "staff roll and outcome agree with combat log")
     board.restart_same_seed()
     check(board.battle.unit("C").weapon.name == "Holy Staff", "loadout survives next encounter")
     State.start_new_game()

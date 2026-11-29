@@ -1,4 +1,4 @@
-name: Godot Windows Alpha Build
+name: Godot Windows and itch.io Alpha Build
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   windows-build:
-    name: Import, smoke test, and export Windows
+    name: Test and export Windows and web
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.7.2
@@ -80,5 +80,22 @@ jobs:
         with:
           name: PrototypeZero-Godot-Alpha-0.1-Windows
           path: build/windows/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Export the itch.io browser build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/itch
+          godot --headless --path godot --export-release Web "$GITHUB_WORKSPACE/build/itch/index.html"
+          for file in index.html index.js index.wasm index.pck; do test -s "build/itch/$file"; done
+          cp build/windows/BUILD.txt build/itch/BUILD.txt
+
+      - name: Upload itch.io-ready ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrototypeZero-ItchIO-${{ github.sha }}
+          path: build/itch/
           retention-days: 30
           if-no-files-found: error

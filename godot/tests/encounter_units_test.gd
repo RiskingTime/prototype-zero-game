@@ -47,6 +47,8 @@ func _run() -> void:
     art_files()
     scene = (load(SCENE_PATH) as PackedScene).instantiate()
     scene.auto_enemy = false
+    # Stage 10: this test chains actions without dismissing the roll dialog (roll_dialog_test.gd covers it).
+    scene.roll_dialog_enabled = false
     root.add_child(scene)
     current_scene = scene
     await process_frame

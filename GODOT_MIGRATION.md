@@ -38,14 +38,14 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 - `godot/scenes/`: scenes.
 - `godot/scripts/`: game scripts; separate rules from rendering as the project expands.
 - `godot/tests/`: automated tests.
-- `.github/workflows/godot-windows.yml`: headless validation and Windows export.
+- `.github/workflows/godot-windows.yml`: headless validation, Windows export, and itch.io Web export.
 - Google Drive: full official release archives and editable original art sources.
 - GitHub: source of truth for version-controlled game-ready content.
 
 ## Release definition of done (after the pipeline test)
 
 1. Accepted changes implemented, reviewed, and automated tests passed.
-2. Engine export generated and both EXE and PCK verified present.
+2. Windows and Web exported from the same release commit. Verify the Windows EXE and PCK, and the itch.io ZIP with index.html, index.js, index.wasm and index.pck at its root. Serve the web export over HTTP and verify the opening screen and New Game load in a browser. Archive both packages with the release notes and provide the web ZIP to James for upload.
 3. A tester successfully launches the build on Windows.
 4. Version and release notes accurately reflect tested build.
 5. GitHub version and Google Drive archive verified.

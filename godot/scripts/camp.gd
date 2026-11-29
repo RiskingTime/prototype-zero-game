@@ -66,6 +66,8 @@ func open_destination(destination: String) -> bool:
         sheet.size_flags_vertical = SIZE_EXPAND_FILL
         _destination_panel.add_child(sheet)
         _destination_panel.move_child(sheet, _back_to_camp.get_index())
+        sheet.page_changed.connect(func(inventory: bool):
+            _destination_title.text = "Character Inventory" if inventory else "Character Profile")
         sheet.configure(true)
     profile_button.disabled = true
     if _town_square.visible:

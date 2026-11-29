@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+signal page_changed(inventory: bool)
+
 const State = preload("res://scripts/game_state.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const Rules = preload("res://scripts/encounter_rules.gd")
@@ -51,6 +53,7 @@ func switch_page() -> void:
     inventory_page = not inventory_page
     scroll.scroll_vertical = 0
     render()
+    page_changed.emit(inventory_page)
 
 func render() -> void:
     for child in body.get_children():
