@@ -94,8 +94,10 @@ func _ready() -> void:
     _enemy_timer.timeout.connect(_enemy_step)
     add_child(_enemy_timer)
     _feedback.name = "CombatFeedback"
-    $HUD.add_child(_feedback)
     _build_encounter_hud()
+    # After the panels, so damage and Miss draw above them. The character sheet is added
+    # to the HUD later and the roll dialog has its own higher layer, so both still cover it.
+    $HUD.add_child(_feedback)
     _roll_dialog = RollDialog.new()
     _roll_dialog.name = "RollDialog"
     add_child(_roll_dialog)

@@ -53,6 +53,56 @@ func run() -> void:
     check(not scene.is_roll_dialog_open(), "Combat never opens a modal")
     await create_timer(1.85).timeout
     check(scene._feedback.get_child_count() == 0, "Feedback fades and removes itself")
+    root.remove_child(scene)
+    scene.free()
+    await check_mossgate_archer()
     if failures == 0:
         print("COMBAT FEEDBACK PASSED")
     quit(1 if failures else 0)
+
+
+# Regression (Stage 16): on the fixed Mossgate camera, a result over the Archer on its
+# starting tile overlaps the turn-order panel. Captions must draw above every encounter
+# panel they overlap, while the character sheet and the roll dialog still cover them.
+func check_mossgate_archer() -> void:
+    var scene = load("res://scenes/encounter.tscn").instantiate()
+    scene.auto_enemy = false
+    root.add_child(scene)
+    await process_frame
+    var rules = scene.battle
+    var archer = rules.unit("A")
+    var bowman = rules.unit("B")
+    check(archer.cell == Vector2i(0, 2), "Mossgate Archer starts on (0, 2)")
+    # The Bowman shoots the weakest hero in range; make that the Archer and force a hit.
+    archer.hp = 10
+    rules.active = bowman
+    bowman.ap = 3
+    scene._turn_changed()
+    rules.queue_rolls([19, 2, 3, 4])
+    scene.auto_enemy = true
+    scene._enemy_step()
+    scene.auto_enemy = false
+    await process_frame
+    check(scene._feedback.get_child_count() == 1, "One caption for the Bowman's shot")
+    var caption = scene._feedback.get_child(0)
+    var record: Dictionary = rules.last_resolution
+    check(record.get("target") == "A" and caption.anchor == scene._hp_labels["A"]
+        and caption.text == "−%d" % record.get("effect", {}).get("total", -1)
+        and archer.cell == Vector2i(0, 2),
+        "Bowman's hit is captioned over the Archer on (0, 2)")
+    var hud: CanvasLayer = scene.get_node("HUD")
+    var rect: Rect2 = caption.get_global_rect()
+    check(hud.get_node("TurnOrderPanel").get_global_rect().intersects(rect),
+        "Archer caption overlaps the turn-order panel")
+    for panel in hud.get_children():
+        if panel is Control and panel.visible and panel.get_global_rect().intersects(rect):
+            check(scene._feedback.get_index() > panel.get_index(),
+                "Archer caption draws above %s" % panel.name)
+    scene.open_character(archer)
+    check(is_instance_valid(scene.sheet_panel)
+        and scene.sheet_panel.get_index() > scene._feedback.get_index(),
+        "Character sheet still draws above captions")
+    scene.close_character()
+    check(scene.roll_dialog().layer > hud.layer, "Roll dialog layer still draws above captions")
+    root.remove_child(scene)
+    scene.free()
