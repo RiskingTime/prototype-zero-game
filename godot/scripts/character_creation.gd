@@ -7,6 +7,7 @@ extends Control
 
 const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
+const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const OPENING_SCENE := "res://scenes/opening_screen.tscn"
 const CAMP_SCENE := "res://scenes/camp.tscn"
@@ -25,6 +26,7 @@ const OPTION_WIDTH := 150.0
 # Seeded by tests; randomized at launch.
 var name_rng := RandomNumberGenerator.new()
 
+var _portrait: TextureRect
 var _step := 0
 var _pages: Array[Control] = []
 var _buttons := {}          # field -> {value: Button}
@@ -155,12 +157,10 @@ func finish() -> bool:
 
 func _build_layout() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var background := ColorRect.new()
-    background.name = "Background"
-    background.color = MenuTheme.BACKGROUND
-    background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    add_child(background)
+    var backdrop := Art.picture(self, Art.CAMP)
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+    backdrop.modulate = Color(0.32, 0.34, 0.38)
 
     var margin := MarginContainer.new()
     margin.name = "Margin"
@@ -239,6 +239,8 @@ func _build_summary(parent: Control) -> void:
     var rows := VBoxContainer.new()
     rows.add_theme_constant_override("separation", 10)
     panel.add_child(rows)
+    _portrait = Art.picture(rows, Art.CAMP, Vector2(0, 128))
+    _portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
     MenuTheme.label(rows, "Your character", 14, MenuTheme.MUTED)
     _summary_name = MenuTheme.label(rows, "", 24)
     _summary_name.name = "SummaryName"
@@ -304,6 +306,16 @@ func _option_grid(parent: Control, field: String, columns: int) -> GridContainer
         button.button_group = group
         button.text = value
         button.custom_minimum_size = Vector2(OPTION_WIDTH, 40)
+        if field in ["hair", "beard", "marking"]:
+            var index: int = Options.CHOICES[field].find(value)
+            if field == "marking":
+                button.icon = Art.cell(Art.MARKS, 5, 1, index)
+            else:
+                button.icon = Art.cell(Art.BARBER, 5, 2, index + (5 if field == "beard" else 0))
+            button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+            button.expand_icon = true
+            button.custom_minimum_size.y = 106 if field == "marking" else 92
+            button.add_theme_constant_override("icon_max_width", 94 if field == "marking" else 62)
         button.toggled.connect(_on_option_toggled.bind(field, value))
         grid.add_child(button)
         _buttons[field][value] = button
@@ -360,14 +372,12 @@ func _build_face_page(parent: Control) -> Control:
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
     _option_grid(_section(page, "Hair"), "hair", 5)
     _option_grid(_section(page, "Beard"), "beard", 4)
-    _art_note(page)
     return page
 
 
 func _build_marks_page(parent: Control) -> Control:
     var page := _page(parent, STEPS[2].id)
     _option_grid(_section(page, "Markings"), "marking", 5)
-    _art_note(page)
     return page
 
 
@@ -416,14 +426,6 @@ func _build_class_page(parent: Control) -> Control:
     return page
 
 
-func _art_note(page: Control) -> void:
-    var note := MenuTheme.label(page,
-        "Your choices appear in the summary. Portrait and battlefield art come in a later stage.",
-        14, MenuTheme.MUTED)
-    note.name = "ArtNote"
-    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-
 # --- State ---------------------------------------------------------------------------------
 
 func _show_step(index: int) -> void:
@@ -445,6 +447,7 @@ func _on_name_changed(text: String) -> void:
 
 func _refresh() -> void:
     var d := GameState.draft
+    _portrait.texture = Art.portrait(d)
     for field in _buttons:
         for value in _buttons[field]:
             _buttons[field][value].set_pressed_no_signal(d.get(field, "") == value)

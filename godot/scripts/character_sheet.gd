@@ -3,6 +3,7 @@ extends VBoxContainer
 signal page_changed(inventory: bool)
 
 const State = preload("res://scripts/game_state.gd")
+const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const Rules = preload("res://scripts/encounter_rules.gd")
 const Gear = preload("res://scripts/party_inventory.gd")
@@ -35,7 +36,14 @@ func configure(inventory_first: bool, encounter = null, hero = null) -> void:
     scroll = ScrollContainer.new()
     scroll.size_flags_vertical = SIZE_EXPAND_FILL
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    add_child(scroll)
+    var pages := HBoxContainer.new()
+    pages.size_flags_vertical = SIZE_EXPAND_FILL
+    pages.add_theme_constant_override("separation", 20)
+    add_child(pages)
+    if hero == null:
+        Art.picture(pages, Art.portrait(State.character), Vector2(234, 0))
+    scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+    pages.add_child(scroll)
     body = VBoxContainer.new()
     body.size_flags_horizontal = SIZE_EXPAND_FILL
     body.add_theme_constant_override("separation", 8)
@@ -80,6 +88,7 @@ func render() -> void:
         slots.add_child(field)
         MenuTheme.label(field, Gear.SLOTS[slot], 14, MenuTheme.MUTED)
         var b := button(field, item.get("name","Empty"), remove_item.bind(slot))
+        Art.item_button(b, id)
         b.disabled = id.is_empty()
         b.tooltip_text = "Return to party inventory"
     var known: Array = Gear.SPELLBOOK.get(job,[])
@@ -169,7 +178,8 @@ func draw_inventory() -> void:
     for id in ids:
         var item: Dictionary = Gear.ITEMS.data[id]
         if State.inventory.bags[id] > 0 and (category == "All" or category.to_lower() == item.category):
-            button(grid, "%s ×%d" % [item.name, State.inventory.bags[id]], choose.bind(id))
+            var tile := button(grid, "%s ×%d" % [item.name, State.inventory.bags[id]], choose.bind(id))
+            Art.item_button(tile, id)
     if category in ["All","Spells"]:
         for id in Gear.SPELLBOOK.get(job,[]):
             button(grid, Rules.SPELLS[id].name + " scroll", choose.bind(id))
@@ -183,7 +193,13 @@ func draw_detail() -> void:
         button(body, "Unprepare" if selected in State.inventory.prepared[member] else "Prepare", toggle_spell.bind(selected))
         return
     var item: Dictionary = Gear.ITEMS.data[selected]
-    MenuTheme.label(body, item.name + "   ·   " + describe_item(item)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    var detail := HBoxContainer.new()
+    body.add_child(detail)
+    if Art.ITEM_CELLS.has(selected):
+        Art.picture(detail, Art.cell(Art.EQUIPMENT, 4, 4, Art.ITEM_CELLS[selected]), Vector2(84, 84))
+    var description := MenuTheme.label(detail, item.name + "   ·   " + describe_item(item))
+    description.size_flags_horizontal = SIZE_EXPAND_FILL
+    description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if item.slot == null:
         var use := button(body, "Use healing potion" if unit != null else "Use on an injured hero in battle", use_potion)
         use.disabled = unit == null or not unit.alive() or unit.hp >= unit.max_hp

@@ -1,15 +1,16 @@
 extends Control
 
-const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
+const Options = preload("res://scripts/character_options.gd")
+const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const TownSquare = preload("res://scenes/town_square.tscn")
 const DESTINATIONS := ["Potions", "Equipment", "Weapons", "Merchant",
     "Character Inventory", "Town Square"]
 
 var _destination_buttons := {}
-var _destination_grid: GridContainer
-var _choose: VBoxContainer
+var _choose: Control
+var _surface: PanelContainer
 var _destination_panel: VBoxContainer
 var _destination_title: Label
 var _town_square: VBoxContainer
@@ -19,8 +20,8 @@ var sheet: VBoxContainer
 var profile_button: Button
 var _open := ""
 var _character_name: Label
+var _scores: Label
 var _character_identity: Label
-var _character_details: Label
 
 
 func _ready() -> void:
@@ -58,7 +59,7 @@ func open_destination(destination: String) -> bool:
     _open = destination
     _destination_title.text = destination
     _choose.hide()
-    _destination_panel.show()
+    _surface.show()
     _town_square.visible = destination == "Town Square"
     _destination_body.visible = not _town_square.visible and destination != "Character Inventory"
     if destination == "Character Inventory":
@@ -85,7 +86,7 @@ func close_destination() -> void:
     profile_button.disabled = false
     var previous := _open
     _open = ""
-    _destination_panel.hide()
+    _surface.hide()
     _choose.show()
     if previous != "":
         _destination_buttons[previous].grab_focus()
@@ -95,96 +96,72 @@ func close_destination() -> void:
 
 func _build_layout() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var background := ColorRect.new()
-    background.name = "Background"
-    background.color = MenuTheme.BACKGROUND
-    background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    add_child(background)
-
-    var margin := MarginContainer.new()
-    margin.name = "Margin"
-    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    for side in ["left", "right", "top", "bottom"]:
-        margin.add_theme_constant_override("margin_" + side, 24)
-    add_child(margin)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 16)
-    margin.add_child(column)
-
-    var title := MenuTheme.label(column, "Camp", 28)
-    title.name = "Title"
-
-    var main := HBoxContainer.new()
-    main.name = "Main"
-    main.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    main.add_theme_constant_override("separation", 16)
-    column.add_child(main)
+    var backdrop := Art.picture(self, Art.CAMP)
+    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _choose = Control.new()
+    add_child(_choose)
+    _choose.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var title := MenuTheme.label(_choose, "Camp", 34)
+    title.position = Vector2(30, 18)
+    title.add_theme_constant_override("outline_size", 5)
 
     var card := PanelContainer.new()
-    card.name = "CharacterCard"
-    card.custom_minimum_size = Vector2(340, 0)
-    main.add_child(card)
+    _choose.add_child(card)
+    card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+    card.offset_left = 24
+    card.offset_top = -180
+    card.offset_bottom = -26
+    var identity := HBoxContainer.new()
+    card.add_child(identity)
+    Art.picture(identity, Art.portrait(GameState.character), Vector2(74, 110))
     var rows := VBoxContainer.new()
-    rows.add_theme_constant_override("separation", 10)
-    card.add_child(rows)
-    MenuTheme.label(rows, "Your character", 14, MenuTheme.MUTED)
-    _character_name = MenuTheme.label(rows, "", 26)
-    _character_name.name = "CharacterName"
-    _character_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    _character_name.custom_minimum_size = Vector2(300, 0)
-    _character_identity = MenuTheme.label(rows, "", 18, MenuTheme.ACCENT)
-    _character_identity.name = "CharacterIdentity"
-    _character_identity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    _character_identity.custom_minimum_size = Vector2(300, 0)
-    _character_details = MenuTheme.label(rows, "", 15)
-    _character_details.name = "CharacterDetails"
-    _character_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    _character_details.custom_minimum_size = Vector2(300, 0)
-
+    identity.add_child(rows)
+    _character_name = MenuTheme.label(rows, "", 23)
+    _character_identity = MenuTheme.label(rows, "", 16, MenuTheme.ACCENT)
+    _scores = MenuTheme.label(rows, "", 14, MenuTheme.MUTED)
+    var actions := HBoxContainer.new()
+    rows.add_child(actions)
     profile_button = Button.new()
     profile_button.text = "Character profile"
-    rows.add_child(profile_button)
+    actions.add_child(profile_button)
     profile_button.pressed.connect(func():
         open_destination("Character Inventory")
         sheet.switch_page())
 
-    var area := PanelContainer.new()
-    area.name = "Destinations"
-    area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    main.add_child(area)
-    var stack := Control.new()
-    stack.name = "Stack"
-    area.add_child(stack)
-
-    var choose := VBoxContainer.new()
-    _choose = choose
-    choose.name = "Choose"
-    choose.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    choose.add_theme_constant_override("separation", 16)
-    stack.add_child(choose)
-    MenuTheme.label(choose, "Where to?", 18, MenuTheme.MUTED)
-    _destination_grid = GridContainer.new()
-    _destination_grid.name = "DestinationGrid"
-    _destination_grid.columns = 3
-    _destination_grid.add_theme_constant_override("h_separation", 14)
-    _destination_grid.add_theme_constant_override("v_separation", 14)
-    choose.add_child(_destination_grid)
+    var spots := {"Potions": Vector2(.11,.56), "Equipment": Vector2(.31,.53),
+        "Weapons": Vector2(.53,.49), "Town Square": Vector2(.78,.42),
+        "Merchant": Vector2(.91,.61)}
     for destination in DESTINATIONS:
         var button := Button.new()
-        button.name = destination.replace(" ", "")
         button.text = destination
-        button.custom_minimum_size = Vector2(250, 96)
-        button.add_theme_font_size_override("font_size", 20)
         button.pressed.connect(open_destination.bind(destination))
-        _destination_grid.add_child(button)
         _destination_buttons[destination] = button
+        if destination == "Character Inventory":
+            actions.add_child(button)
+        else:
+            _choose.add_child(button)
+            var point: Vector2 = spots[destination]
+            button.anchor_left = point.x
+            button.anchor_right = point.x
+            button.anchor_top = point.y
+            button.anchor_bottom = point.y
+            button.offset_left = -70
+            button.offset_right = 70
+            button.offset_bottom = 44
 
+    _surface = PanelContainer.new()
+    add_child(_surface)
+    _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _surface.offset_left = 36
+    _surface.offset_right = -36
+    _surface.offset_top = 28
+    _surface.offset_bottom = -30
     _destination_panel = VBoxContainer.new()
     _destination_panel.name = "DestinationPanel"
     _destination_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _destination_panel.add_theme_constant_override("separation", 16)
-    stack.add_child(_destination_panel)
+    _surface.add_child(_destination_panel)
     _destination_title = MenuTheme.label(_destination_panel, "", 28)
     _destination_title.name = "DestinationTitle"
     _destination_body = MenuTheme.label(_destination_panel,
@@ -201,8 +178,10 @@ func _build_layout() -> void:
     _back_to_camp.pressed.connect(close_destination)
     _destination_panel.add_child(_back_to_camp)
 
-    var build_label := MenuTheme.label(column, GameState.build_label_text(), 13, MenuTheme.MUTED)
+    var build_label := MenuTheme.label(self, GameState.build_label_text(), 13, MenuTheme.MUTED)
     build_label.name = "BuildLabel"
+    build_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+    build_label.offset_top = -24
     build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -211,23 +190,7 @@ func _show_character() -> void:
     if record.is_empty():
         _character_name.text = "No character yet"
         _character_identity.text = "Start a New Game to create one."
-        _character_details.text = ""
         return
     _character_name.text = record["name"]
     _character_identity.text = "%s %s" % [record["ancestry"], record["class"]]
-    var names := PackedStringArray()
-    for code in record.get("key_attributes", []):
-        names.append(Options.ATTRIBUTE_NAMES[code])
-    var lines := PackedStringArray([
-        "Ancestry: " + record["ancestry"],
-        "Class: " + record["class"],
-        "Gender: " + record["gender"],
-        "Key attributes: " + ", ".join(names),
-        "Scores: " + Options.scores_text(record.get("attributes", {})),
-        "Frame: %s · Build: %s" % [record["frame"], record["build"]],
-        "Complexion: " + record["complexion"],
-        "Hair: " + record["hair"],
-        "Beard: " + record["beard"],
-        "Markings: " + record["marking"],
-    ])
-    _character_details.text = "\n".join(lines)
+    _scores.text = "Scores: " + Options.scores_text(record.get("attributes", {}))
