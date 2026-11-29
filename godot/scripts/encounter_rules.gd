@@ -382,6 +382,37 @@ func _step_counts(who: Unit) -> Dictionary:
     return steps
 
 
+# Walk backwards through the same distance field used to price a move.
+# Prefer the straightest legal predecessor when several shortest routes exist.
+func movement_path(who: Unit, dest: Vector2i) -> Array[Vector2i]:
+    var path: Array[Vector2i] = []
+    if who == null or not who.alive() or not outcome.is_empty() or unit_at(dest) != null:
+        return path
+    var steps := _step_counts(who)
+    if not steps.has(dest):
+        return path
+    var cell := dest
+    var count: int = steps[dest]
+    path.append(cell)
+    for depth in range(count - 1, -1, -1):
+        var ideal := Vector2(who.cell).lerp(Vector2(dest), float(depth) / count)
+        var best := cell
+        var score := INF
+        for dy in range(-1, 2):
+            for dx in range(-1, 2):
+                var previous := cell + Vector2i(dx,dy)
+                if steps.get(previous,-1) != depth or not layout.allows_step(previous,cell):
+                    continue
+                var deviation := Vector2(previous).distance_squared_to(ideal)
+                if deviation < score:
+                    best = previous
+                    score = deviation
+        cell = best
+        path.append(cell)
+    path.reverse()
+    return path
+
+
 func _cost_for_steps(who: Unit, count: int) -> int:
     for spend in range(1, _max_move_ap(who) + 1):
         if count <= movement_allowance(who, spend):

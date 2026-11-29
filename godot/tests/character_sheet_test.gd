@@ -58,12 +58,13 @@ func run() -> void:
     cleric.ap = 3
     board._turn_changed()
     board.battle.queue_rolls([17,3,4])
-    check(board.play_cell(brute.cell) and board.is_roll_dialog_open(), "Six-tile staff attack opens dialog")
-    var record: Dictionary = board.roll_dialog()._record
+    check(board.play_cell(brute.cell) and not board.is_roll_dialog_open(), "Six-tile staff attack resolves immediately")
+    var record: Dictionary = board.battle.last_resolution
     check(record.get("action_name") == "Holy Staff" and record.get("target_name") == "Sword Brute",
-        "dialog identifies the equipped weapon and target")
+        "resolution identifies the equipped weapon and target")
     check(record.get("log",[]).back() == board.battle.log.back()
         and "Holy Staff" in board.battle.log.back(), "staff roll and outcome agree with combat log")
+    check(board._feedback.get_child(0).text == "−%d" % record["effect"]["total"], "Staff damage appears over target")
     board.restart_same_seed()
     check(board.battle.unit("C").weapon.name == "Holy Staff", "loadout survives next encounter")
     State.start_new_game()
