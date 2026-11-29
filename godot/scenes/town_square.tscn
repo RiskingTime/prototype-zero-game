@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/town_square.gd" id="1"]
+
+[node name="MissionBoard" type="VBoxContainer"]
+theme_override_constants/separation = 14
+script = ExtResource("1")
+
+[node name="Missions" type="Label" parent="."]
+text = "Available missions"
+
+[node name="Mossgate" type="Button" parent="."]
+custom_minimum_size = Vector2(260, 48)
+size_flags_horizontal = 0
+text = "Trouble at Mossgate"
+toggle_mode = true
+
+[node name="Briefing" type="Label" parent="."]
+visible = false
+text = "A wagon is stranded outside the east gate.\n\nObjective: Defeat the raiders.\nLocation: Mossgate Road."
+autowrap_mode = 3
+
+[node name="StartMission" type="Button" parent="."]
+custom_minimum_size = Vector2(200, 48)
+size_flags_horizontal = 0
+disabled = true
+text = "Start mission"
+
+[connection signal="toggled" from="Mossgate" to="." method="_select_mossgate"]
+[connection signal="pressed" from="StartMission" to="." method="_start_mission"]

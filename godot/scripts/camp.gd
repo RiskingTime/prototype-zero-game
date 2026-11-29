@@ -1,11 +1,9 @@
 extends Control
 
-# Stage 6: camp entry. Shows the finished character and six destinations. Each destination
-# opens a titled placeholder panel with Back to Camp; services and missions come later.
-
 const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
+const TownSquare = preload("res://scenes/town_square.tscn")
 const DESTINATIONS := ["Potions", "Equipment", "Weapons", "Merchant",
     "Character Inventory", "Town Square"]
 
@@ -14,6 +12,8 @@ var _destination_grid: GridContainer
 var _choose: VBoxContainer
 var _destination_panel: VBoxContainer
 var _destination_title: Label
+var _town_square: VBoxContainer
+var _destination_body: Label
 var _back_to_camp: Button
 var _open := ""
 var _character_name: Label
@@ -57,7 +57,12 @@ func open_destination(destination: String) -> bool:
     _destination_title.text = destination
     _choose.hide()
     _destination_panel.show()
-    _back_to_camp.grab_focus()
+    _town_square.visible = destination == "Town Square"
+    _destination_body.visible = not _town_square.visible
+    if _town_square.visible:
+        _town_square.get_node("Mossgate").grab_focus()
+    else:
+        _back_to_camp.grab_focus()
     return true
 
 
@@ -159,10 +164,12 @@ func _build_layout() -> void:
     stack.add_child(_destination_panel)
     _destination_title = MenuTheme.label(_destination_panel, "", 28)
     _destination_title.name = "DestinationTitle"
-    var body := MenuTheme.label(_destination_panel,
+    _destination_body = MenuTheme.label(_destination_panel,
         "Nothing here yet. This part of camp opens in a later stage.", 16, MenuTheme.MUTED)
-    body.name = "DestinationBody"
-    body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _destination_body.name = "DestinationBody"
+    _destination_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _town_square = TownSquare.instantiate()
+    _destination_panel.add_child(_town_square)
     _back_to_camp = Button.new()
     _back_to_camp.name = "BackToCamp"
     _back_to_camp.text = "Back to Camp"

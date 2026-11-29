@@ -70,7 +70,7 @@ func _run() -> void:
         return
     rules_script = load(RULES_PATH)
     # Stage 6: New Game now opens character creation (character_creation_acceptance_test.gd).
-    # The battle has no menu route until the mission stage, so open encounter.tscn directly.
+    # Open encounter.tscn directly for the battle-specific checks.
     change_scene_to_file(SCENE_PATH)
     await scene_changed
     check(current_scene.scene_file_path == SCENE_PATH, "encounter.tscn opens as the current scene")

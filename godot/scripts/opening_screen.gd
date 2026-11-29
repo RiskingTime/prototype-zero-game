@@ -10,7 +10,7 @@ func _ready() -> void:
 
 
 # Stage 6: New Game starts a fresh draft and opens character creation. The battle
-# (encounter.tscn) is reached from a mission in a later stage.
+# (encounter.tscn) is reached from Town Square in Camp.
 func _start_game() -> void:
 	GameState.start_new_game()
 	get_tree().change_scene_to_file(CHARACTER_CREATION)
