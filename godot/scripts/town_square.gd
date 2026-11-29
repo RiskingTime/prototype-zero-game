@@ -1,14 +1,19 @@
 extends VBoxContainer
 
 const BATTLEFIELD := "res://scenes/encounter.tscn"
+const CAUSEWAY := "res://scenes/causeway.tscn"
+var mission := BATTLEFIELD
+@onready var road_briefing: String = $Briefing.text
 
 
-func _select_mossgate(selected: bool) -> void:
-    $Briefing.visible = selected
-    $StartMission.disabled = not selected
+func _select_mission(causeway: bool) -> void:
+    mission = CAUSEWAY if causeway else BATTLEFIELD
+    $Briefing.text = ("Defeat the raiders along Mossgate Causeway.\n\nLeft-drag to pan. Click to move or act. Arrow keys, WASD and the wheel also pan. Press F to centre the active unit."
+        if causeway else road_briefing)
+    $Briefing.show()
+    $StartMission.disabled = false
 
 
 func _start_mission() -> void:
-    var result := get_tree().change_scene_to_file(BATTLEFIELD)
-    if result != OK:
-        $Briefing.text = "Mossgate Road could not be opened. Select Start mission to retry."
+    if get_tree().change_scene_to_file(mission) != OK:
+        $Briefing.text = "The mission could not be opened. Select Start mission to retry."

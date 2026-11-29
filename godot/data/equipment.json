@@ -1,0 +1,381 @@
+{
+  "longsword": {
+    "name": "Longsword",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Knight"
+    ],
+    "attackStat": "str",
+    "type": "physical",
+    "range": 1,
+    "cost": 1,
+    "dmg": [
+      1,
+      6
+    ],
+    "desc": "A balanced one-handed sword that leaves the off hand free."
+  },
+  "greatsword": {
+    "name": "Greatsword",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Knight"
+    ],
+    "attackStat": "str",
+    "type": "physical",
+    "range": 1,
+    "cost": 2,
+    "dmg": [
+      2,
+      8
+    ],
+    "twoHanded": true,
+    "desc": "A committed two-handed melee weapon with heavier damage."
+  },
+  "warhammer": {
+    "name": "Warhammer",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Knight"
+    ],
+    "attackStat": "str",
+    "type": "physical",
+    "range": 1,
+    "cost": 3,
+    "dmg": [
+      3,
+      8
+    ],
+    "twoHanded": true,
+    "desc": "A huge three-AP strike. Powerful, but it consumes an entire normal turn."
+  },
+  "shortsword": {
+    "name": "Shortsword",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Knight",
+      "Archer"
+    ],
+    "attackStat": "str",
+    "type": "physical",
+    "range": 1,
+    "cost": 1,
+    "dmg": [
+      1,
+      6
+    ],
+    "desc": "Fast one-handed melee weapon."
+  },
+  "longbow": {
+    "name": "Longbow",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Archer"
+    ],
+    "attackStat": "dex",
+    "type": "physical",
+    "range": 9,
+    "cost": 2,
+    "dmg": [
+      2,
+      6
+    ],
+    "twoHanded": true,
+    "desc": "Long-range physical weapon with solid damage."
+  },
+  "shortbow": {
+    "name": "Shortbow",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Archer"
+    ],
+    "attackStat": "dex",
+    "type": "physical",
+    "range": 7,
+    "cost": 1,
+    "dmg": [
+      1,
+      6
+    ],
+    "twoHanded": true,
+    "desc": "Faster bow that trades damage and reach for AP flexibility."
+  },
+  "crossbow": {
+    "name": "Heavy Crossbow",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Archer"
+    ],
+    "attackStat": "dex",
+    "type": "physical",
+    "range": 9,
+    "cost": 3,
+    "dmg": [
+      3,
+      8
+    ],
+    "twoHanded": true,
+    "desc": "A committed three-AP ranged shot with high damage."
+  },
+  "dagger": {
+    "name": "Dagger",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "attackStat": "dex",
+    "type": "physical",
+    "range": 1,
+    "cost": 1,
+    "dmg": [
+      1,
+      4
+    ],
+    "desc": "Light emergency weapon. Uses Dexterity."
+  },
+  "arcaneStaff": {
+    "name": "Arcane Staff",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Wizard"
+    ],
+    "attackStat": "wis",
+    "type": "magic",
+    "range": 7,
+    "cost": 2,
+    "dmg": [
+      2,
+      6
+    ],
+    "attackBonus": 1,
+    "twoHanded": true,
+    "desc": "Two-handed magical focus. Grants +1 Attack Bonus to its spell attack."
+  },
+  "holyStaff": {
+    "name": "Holy Staff",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Cleric"
+    ],
+    "attackStat": "int",
+    "type": "magic",
+    "range": 6,
+    "cost": 2,
+    "dmg": [
+      1,
+      8
+    ],
+    "attackBonus": 1,
+    "twoHanded": true,
+    "desc": "Two-handed clerical focus. Converts the primary attack into an INT-based ranged magical attack and grants +1 Attack Bonus."
+  },
+  "blessedMace": {
+    "name": "Blessed Mace",
+    "category": "weapons",
+    "slot": "mainHand",
+    "allowed": [
+      "Cleric"
+    ],
+    "attackStat": "str",
+    "type": "physical",
+    "range": 1,
+    "cost": 2,
+    "dmg": [
+      1,
+      8
+    ],
+    "desc": "One-handed physical melee weapon. The Cleric attacks with Strength when using it."
+  },
+  "kiteShield": {
+    "name": "Kite Shield",
+    "category": "armor",
+    "slot": "offHand",
+    "allowed": [
+      "Knight"
+    ],
+    "acBonus": 1,
+    "isShield": true,
+    "desc": "+1 AC. Requires a free off hand."
+  },
+  "roundShield": {
+    "name": "Round Shield",
+    "category": "armor",
+    "slot": "offHand",
+    "allowed": [
+      "Knight",
+      "Cleric"
+    ],
+    "acBonus": 1,
+    "isShield": true,
+    "desc": "+1 AC. Requires a free off hand."
+  },
+  "plateArmor": {
+    "name": "Plate Armor",
+    "category": "armor",
+    "slot": "armor",
+    "allowed": [
+      "Knight"
+    ],
+    "acBonus": 3,
+    "desc": "+3 AC Bonus. Heavy physical protection."
+  },
+  "chainShirt": {
+    "name": "Chain Shirt",
+    "category": "armor",
+    "slot": "armor",
+    "allowed": [
+      "Knight",
+      "Cleric"
+    ],
+    "acBonus": 2,
+    "desc": "+2 AC Bonus."
+  },
+  "leatherArmor": {
+    "name": "Leather Armor",
+    "category": "armor",
+    "slot": "armor",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Cleric"
+    ],
+    "acBonus": 1,
+    "desc": "+1 AC Bonus."
+  },
+  "robes": {
+    "name": "Robes",
+    "category": "armor",
+    "slot": "armor",
+    "allowed": [
+      "Wizard",
+      "Cleric"
+    ],
+    "desc": "No physical-defense bonus. Lightweight magical attire."
+  },
+  "enchantedRobes": {
+    "name": "Enchanted Robes",
+    "category": "armor",
+    "slot": "armor",
+    "allowed": [
+      "Wizard",
+      "Cleric"
+    ],
+    "mrBonus": 2,
+    "desc": "+2 MR Bonus. Magical protection at the expense of physical armour."
+  },
+  "sunAmulet": {
+    "name": "Sun Amulet",
+    "category": "accessories",
+    "slot": "amulet",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "mrBonus": 1,
+    "desc": "+1 MR Bonus."
+  },
+  "moonAmulet": {
+    "name": "Moon Amulet",
+    "category": "accessories",
+    "slot": "amulet",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "mrBonus": 2,
+    "desc": "+2 MR Bonus."
+  },
+  "ironHelm": {
+    "name": "Iron Helm",
+    "category": "armor",
+    "slot": "helm",
+    "allowed": [
+      "Knight",
+      "Cleric"
+    ],
+    "acBonus": 1,
+    "desc": "+1 AC Bonus."
+  },
+  "fencerGloves": {
+    "name": "Fencer's Gloves",
+    "category": "accessories",
+    "slot": "gloves",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "attackBonus": 1,
+    "desc": "+1 Attack Bonus with the equipped primary attack."
+  },
+  "swiftBoots": {
+    "name": "Swift Boots",
+    "category": "accessories",
+    "slot": "boots",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "initiativeBonus": 1,
+    "desc": "+1 Initiative."
+  },
+  "ironRing": {
+    "name": "Iron Ring",
+    "category": "accessories",
+    "slot": "ring",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "acBonus": 1,
+    "desc": "+1 AC Bonus."
+  },
+  "sageRing": {
+    "name": "Sage Ring",
+    "category": "accessories",
+    "slot": "ring",
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "mrBonus": 1,
+    "desc": "+1 MR Bonus."
+  },
+  "healingPotion": {
+    "name": "Healing Potion",
+    "category": "consumables",
+    "slot": null,
+    "allowed": [
+      "Knight",
+      "Archer",
+      "Wizard",
+      "Cleric"
+    ],
+    "heal": 6,
+    "desc": "Use from inventory to restore up to 6 HP. Prototype consumable."
+  }
+}

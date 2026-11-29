@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/town_square.gd" id="1"]
 
+[sub_resource type="ButtonGroup" id="Missions"]
+
 [node name="MissionBoard" type="VBoxContainer"]
 theme_override_constants/separation = 14
 script = ExtResource("1")
@@ -14,6 +16,14 @@ custom_minimum_size = Vector2(260, 48)
 size_flags_horizontal = 0
 text = "Trouble at Mossgate"
 toggle_mode = true
+button_group = SubResource("Missions")
+
+[node name="Causeway" type="Button" parent="."]
+custom_minimum_size = Vector2(260, 48)
+size_flags_horizontal = 0
+text = "Mossgate Causeway"
+toggle_mode = true
+button_group = SubResource("Missions")
 
 [node name="Briefing" type="Label" parent="."]
 visible = false
@@ -26,5 +36,6 @@ size_flags_horizontal = 0
 disabled = true
 text = "Start mission"
 
-[connection signal="toggled" from="Mossgate" to="." method="_select_mossgate"]
+[connection signal="pressed" from="Mossgate" to="." method="_select_mission" binds=[false]]
+[connection signal="pressed" from="Causeway" to="." method="_select_mission" binds=[true]]
 [connection signal="pressed" from="StartMission" to="." method="_start_mission"]

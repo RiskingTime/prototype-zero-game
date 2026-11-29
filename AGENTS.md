@@ -10,7 +10,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 - **`main`** holds the browser prototype. Draft PR #1 (`godot-alpha-0.1` → `main`) stays unmerged until James approves the merge.
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
 - **Engine:** Godot 4.7.2 stable, GDScript. The project lives in `godot/`.
-- **Exports:** Windows and Linux builds must come from the same commit. CI currently exports Windows only; a Linux export is a later stage.
+- **Exports:** Windows and Linux builds must come from the same commit. CI exports Windows and a single-threaded Web build for itch.io. Linux export is a later stage.
 - **Current goal:** a small playable battle that Jeremy can launch on Windows, without developer tools, at the Nov 28, 2026 playtest. Work outside that goal needs its own approved stage.
 
 ## Roles
@@ -79,7 +79,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - Name a new test script with the `_test.gd` suffix to include it in CI automatically.
 - Always run tests with a timeout. On Godot 4.7.2 a script runtime error or a missing `quit()` leaves Godot running instead of exiting.
 - CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` and `godot-*` **only when `godot/**` or the workflow file changes**, and on manual `workflow_dispatch`. It does not run on pull requests, so docs-only pushes get no CI run.
-- CI imports the project, automatically runs every `godot/tests/*_test.gd` script, exports Windows, and uploads an artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). Artifacts expire after 30 days.
+- CI imports the project, automatically runs every `godot/tests/*_test.gd` script, exports Windows, and uploads an artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). Every release includes an itch.io upload ZIP from the same commit, with index.html at its root. Give James the ZIP to upload and archive it alongside the Windows package. CI artifacts expire after 30 days.
 
 ## Builds and releases
 

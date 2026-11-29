@@ -77,6 +77,10 @@ func _apply_backdrop(texture_path: String) -> void:
         if String(child.name).begins_with("Tile_"):
             child.hide()
 
+    _add_header_backing()
+
+
+func _add_header_backing() -> void:
     var header := $HUD/TurnOrder as Control
     var backing := Panel.new()
     backing.name = "TurnOrderPanel"
