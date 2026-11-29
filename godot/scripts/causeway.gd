@@ -44,9 +44,11 @@ func _pan(direction: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
-    var direction := Vector2(
-        int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)),
-        int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
+    var right := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
+    var left := Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
+    var down := Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
+    var up := Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
+    var direction := Vector2(int(right) - int(left), int(down) - int(up))
     if direction != Vector2.ZERO:
         _pan(direction.normalized() * delta * 8.0)
 
@@ -63,6 +65,10 @@ func _notification(what: int) -> void:
 
 # Capture motion and release even when a board gesture crosses a HUD panel.
 func _input(event: InputEvent) -> void:
+    # Arrow keys pan here, even if the last clicked HUD button still has focus.
+    if event is InputEventKey and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
+        get_viewport().set_input_as_handled()
+        return
     if not left_held:
         return
     if event is InputEventMouseMotion:
@@ -112,4 +118,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh_hud() -> void:
     super._refresh_hud()
-    _build_label.text += " · Left-drag / wheel / WASD to pan · F to centre"
+    _build_label.text += " · Arrows / WASD / drag / wheel to pan · F to centre"
