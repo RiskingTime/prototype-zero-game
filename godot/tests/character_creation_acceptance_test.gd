@@ -246,18 +246,20 @@ func ac5_destinations_and_fresh_game() -> void:
         check(GameState.character == before, "Character record unchanged after " + destination)
         check(HERO_NAME in visible_text(camp), "Camp still shows the character after " + destination)
 
-    # Complete two missions in succession, one with each possible outcome.
-    for defeated_team in ["enemy", "hero"]:
+    # Exercise both outcomes on the gate, then launch and return from the causeway.
+    for run in [["Mossgate", "enemy"], ["Mossgate", "hero"], ["Causeway", "enemy"]]:
+        var defeated_team: String = run[1]
         camp = current_scene
         await click(camp.destination_button("Town Square"))
         var board = camp.find_child("MissionBoard", true, false)
         var launch: Button = board.get_node("StartMission")
         check(launch.disabled, "Select a mission before starting")
-        await click(board.get_node("Mossgate"))
+        await click(board.get_node(run[0]))
         check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
-            "Selecting Trouble at Mossgate displays the objective and enables Start mission")
+            "Selecting %s displays the objective and enables Start mission" % run[0])
         await click(launch)
-        check(await wait_for_scene("res://scenes/encounter.tscn"), "Start mission opens the battlefield")
+        var mission := "causeway" if run[0] == "Causeway" else "encounter"
+        check(await wait_for_scene("res://scenes/%s.tscn" % mission), "Start opens " + mission)
         check(GameState.character == before, "Entering battle preserves the created character")
         var encounter = current_scene
         var return_button: Button = encounter.find_child("ReturnToCamp", true, false)

@@ -61,7 +61,8 @@ var last_error := ""
 # (unit facing). It never affects rules.
 var last_action := {}
 
-var _grid_size: Vector2i
+const BattleMap = preload("res://scripts/battle_map.gd")
+var layout: BattleMap
 var _turn_index := 0
 var _rng := RandomNumberGenerator.new()
 var _forced_rolls: Array[int] = []
@@ -69,8 +70,8 @@ var _forced_rolls: Array[int] = []
 static var _chance_cache: Dictionary = {}
 
 
-func _init(grid_size: Vector2i) -> void:
-    _grid_size = grid_size
+func _init(grid_size: Vector2i, map: BattleMap = null) -> void:
+    layout = map if map != null else BattleMap.new(grid_size)
 
 
 # Sets up the fixed deployment and rolls initiative for round 1. The same seed and the
@@ -83,20 +84,20 @@ func start(battle_seed: int) -> void:
     # Fixed deployment, mirrored through the board centre so no unit stands directly behind
     # another on screen (Stage 3 correction, agreed with Codex).
     # id, name, team, cell, HP, STR DEX CON INT WIS, weapon, gear attack/AC/MR, first move
-    _add("K", "Knight", "hero", Vector2i(2, 3), 24, [9, 4, 7, 3, 2],
+    _add("K", "Knight", "hero", 24, [9, 4, 7, 3, 2],
         _weapon("Longsword", "str", "physical", 1, 1, Vector2i(1, 6)), 0, 4, 0, 3)
-    _add("A", "Archer", "hero", Vector2i(0, 2), 18, [3, 9, 4, 6, 3],
+    _add("A", "Archer", "hero", 18, [3, 9, 4, 6, 3],
         _weapon("Longbow", "dex", "physical", 2, 9, Vector2i(2, 6)), 0, 1, 0, 4)
-    _add("W", "Wizard", "hero", Vector2i(0, 6), 16, [2, 4, 3, 7, 9], {}, 1, 0, 0, 3)
-    _add("C", "Cleric", "hero", Vector2i(1, 5), 22, [4, 3, 6, 9, 3],
+    _add("W", "Wizard", "hero", 16, [2, 4, 3, 7, 9], {}, 1, 0, 0, 3)
+    _add("C", "Cleric", "hero", 22, [4, 3, 6, 9, 3],
         _weapon("Blessed Mace", "str", "physical", 2, 1, Vector2i(1, 8)), 0, 3, 1, 3)
-    _add("S", "Sword Brute", "enemy", Vector2i(7, 4), 22, [8, 4, 7, 4, 2],
+    _add("S", "Sword Brute", "enemy", 22, [8, 4, 7, 4, 2],
         _weapon("Greatsword", "str", "physical", 2, 1, Vector2i(2, 8)), 0, 2, 0, 3)
-    _add("L", "Light Melee", "enemy", Vector2i(8, 2), 16, [5, 7, 4, 6, 3],
+    _add("L", "Light Melee", "enemy", 16, [5, 7, 4, 6, 3],
         _weapon("Shortsword", "dex", "physical", 1, 1, Vector2i(1, 6)), 0, 1, 0, 3)
-    _add("B", "Bowman", "enemy", Vector2i(9, 5), 16, [4, 7, 4, 5, 5],
+    _add("B", "Bowman", "enemy", 16, [4, 7, 4, 5, 5],
         _weapon("War Bow", "dex", "physical", 2, 9, Vector2i(2, 6)), 0, 1, 0, 4)
-    _add("M", "Enemy Mage", "enemy", Vector2i(9, 1), 15, [2, 4, 3, 8, 8],
+    _add("M", "Enemy Mage", "enemy", 15, [2, 4, 3, 8, 8],
         _weapon("Ash Wand", "wis", "magic", 2, 7, Vector2i(3, 6)), 0, 0, 0, 3)
     unit("W").spells.assign(["arcane_dart", "arcane_bolt", "force_push", "slow"])
     unit("C").spells.assign(["healing_light"])
@@ -113,13 +114,13 @@ func _weapon(weapon_name: String, stat: String, damage_type: String, cost: int, 
         "type": damage_type, "dice": dice}
 
 
-func _add(id: String, unit_name: String, team: String, cell: Vector2i, hp: int, scores: Array,
+func _add(id: String, unit_name: String, team: String, hp: int, scores: Array,
         weapon: Dictionary, gear_attack: int, gear_ac: int, gear_mr: int, first_move: int) -> void:
     var who := Unit.new()
     who.id = id
     who.name = unit_name
     who.team = team
-    who.cell = cell
+    who.cell = layout.spawns[id]
     who.hp = hp
     who.max_hp = hp
     who.stats = {"str": scores[0], "dex": scores[1], "con": scores[2], "int": scores[3], "wis": scores[4]}
@@ -343,7 +344,7 @@ func _max_move_ap(who: Unit) -> int:
 
 
 func _on_board(cell: Vector2i) -> bool:
-    return Rect2i(Vector2i.ZERO, _grid_size).has_point(cell)
+    return layout.contains(cell)
 
 
 # Steps from the unit to every cell it could walk to with its remaining movement.
@@ -358,7 +359,7 @@ func _step_counts(who: Unit) -> Dictionary:
             for dy in range(-1, 2):
                 for dx in range(-1, 2):
                     var neighbour := cell + Vector2i(dx, dy)
-                    if steps.has(neighbour) or not _on_board(neighbour):
+                    if steps.has(neighbour) or not layout.allows_step(cell, neighbour):
                         continue
                     var occupant := unit_at(neighbour, who)
                     if occupant != null and occupant.team != who.team:
@@ -513,7 +514,7 @@ func _push(summary: String, chosen: Dictionary, target: Unit) -> void:
     var collision := ""
     for _tile in range(chosen["push"]):
         var next := target.cell + step
-        if not _on_board(next):
+        if not layout.allows_step(target.cell, next):
             collision = "the board edge"
             break
         var blocker := unit_at(next, target)
@@ -628,8 +629,12 @@ func enemy_step() -> bool:
     var current := _nearest_hero_distance(active.cell)
     if ranged and current <= weapon["range"]:
         return false
+    var routes := {}
+    if not layout.rows.is_empty():
+        routes = _steps_to_heroes()
+        current = routes.get(active.cell, 9999)
     for cell in options:
-        var gap := _nearest_hero_distance(cell)
+        var gap: int = _nearest_hero_distance(cell) if layout.rows.is_empty() else routes.get(cell, 9999)
         if gap >= current:
             continue
         var key := [gap, options[cell], cell.y, cell.x]
@@ -659,3 +664,23 @@ func _nearest_hero_distance(cell: Vector2i) -> int:
     for hero in living("hero"):
         nearest = mini(nearest, distance(cell, hero.cell))
     return nearest
+
+# Reverse breadth-first search lets enemies follow a bend even if the first step
+# increases straight-line distance. Enemies can pass allies on their approach.
+func _steps_to_heroes() -> Dictionary:
+    var queue: Array[Vector2i] = []
+    var steps := {}
+    for hero in living("hero"):
+        steps[hero.cell] = 0
+        queue.append(hero.cell)
+    var index := 0
+    while index < queue.size():
+        var cell := queue[index]
+        index += 1
+        for dy in range(-1, 2):
+            for dx in range(-1, 2):
+                var next := cell + Vector2i(dx, dy)
+                if not steps.has(next) and layout.allows_step(cell, next):
+                    steps[next] = steps[cell] + 1
+                    queue.append(next)
+    return steps

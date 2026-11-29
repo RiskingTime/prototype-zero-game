@@ -18,7 +18,7 @@ const HERO_TEXT := Color(0.55, 0.78, 1.0)
 const ENEMY_TEXT := Color(1.0, 0.56, 0.48)
 const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 
-var battle := EncounterRules.new(Vector2i(GRID_WIDTH, GRID_DEPTH))
+var battle := EncounterRules.new(layout.size, layout)
 var selected_action_id := ""
 var auto_enemy := true
 
@@ -152,7 +152,7 @@ func preview_for(cell: Vector2i) -> String:
         var cost: int = battle.movement_cost(actor, cell)
         if cost > 0:
             return "Move to (%d, %d): %d AP, %d AP left after." % [cell.x, cell.y, cost, actor.ap - cost]
-        if battle.reachable(actor).is_empty() or not Rect2i(Vector2i.ZERO, Vector2i(GRID_WIDTH, GRID_DEPTH)).has_point(cell):
+        if battle.reachable(actor).is_empty() or not layout.contains(cell):
             return ""
         return "Out of reach this turn."
     if target == actor and selected_action_id != "healing_light":
@@ -626,7 +626,7 @@ func _refresh_action_bar() -> void:
 func _refresh_preview() -> void:
     if _hover_marker == null:
         return
-    var on_board := Rect2i(Vector2i.ZERO, Vector2i(GRID_WIDTH, GRID_DEPTH)).has_point(_hover_cell)
+    var on_board := layout.contains(_hover_cell)
     _hover_marker.visible = on_board and _hero_turn()
     if _hover_marker.visible:
         _hover_marker.position = cell_to_world(_hover_cell) + Vector3(0, 0.03, 0)
