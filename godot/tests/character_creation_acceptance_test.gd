@@ -67,6 +67,7 @@ func _run() -> void:
         if await ac4_finish_as_dwarf_scout():
             await ac5_destinations_and_fresh_game()
         await ac6_layout_at_1280x800()
+        await check_random_start()
     check(completed == 6, "All six acceptance groups reached their final assertion (%d)" % completed)
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 6 ancestries and 10 classes "
@@ -503,3 +504,23 @@ func check_layout(scene: Control, where: String) -> void:
                 check(not other.get_global_rect().intersects(rect),
                     "Buttons do not overlap: %s and %s" % [path, other.name])
             buttons.append(widget)
+
+func check_random_start() -> void:
+    var records := []
+    for rng_seed in [15, 42]:
+        change_scene_to_file(OPENING)
+        await wait_for_scene(OPENING)
+        await click(current_scene.get_node("Artwork/NewGame"))
+        await wait_for_scene(CREATOR)
+        current_scene.name_rng.seed = rng_seed
+        await click(current_scene.find_child("RandomCharacter", true, false))
+        check(await wait_for_scene(CAMP), "Random character reaches Camp in one click")
+        var record := GameState.character
+        check(not str(record.get("name", "")).strip_edges().is_empty(), "Generated name")
+        for field in GameState.Options.CHOICES:
+            check(GameState.Options.is_valid_choice(field, record.get(field, "")), "Valid generated " + field)
+        check(record.get("attributes") == GameState.Options.starting_scores(record.get("class", "")),
+            "Generated character receives normal class scores")
+        check(GameState.draft.is_empty(), "Generated draft was finalized")
+        records.append(record.duplicate(true))
+    check(records[0] != records[1], "Different seeds can generate different characters")
