@@ -312,6 +312,7 @@ func _option_grid(parent: Control, field: String, columns: int) -> GridContainer
                 button.icon = Art.cell(Art.MARKS, 5, 1, index)
             else:
                 button.icon = Art.cell(Art.BARBER, 5, 2, index + (5 if field == "beard" else 0))
+            button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
             button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
             button.expand_icon = true
             button.custom_minimum_size.y = 106 if field == "marking" else 92
