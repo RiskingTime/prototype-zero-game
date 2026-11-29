@@ -1,5 +1,6 @@
 extends "res://scripts/encounter_units.gd"
 
+const Landscape = preload("res://scripts/causeway_landscape.gd")
 const DRAG_THRESHOLD := 6.0
 
 var left_held := false
@@ -13,10 +14,18 @@ var focus := Vector3.ZERO
 func _ready() -> void:
     layout = BattleMap.new(Vector2i.ZERO, true)
     battle = EncounterRules.new(layout.size, layout)
-    backdrop_mode = BACKDROP_TILES
+    backdrop_mode = "marsh"
     super._ready()
+    _add_header_backing()
     camera_origin = get_camera().position
     _centre_on(battle.unit("K").cell)
+
+
+func _build_board() -> void:
+    var landscape := Landscape.new()
+    landscape.name = "MarshLandscape"
+    add_child(landscape)
+    landscape.build(self)
 
 
 func _start(battle_seed: int) -> void:

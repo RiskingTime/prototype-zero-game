@@ -19,6 +19,7 @@ func _verify() -> void:
     scene.auto_enemy = false
     root.add_child(scene)
     await process_frame
+    check_landscape(scene)
     var rules = scene.battle
     check_obscured_tile(scene)
     scene.restart_same_seed()
@@ -142,3 +143,24 @@ func check_obscured_tile(scene) -> void:
     left_button(screen, true, true)
     left_button(screen, false, true)
     check(knight.cell == dest and knight.ap == ap - 1, "Shift-click moves to the obscured tile once")
+
+func check_landscape(scene) -> void:
+    var floor_mesh: MeshInstance3D = scene.get_node("MarshLandscape/MarshFloor")
+    var mask: Texture2D = floor_mesh.material_override.get_shader_parameter("shore_map")
+    var image := mask.get_image()
+    var margin := int(floor_mesh.material_override.get_shader_parameter("margin"))
+    for y in scene.layout.size.y:
+        for x in scene.layout.size.x:
+            var painted_land := image.get_pixel(x + margin, y + margin).r > 0.5
+            check(painted_land == scene.layout.contains(Vector2i(x,y)), "Shoreline matches cell (%d,%d)" % [x,y])
+    # At each pan limit, every viewport corner must still hit the extended landscape.
+    for x in [0, scene.layout.size.x - 1]:
+        for y in [0, scene.layout.size.y - 1]:
+            scene._centre_on(Vector2i(x,y))
+            for corner in [Vector2.ZERO, Vector2(1280,0), Vector2(0,800), Vector2(1280,800)]:
+                var camera: Camera3D = scene.get_camera()
+                var hit = Plane(Vector3.UP, floor_mesh.position.y).intersects_ray(
+                    camera.project_ray_origin(corner), camera.project_ray_normal(corner))
+                check(hit is Vector3 and absf(hit.x) < floor_mesh.mesh.size.x/2
+                    and absf(hit.z) < floor_mesh.mesh.size.y/2, "Camera edge has scenery")
+    scene._centre_on(scene.battle.unit("K").cell)
