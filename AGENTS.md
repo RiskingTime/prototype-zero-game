@@ -7,11 +7,11 @@ This is the canonical workflow for every coding agent on this repository (Claude
 - **Owner and approver:** James.
 - **Source of truth:** this repository. Check the repo at a specific commit before drawing conclusions; don't rely on memory or chat history for code state.
 - **Integration branch:** `godot-alpha-0.1`. Stage branches open PRs into it.
-- **`main`** holds the browser prototype. Draft PR #1 (`godot-alpha-0.1` → `main`) stays unmerged until James approves the merge.
+- **`main`** contains the playtested Godot game and frozen browser reference. Promotions from `godot-alpha-0.1` require James’s explicit merge approval.
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
 - **Engine:** Godot 4.7.2 stable, GDScript. The project lives in `godot/`.
 - **Exports:** Windows and Linux builds must come from the same commit. CI exports Windows and a single-threaded Web build for itch.io. Linux export is a later stage.
-- **Current goal:** a small playable battle that Jeremy can launch on Windows, without developer tools, at the Nov 28, 2026 playtest. Work outside that goal needs its own approved stage.
+- **Current phase:** Godot Alpha 0.1 vertical slice. The playable route runs from character creation through Camp and Town Square to two encounters and back to Camp. Dialogue and cinematics are design work. Each implementation stage needs James’s approval.
 
 ## Roles
 
