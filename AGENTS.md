@@ -25,7 +25,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 James's explicit approval is required for:
 
 1. Each stage, before implementation starts.
-2. Each merge, including draft PR #1 into `main`.
+2. Each merge, including promotions from `godot-alpha-0.1` into `main`.
 3. Each official release (tag, GitHub release, Drive archive, release-completion email).
 4. Each GitHub issue, with its exact title and text approved before it is created.
 5. Final artwork, which needs James **and** Jeremy.
@@ -86,7 +86,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - **Engineering builds** are GitHub Actions artifacts. They are not releases.
 - **Official releases** need James's approval and follow the release definition of done in `GODOT_MIGRATION.md`. Google Drive archives approved official releases only.
 - **Playtest email:** when a Windows build passes export and is ready to test, email James and Jeremy as described in `DEVELOPMENT.md` ("Godot playtest build email"). It announces an engineering test, can be sent before official release approval, and is not a release-completion email.
-- **Human Windows check** for a build under test: extract the whole ZIP, launch `PrototypeZero.exe`, click three different tiles and confirm that the pawn moves and the coordinates update each time, then press Esc to exit. Record the result together with the SHA from `BUILD.txt`.
+- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game and finish character creation. Confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits. Record the result together with the SHA from `BUILD.txt`.
 
 ## Hard rules
 

@@ -43,7 +43,7 @@ When a new Godot Windows build passes export in CI and is ready to test, email J
    4. Keep `PrototypeZero.exe` and `PrototypeZero.pck` together in that folder.
    5. Open `BUILD.txt` and check that its commit matches the SHA in this email.
    6. Double-click `PrototypeZero.exe`. If Windows SmartScreen or any other security warning appears, stop and don't bypass it. Reply with the exact warning text (a screenshot helps), and before going any further, confirm that the ZIP came from the Actions run named in this email and that the commit in `BUILD.txt` matches that run's commit.
-6. **Playtest.** The numbered checklist for this build, each step with its expected result. For Godot Alpha 0.1: click three different tiles and confirm that the pawn moves and the coordinates update each time, then press Esc and confirm the game exits.
+6. **Playtest.** The numbered checklist for this build, each step with its expected result. For Godot Alpha 0.1, use this sequence. Choose New Game and finish character creation. Confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits.
 7. **Feedback.** Ask each tester to reply to all with pass or fail for each checklist step, the commit from `BUILD.txt`, their Windows version, the exact text of any warning or error (screenshots help), and anything that was confusing.
 
 **No attachment:** don't attach the build. Gmail blocks ZIP files that contain an `.exe`, whatever their size, so the exact artifact link is the way to get the build.
@@ -115,8 +115,8 @@ Move to Godot when:
 
 As the prototype grows, the code should separate into logical responsibilities such as game state, combat resolution, movement/pathfinding, initiative/turn state, enemy AI, UI/rendering, and tests.
 
-## Godot transition
+## Godot vertical slice
 
-Godot 4 is the planned engine stage after the browser prototype proves the mechanics.
+Godot 4.7.2 is the active engine. Browser v0.13 remains the frozen rules reference.
 
-The first engine milestone will be a vertical slice containing one complete tactical encounter with representative art, animation, sound, mouse/controller input, and a Steam Deck-like 1280×800 presentation.
+Godot Alpha 0.1 includes two playable missions. The vertical slice targets representative art, animation, sound, mouse and controller input, and a 1280×800 presentation for Steam Deck.

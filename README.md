@@ -15,7 +15,7 @@ Gameplay baseline on 12 December 2026 • [playtested main commit](https://githu
 1. Choose **New Game**. Complete Identity and form, Face and hair, Marks and adornment, and Class. Finish to enter **Camp**.
 2. Open the **Character Sheet** from Camp. Switch between Character Profile and Character Inventory to inspect attributes and manage equipment.
 3. In **Town Square**, choose **Trouble at Mossgate** (Mossgate Road) or **Mossgate Causeway**. Review the briefing and select **Start mission**.
-4. On the **Battlefield**, preview movement, pan or zoom the camera and take turns against enemy AI. An **Encounter** is the fight on that board. Select a hero to inspect their Character Sheet and return to the fight.
+4. On the **Battlefield**, preview movement and take turns against enemy AI. Both battlefields support zoom. Only Mossgate Causeway supports panning. An **Encounter** is the fight on that board. Select a hero to inspect their Character Sheet and return to the fight.
 5. After victory or defeat, choose **Return to Camp**.
 
 The protagonist you create remains in Camp. Encounters use a fixed Knight, Archer, Wizard and Cleric. Equipping the protagonist does not change those heroes. Progress lasts for the session.
