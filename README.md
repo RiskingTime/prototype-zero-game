@@ -1,64 +1,37 @@
 # Prototype Zero
 
-Prototype Zero is an experimental, party-based, turn-based tactical fantasy RPG being developed in public.
+Prototype Zero is a party-based, turn-based tactical fantasy RPG. **Godot Alpha 0.1** is the playable vertical slice in development. The long-term targets are Windows and Steam Deck through Steam.
 
-The project is currently in the **browser-prototype phase**. The purpose of this phase is to prove the combat loop, tactical information, movement, attacks, initiative, action points, defenses, and user interface before committing to a full game-engine implementation.
+## Play the Godot build
 
-## Current status
+Open [godot/project.godot](./godot/project.godot) with Godot 4.7.2 stable and run the project (F5). For packaged playtests, use the Windows or itch.io Web artifact from the [same build run](https://github.com/RiskingTime/prototype-zero-game/actions/workflows/godot-windows.yml). Extract the entire Windows ZIP before launching `PrototypeZero.exe`. The Web ZIP is for upload to itch.io.
 
-- **Current playable build:** v0.13
-- **Current technology:** HTML, CSS, and JavaScript
-- **Current focus:** combat clarity, visible zones of control and reactions, unified resolution, tactical enemy AI, end-of-encounter telemetry, equipment trade-offs, playtesting, and preparation for the Godot vertical slice.
-- **Next technical step:** modularize the browser code as complexity grows and add repeatable regression testing
-- **Planned engine:** Godot 4
-- **Long-term target:** a Windows / Steam Deck game published through Steam
+The root [index.html](./index.html) opens the frozen v0.13 rules prototype. The itch.io build runs Godot.
 
-The browser prototype is intentionally lightweight. It is a rules laboratory, not the final presentation layer.
+## What you can play
 
-## Play the current build
+Gameplay baseline on 12 December 2026 • [playtested main commit](https://github.com/RiskingTime/prototype-zero-game/commit/9a8d26a891933765427f84fce97ae15a3a5d6ebe)
 
-The current browser build is [`index.html`](./index.html).
+1. Choose **New Game**. Complete Identity and form, Face and hair, Marks and adornment, and Class. Finish to enter **Camp**.
+2. Open the **Character Sheet** from Camp. Switch between Character Profile and Character Inventory to inspect attributes and manage equipment.
+3. In **Town Square**, choose **Trouble at Mossgate** (Mossgate Road) or **Mossgate Causeway**. Review the briefing and select **Start mission**.
+4. On the **Battlefield**, preview movement, pan or zoom the camera and take turns against enemy AI. An **Encounter** is the fight on that board. Select a hero to inspect their Character Sheet and return to the fight.
+5. After victory or defeat, choose **Return to Camp**.
 
-Download it and open it directly in a modern desktop browser. No installation or server is required.
+The protagonist you create remains in Camp. Encounters use a fixed Knight, Archer, Wizard and Cleric. Equipping the protagonist does not change those heroes. Progress lasts for the session.
 
-Historical packaged builds are preserved in [`releases/`](./releases), while source snapshots and notes are preserved in [`history/`](./history).
+## Current limits and story design
 
-## Game concept
+- Potions, Equipment, Weapons and Merchant open placeholder panels. Load Game and Options are disabled. Settings currently opens character creation.
+- The battlefield displays the outcome. A separate rewards screen, character progression and persistent saves remain future work.
+- Dialogue and cinematics are design work. After mission selection a cinematic may replace, precede or follow dialogue. Camp can host either or both as companion stories unfold. Direct entry into combat remains possible.
 
-The working vision is a four-character tactical fantasy RPG built around:
+## Development
 
-- individual initiative
-- a 3 AP turn economy
-- movement, positioning, range, cover, and elevation
-- separate physical and magical defenses
-- strong class identity and equipment restrictions
-- transparent hit chances and combat math
-- specialization with meaningful counters and trade-offs
-- a fixed cast of deeper characters rather than disposable generic recruits
-- branching roleplay, lore, factions, religion, politics, and story systems later in development
-
-The design draws inspiration from tactical and role-playing games such as XCOM, Baldur's Gate 3, Pathfinder: Wrath of the Righteous, Jagged Alliance, and tabletop fantasy RPGs, while developing its own systems and setting.
-
-## Development roadmap
-
-1. **Browser prototype** — prove the combat loop, UI, and core mechanics.
-2. **GitHub / architecture** — preserve source history, modularize code, add tests, and support additional contributors or AI agents.
-3. **Godot vertical slice** — port the proven combat systems into Godot and introduce representative art, animation, audio, controller support, and real game scenes.
-4. **Alpha systems build** — expand encounters, AI, progression, inventory, dialogue, lore, story, and save/load.
-5. **Steam / Steam Deck hardening** — controller UX, 1280×800 layout, settings, performance, packaging, and QA.
-6. **Publishable v1** — finish content, polish, testing, and Steam release preparation.
-
-There is still a long way to go. The point of the current prototype is to answer expensive design questions cheaply before building the final game.
-
-## Repository structure
-
-- `index.html` — current playable browser build
-- `CURRENT_VERSION.md` — current build notes
-- `history/` — historical source snapshots and version notes
-- `releases/` — original packaged ZIP builds
-- `CHANGELOG.md` — release-by-release summary
-- `DEVELOPMENT.md` — development and release workflow
-- `LICENSE` — MIT License
+- [Godot scenes](./godot/scenes), [GDScript](./godot/scripts) and [tests](./godot/tests) contain the active game.
+- [AGENTS.md](./AGENTS.md) and [DEVELOPMENT.md](./DEVELOPMENT.md) describe the workflow. Stage branches target `godot-alpha-0.1`. Playtested changes reach `main` through approved promotions.
+- [Migration notes](./GODOT_MIGRATION.md) cover the transition from browser rules to Godot.
+- [Browser build notes](./CURRENT_VERSION.md), [changelog](./CHANGELOG.md), [history](./history/) and [releases](./releases/) preserve the earlier prototype.
 
 ## Collaboration
 
