@@ -141,9 +141,12 @@ func resolve(key: String, roll: int) -> Dictionary:
     if not problem.is_empty():
         return {"error": problem}
     visited[key] = true
+    # Lines authored on the check node itself play once, after the result and before the
+    # outcome node's lines, on either branch.
     return {"node": key, "attribute": check.attribute, "roll": roll, "modifier": bonus,
         "total": total, "dc": dc, "outcome": result, "text": check[result + "Text"],
-        "next": check[result], "choice": doc.nodes[key].choice}
+        "next": check[result], "choice": doc.nodes[key].choice,
+        "lines": doc.nodes[key].get("lines", []).duplicate()}
 
 
 func complete() -> String:

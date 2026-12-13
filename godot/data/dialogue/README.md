@@ -15,6 +15,8 @@ by hand. Only conversations James has approved are production content.
   before adding it to the tree; the story route instead calls `Dialogue.request(scene, routes)`
   and opens the scene, which then loads the conversation through the catalogue, uses the
   session's story facts and a d20 seeded from the session.
+- Lines written on a check node itself play once, on either outcome: after the check result and
+  before the outcome node's lines. Reopening the conversation never replays them.
 - `scripts/dialogue/dialogue_validator.gd` applies the exporter's rules again before anything is
   shown. Rules that only exist in the workbook (duplicate rows, column headings, the Music tab)
   stay in the exporter.

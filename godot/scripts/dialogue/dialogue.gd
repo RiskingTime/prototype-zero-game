@@ -100,6 +100,10 @@ var _skip := false
 var _untyped := 0
 var _spoken := 0
 var _expanded := ""
+# Every rebuild of the responses starts a new generation. A control remembers the generation it
+# was made in, so a signal from a withdrawn control (still connected until it is freed) is
+# ignored, while a newly made control for the same answer still works.
+var _menu_generation := 0
 var _check := {}
 var _latch_until := -1.0
 var _following := true
@@ -397,7 +401,10 @@ func _show_menu() -> void:
 
 
 func _clear_menu() -> void:
+    _menu_generation += 1
     for child in _menu.get_children():
+        for button in child.find_children("*", "BaseButton", true, false) + ([child] if child is BaseButton else []):
+            button.disabled = true
         child.visible = false
         _menu.remove_child(child)
         child.queue_free()
@@ -432,7 +439,7 @@ func _rebuild_menu() -> void:
 func _choice_button(key: String, text: String, node: Dictionary) -> Button:
     var button := _option(text, _conv.leaves(key))
     button.name = "Choice_" + key
-    button.pressed.connect(_choose.bind(key))
+    button.pressed.connect(_choose.bind(key, _menu_generation))
     _menu.add_child(button)
     if node.has("check"):
         var check: Dictionary = node.check
@@ -466,17 +473,17 @@ func _check_box(key: String, text: String, check: Dictionary) -> Control:
     column.add_child(row)
     var roll := _small_button("Roll d20  ·  DC %d" % int(check.dc), true)
     roll.name = "Roll"
-    roll.pressed.connect(_roll_check.bind(key))
+    roll.pressed.connect(_roll_check.bind(key, _menu_generation))
     row.add_child(roll)
     var back := _small_button("Back", false)
     back.name = "Back"
-    back.pressed.connect(_back.bind(key))
+    back.pressed.connect(_back.bind(key, _menu_generation))
     row.add_child(back)
     return box
 
 
-func _choose(key: String) -> void:
-    if _mode != "menu" or not key in _conv.options(_stop.menu):
+func _choose(key: String, generation: int) -> void:
+    if _mode != "menu" or generation != _menu_generation or not key in _conv.options(_stop.menu):
         return
     if _doc.nodes[key].has("check"):
         _expanded = key
@@ -485,8 +492,8 @@ func _choose(key: String) -> void:
     _play_step(_conv.choose(key))
 
 
-func _back(key: String) -> void:
-    if _mode != "menu" or _expanded != key:
+func _back(key: String, generation := -1) -> void:
+    if _mode != "menu" or _expanded != key or (generation >= 0 and generation != _menu_generation):
         return
     _expanded = ""
     _rebuild_menu()
@@ -495,8 +502,8 @@ func _back(key: String) -> void:
         again.grab_focus()
 
 
-func _roll_check(key: String) -> void:
-    if _mode != "menu" or _expanded != key or _conv.spent(key):
+func _roll_check(key: String, generation: int) -> void:
+    if _mode != "menu" or generation != _menu_generation or _expanded != key or _conv.spent(key):
         return
     var raw: Variant = _roll.call()
     if not (raw is int or raw is float):
@@ -538,8 +545,11 @@ func _continue_pressed() -> void:
     _continue.disabled = true
     _expanded = ""
     var verdict := "Success" if record.outcome == "success" else "Failure"
-    _play_step(_conv.enter(record.next), [{"line": record.choice},
-        {"mechanic": "%s check" % record.attribute, "text": _arithmetic(record) + "   ·   " + verdict}])
+    var lead := [{"line": record.choice},
+        {"mechanic": "%s check" % record.attribute, "text": _arithmetic(record) + "   ·   " + verdict}]
+    for id in record.lines:
+        lead.append({"line": id})
+    _play_step(_conv.enter(record.next), lead)
 
 
 # --- Leaving -------------------------------------------------------------------------------

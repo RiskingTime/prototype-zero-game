@@ -496,7 +496,98 @@ func stale() -> void:
     await unmount()
 
 
-# --- 6. Missing art and content --------------------------------------------------------------
+# --- 6. Review fixes: check-node lines (F1) and withdrawn controls (F2) ---------------------
+
+func texts() -> Array:
+    var all := []
+    for row in rows():
+        var label := row.find_child("Text", true, false) as Label
+        all.append(label.text if label else "")
+    return all
+
+
+func instant() -> void:
+    (node("Pace") as OptionButton).select(3)
+    node("Pace").item_selected.emit(3)
+    await frames()
+
+
+# Lines authored on a check node play once on either branch: after the check result and before
+# the outcome, typed like any other line, and never again when the conversation is reopened.
+func check_node_lines() -> void:
+    var moved := mg.duplicate(true)
+    moved.nodes.name.lines.erase("MG01_name_care")
+    moved.nodes.memory.lines = ["MG01_name_care"]
+    var verdict: Dictionary = Validator.validate(moved)
+    check(verdict.error == "" and verdict.states == 221, "A check node may carry lines: " + str(verdict))
+    var care: String = mg.lines.MG01_name_care.text
+    for pair in [[12, "MG01_heard_sound", "success"], [11, "MG01_lost_smoke", "failure"]]:
+        var facts := store(moved)
+        await mount(moved, facts, d20(pair[0]))
+        await instant()
+        await press("Choice_memory")
+        await press("Roll")
+        await press("Continue")
+        var all := texts()
+        var at := all.find(care)
+        check(all.count(care) == 1 and at >= 2 and all[at - 2] == mg.lines.MG01_memory_choice.text
+            and all[at - 1].begins_with("Roll %d " % pair[0]) and all[at + 1] == mg.lines[pair[1]].text,
+            "Check-node line once, after the result and before the %s outcome: %s" % [pair[2], str(all.slice(3))])
+        check(facts.read(MEMORY) == pair[2] and rolls == 1, "One roll, outcome " + pair[2])
+        await unmount()
+        await mount(moved, facts, d20(20))
+        await press("FinishExchange")
+        check(texts().count(care) == 0 and rolls == 0, "Reopened after %s: the check-node line is not replayed" % pair[2])
+        await unmount()
+    await mount(moved, store(moved), d20(12))
+    await press("FinishExchange")
+    await press("Choice_memory")
+    await press("Roll")
+    await press("Continue")
+    var at := texts().find(care)
+    check(at > 0 and row_text(at).visible_characters == 1 and row_text(at + 1) == null,
+        "At Normal pace the check-node line is typed before the outcome")
+    await unmount()
+
+
+# A control withdrawn by a rebuild stays connected until it is freed. Its signals must be ignored,
+# while the new control for the same answer still works.
+func withdrawn_controls() -> void:
+    var marked := mg.duplicate(true)
+    marked.nodes.questions.answered = "mark"
+    check(Validator.validate(marked).states == 297, "Marked MG01 validates")
+    var camp: String = mg.lines.MG01_place_camp.text
+    await mount(marked, store(marked), d20(12))
+    await instant()
+    var place := node("Choice_place") as Button
+    place.pressed.emit()
+    place.pressed.emit()
+    await frames()
+    check(texts().count(camp) == 1, "A withdrawn marked answer cannot be chosen again (%d)" % texts().count(camp))
+    await press("Choice_place")
+    check(texts().count(camp) == 2, "A new button still revisits a marked answer")
+    var old_name := node("Choice_name") as Button
+    node("Choice_memory").pressed.emit()
+    old_name.pressed.emit()
+    await frames()
+    check(screen.mode() == "menu" and live("Roll") and texts().count(mg.lines.MG01_name_choice.text) == 0,
+        "An answer withdrawn by opening the check does nothing")
+    var old_roll := node("Roll") as Button
+    var old_back := node("Back") as Button
+    old_back.pressed.emit()
+    old_back.pressed.emit()
+    node("Choice_memory").pressed.emit()
+    old_roll.pressed.emit()
+    old_back.pressed.emit()
+    await frames()
+    check(rolls == 0 and screen.mode() == "menu" and live("Roll") and live("Back"),
+        "A withdrawn Roll or Back does nothing after the check is reopened")
+    await press("Roll")
+    check(rolls == 1 and screen.mode() == "result", "The current Roll still rolls once")
+    await unmount()
+
+
+# --- 7. Missing art and content --------------------------------------------------------------
 
 func recovery() -> void:
     State.start_new_game()
@@ -585,11 +676,13 @@ func run() -> void:
     await input()
     await seeded()
     await stale()
+    await check_node_lines()
+    await withdrawn_controls()
     await recovery()
     if errors:
         printerr("dialogue_writer_test FAILED: %d of %d checks" % [errors, checks])
     else:
         print("dialogue_writer_test PASSED: %d checks - validator types and files, pacing at 78/48/25/0 ms, "
             % checks + "show line, finish, ending hold, input latch (keyboard, mouse, controller), seeded rolls, "
-            + "stale callbacks, missing art and content")
+            + "stale callbacks, check-node lines, withdrawn controls, missing art and content")
     quit(0 if errors == 0 else 1)
