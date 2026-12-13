@@ -96,9 +96,20 @@ func press(id: String) -> void:
     await frames()
 
 
+# Stage 21C: Rows holds the newest line first. These checks are about authored order, so rows()
+# reads them oldest first; dialogue_reveal_writer_test.gd checks the newest-first order itself.
 func rows() -> Array:
     var holder := node("Rows")
-    return holder.get_children() if holder else []
+    var all: Array = holder.get_children() if holder else []
+    all.reverse()
+    return all
+
+
+# Stage 21C: a roll's die tumbles for 1.2 s and Continue works 0.3 s after it lands. Let it land
+# on the screen's clock before a check reads the result or presses Continue.
+func settle() -> void:
+    screen.advance(1500)
+    await frames()
 
 
 func row_text(index: int) -> Label:
@@ -304,6 +315,7 @@ func pacing() -> void:
     # A check's action and result appear at once; the outcome is typed.
     await press("Choice_memory")
     await press("Roll")
+    await settle()
     var before := rows().size()
     await press("Continue")
     var all := rows()
@@ -405,10 +417,24 @@ func input() -> void:
     check(rolls == 1 and screen.mode() == "result" and facts.read(MEMORY) == "success" and focus() == node("Continue"),
         "Enter rolls once; Continue has focus")
     await key(KEY_ENTER)
-    check(screen.mode() == "result", "An immediate Enter does not dismiss the result")
+    check(screen.mode() == "result" and node("Verdict").text.is_empty(), "An immediate Enter neither lands nor dismisses the roll")
+    screen.advance(300)
+    # Stage 21C: Esc and controller B no longer continue from the result (21A: "Esc continues").
+    await key(KEY_ESCAPE)
+    await joy(JOY_BUTTON_B)
+    check(screen.mode() == "result" and node("Verdict").text.is_empty() and not live("Continue"),
+        "Esc and controller B neither land nor dismiss the roll")
+    await key(KEY_ENTER)
+    check(screen.mode() == "result" and node("Verdict").text == "Success" and not live("Continue"),
+        "Enter after the guard lands the die at once without continuing")
+    await key(KEY_ENTER)
+    check(screen.mode() == "result", "An immediate second Enter does not dismiss the landed result")
     screen.advance(300)
     await key(KEY_ESCAPE)
-    check(screen.mode() == "reading" and history().contains(mg.lines.MG01_heard_sound.text), "Esc continues from the result")
+    check(screen.mode() == "result" and live("Continue") and focus() == node("Continue"),
+        "Esc does not dismiss the landed result; Continue has focus")
+    await key(KEY_ENTER)
+    check(screen.mode() == "reading" and history().count(mg.lines.MG01_heard_sound.text) == 1, "A fresh Enter continues")
     await unmount()
 
 
@@ -437,6 +463,7 @@ func seeded() -> void:
         await press("FinishExchange")
         await press("Choice_memory")
         await press("Roll")
+        await settle()
         seen.append([node("Arithmetic").text, State.story.read(MEMORY)])
         await unmount()
     var expected: int = Dialogue.check_d20(1234, "MG01", "memory")
@@ -458,6 +485,7 @@ func routed() -> void:
 func roll_of(id: String) -> int:
     await press(id)
     await press("Roll")
+    await settle()
     var shown: String = node("Arithmetic").text
     await press("Continue")
     await press("FinishExchange")
@@ -535,6 +563,7 @@ func stale() -> void:
     await press("FinishExchange")
     await press("Choice_memory")
     await press("Roll")
+    await settle()
     await press("Continue")
     await press("FinishExchange")
     await unmount()
@@ -578,6 +607,7 @@ func check_node_lines() -> void:
         await instant()
         await press("Choice_memory")
         await press("Roll")
+        await settle()
         await press("Continue")
         var all := texts()
         var at := all.find(care)
@@ -594,6 +624,7 @@ func check_node_lines() -> void:
     await press("FinishExchange")
     await press("Choice_memory")
     await press("Roll")
+    await settle()
     await press("Continue")
     var at := texts().find(care)
     check(at > 0 and row_text(at).visible_characters == 1 and row_text(at + 1) == null,

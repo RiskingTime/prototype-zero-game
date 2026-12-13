@@ -171,9 +171,18 @@ func group_layout(window: Vector2i) -> void:
     contained(where + " check")
     await click(node("Roll"))
     check(screen.mode() == "result" and CANVAS.encloses(rect("Result")), "The result window is on the canvas")
-    for id in ["CheckName", "Difficulty", "Verdict", "Arithmetic", "Consequence", "Continue"]:
+    # Stage 21C: the die tumbles inside the window, which keeps its size when the die lands; the
+    # verdict, arithmetic and consequence appear then, and Continue works 0.3 s later.
+    var rolling := rect("Result")
+    for id in ["CheckName", "Difficulty", "D20", "Verdict", "Arithmetic", "Consequence", "Continue"]:
+        check(rect("Result").encloses(rect(id)), "Inside the result window while rolling: " + id)
+    screen.advance(1200)
+    await frames()
+    check(near(rect("Result"), rolling), "The result window keeps its size when the die lands at " + where)
+    for id in ["CheckName", "Difficulty", "D20", "Verdict", "Arithmetic", "Consequence", "Continue"]:
         check(rect("Result").encloses(rect(id)), "Inside the result window: " + id)
     screen.advance(300)
+    await frames()
     await click(node("Continue"))
     check(screen.mode() == "reading", "A click continues at " + where)
     await press("FinishExchange")
@@ -206,10 +215,23 @@ func typography() -> void:
     await press("FinishExchange")
     await press("Choice_memory")
     await press("Roll")
+    screen.advance(1500)
+    await frames()
     await press("Continue")
     await press("FinishExchange")
     var kinds := []
-    for row in screen.find_child("Rows", true, false).get_children():
+    # Stage 21C: Rows holds the newest line first; read it oldest first to check authored order.
+    var ordered: Array = screen.find_child("Rows", true, false).get_children()
+    var numbers := []
+    for row in ordered:
+        numbers.append(int(str(row.name).get_slice("_", 1)))
+    var sorted_down := numbers.duplicate()
+    sorted_down.sort()
+    sorted_down.reverse()
+    check(numbers == sorted_down and numbers[-1] == 1 and numbers[0] == ordered.size(),
+        "Newest row first: rows numbered in speaking order run %d..1 down the tree" % ordered.size())
+    ordered.reverse()
+    for row in ordered:
         var text := row.find_child("Text", true, false) as Label
         var speaker := row.find_child("Speaker", true, false) as Label
         var kind := str(row.name).get_slice("_", 0)

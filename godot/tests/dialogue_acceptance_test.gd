@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Stage 21A independent acceptance contract. Run from the project root with a timeout.
+# Stage 21A / 21C independent acceptance contract. Run from the project root with a timeout.
 const State = preload("res://scripts/game_state.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Facts = preload("res://scripts/narrative/fact_store.gd")
@@ -46,7 +46,7 @@ func ready_inputs() -> void:
     mg = read_doc(MG)
     solo = read_doc(FIX + "solo.json")
     two = read_doc(FIX + "two.json")
-    expect(FileAccess.get_sha256(MG) == "c157ca0b51e7eee1a255d113045b0cca08a5c93467b8b9a653da7bc29aa44cb3", "Approved Draft 2.3 bytes")
+    expect(FileAccess.get_sha256(MG) == "978aabf6ffce85970c7b8be92a85c8782a786fe6ec2731624245f6c7198d4e6f", "Approved Draft 2.4 bytes")
     expect(mg.lines.size() == 31 and mg.nodes.size() == 12 and mg.schema == "dialogue-2", "MG01 baseline")
     expect(solo.cast.size() == 3 and two.nodes.think.check.attribute == "Intelligence", "Fixtures")
     expect(ResourceLoader.exists(VALIDATOR), "Missing dialogue validator")
@@ -199,10 +199,10 @@ func presentation() -> void:
     await press("Choice_name")
     await finish()
     var log := history()
-    var last := -1
+    var last := log.length()
     for id in ["MG01_arrival_fire","MG01_arrival_dog","MG01_arrival_welcome","MG01_name_choice","MG01_name_care","MG01_name_bowl","MG01_name_steady","MG01_name_reply","MG01_name_pause"]:
-        var pos := log.find(mg.lines[id].text,last+1)
-        expect(pos > last,"Transcript order " + id)
+        var pos := log.find(mg.lines[id].text)
+        expect(pos >= 0 and pos < last,"Newest-first transcript " + id)
         last = pos
     expect(not active("Choice_name") and active("Choice_place"),"Hide answered question")
     var scroll := node("History") as ScrollContainer
@@ -219,15 +219,24 @@ func presentation() -> void:
     await frames(5)
     expect(active("Choice_rescue") and not active("Choice_place"),"Instant pace")
     if scroll:
-        scroll.scroll_vertical = 0
+        var bar := scroll.get_v_scroll_bar()
+        expect(scroll.scroll_vertical <= 7 and bar.max_value > bar.page + 16,"Follow newest at top")
+        scroll.scroll_vertical = int((bar.max_value - bar.page) / 2.0)
         await frames()
+        var anchor: Control
+        var viewport_rect := scroll.get_global_rect()
+        for row in node("Rows").get_children():
+            if viewport_rect.has_point(row.get_global_rect().get_center()):
+                anchor = row
+                break
+        expect(anchor != null, "Visible older entry")
+        var y := anchor.global_position.y if anchor else 0.0
         await press("Choice_rescue")
         await frames(5)
-        expect(scroll.scroll_vertical < 8 and active("Latest"),"Respect manual scrollback")
+        expect(active("Latest") and is_instance_valid(anchor) and absf(anchor.global_position.y - y) <= 3.0,"Respect manual scrollback")
         if active("Latest"):
             await press("Latest")
-            var bar := scroll.get_v_scroll_bar()
-            expect(bar.max_value-bar.page-bar.value <= 8,"Latest returns to bottom")
+            expect(scroll.scroll_vertical <= 7 and not active("Latest"),"Latest returns to top")
     await unmount()
 
 func branch(success: bool) -> void:
