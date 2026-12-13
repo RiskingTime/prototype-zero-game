@@ -568,7 +568,9 @@ func stale() -> void:
     await press("FinishExchange")
     await unmount()
     check(facts.read(MEMORY) == "failure" and facts.read(DONE) == false and State.character == record
-        and State.inventory == bag and str(bag.bags) == items, "Only the check fact remains after teardown")
+        and State.inventory == bag and str(bag.bags) == items
+        and facts.read("choice.MG01.memory") and not facts.read("choice.MG01.hound"),
+        "A roll remembers the attempt and result, without choosing the follow-up")
     await mount(mg, facts, d20(20))
     await press("FinishExchange")
     check(rows().size() == 3 and not live("Choice_memory") and live("Choice_hound") and rolls == 0,

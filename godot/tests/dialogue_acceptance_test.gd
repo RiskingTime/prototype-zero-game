@@ -95,6 +95,9 @@ func facts_for(doc: Dictionary):
     var manifest := {}
     manifest["dialogue." + doc.scene + ".completed"] = {"type":"bool","default":false,"scope":"campaign"}
     for key in doc.nodes:
+        # Stage 23: this independent fixture mirrors the expanded session manifest.
+        if doc.nodes[key].has("choice"):
+            manifest["choice." + doc.scene + "." + key] = {"type":"bool","default":false,"scope":"campaign"}
         if doc.nodes[key].has("check"):
             manifest["check." + doc.scene + "." + key] = {"type":"string","default":"unresolved","scope":"campaign","allowed":["unresolved","success","failure"]}
     return Facts.new(manifest)

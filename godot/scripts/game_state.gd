@@ -7,7 +7,7 @@ extends RefCounted
 # They cannot remember their name and have no class yet, so the record has no name, class or
 # attributes until a later stage grants them.
 # Stage 21A: the session's story facts live in a Stage 18 FactStore (story). Its manifest holds
-# the completion fact of every catalogued conversation and one fact per check, so a
+# the completion fact of every catalogued conversation, each player choice and each check outcome, so a
 # conversation can be closed and reopened without losing what it decided. dice_seed seeds the
 # d20 the conversations roll.
 

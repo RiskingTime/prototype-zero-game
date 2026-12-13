@@ -20,6 +20,8 @@ Changes from dialogue-1 (the first exporter):
 - A player-choice node (one with a Player choice ID, including every check) can only be reached
   from an Options list, never by Next, a check outcome or the entry. Requires belongs only on a
   player-choice node, and an Options list names each node once.
+- Optional Tree column Requires Choice refers to another conversation's SCENE.node.
+  A conversation must still have a way out without any prior choice.
 """
 import csv
 import hashlib
@@ -76,7 +78,8 @@ def table(book, name):
     for row in rows[1:]:
         row = row + [""] * (len(header) - len(row))
         record = {h: row[i] for i, h in enumerate(header) if h}
-        if any(record[h] for h in HEADERS[name]):
+        if any(record[h] for h in HEADERS[name]) or (name == "Tree" and
+                (record.get("Requires Choice") or record.get("Remember"))):
             records.append(record)
     return records
 
@@ -151,6 +154,17 @@ def export(path):
                     f"Tree: {key}: player choice '{choice}' must be a You line")
             node["choice"] = choice
             used.append(choice)
+        remember = row.get("Remember", "").lower()
+        if remember:
+            require(choice and remember in ("yes", "no", "true", "false"),
+                    f"Tree: {key}: Remember must be yes/no on a player choice")
+            node["remember"] = remember in ("yes", "true")
+        prior = row.get("Requires Choice", "")
+        if prior:
+            require(choice and re.fullmatch(r"[A-Z][A-Z0-9_]*[.][a-z][a-z0-9_]*", prior)
+                    and prior.split(".")[0] != code,
+                    f"Tree: {key}: Requires Choice needs another SCENE.node on a player choice")
+            node["requiresChoice"] = prior
         if row["Requires"]:
             require(choice, f"Tree: {key}: Requires applies only to a player-choice node")
             node["requires"] = row["Requires"]
@@ -223,7 +237,9 @@ def export(path):
                        and (x not in after or (node["answered"] == "mark" and "check" not in nodes[x]))]
             require(targets, f"Tree: dead end at {key}")
             for target in targets:
-                moves[state].append((target, after))
+                # Check all optional paths but never depend on them to escape a menu.
+                if "requiresChoice" not in nodes[target]:
+                    moves[state].append((target, after))
                 walk(target, after, frozenset())
             return
         for target in edges[key]:
@@ -263,6 +279,10 @@ def export(path):
         print("```\n", file=f)
         for key, node in nodes.items():
             print("##", key, "\n", file=f)
+            if "remember" in node:
+                print("Remember", "yes" if node["remember"] else "no", "\n", file=f)
+            if "requiresChoice" in node:
+                print("Requires Choice", node["requiresChoice"], "\n", file=f)
             if "requires" in node:
                 print("Requires", node["requires"], "\n", file=f)
             for line_id in ([node["choice"]] if "choice" in node else []) + node.get("lines", []):

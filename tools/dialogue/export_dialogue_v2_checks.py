@@ -23,7 +23,22 @@ def add_row(ws, values):
     for h, v in values.items():
         ws.cell(row, cols.index(h) + 1).value = v
 
+def optional(book, key, field, value):
+    tree = book["Tree"]
+    tree.cell(1, tree.max_column + 1).value = field
+    setv(tree, "Node", key, field, value)
+
+
 CASES = [
+    ("VALID: prior choice and local Requires", lambda b: optional(b, "bell", "Requires Choice", "EX01.leave"), None),
+    ("invalid prior choice", lambda b: optional(b, "name", "Requires Choice", "bell"), "Requires Choice"),
+    ("local reference", lambda b: optional(b, "name", "Requires Choice", "MG01.place"), "Requires Choice"),
+    ("gate on automatic node", lambda b: optional(b, "lost", "Requires Choice", "EX01.leave"), "Requires Choice"),
+    ("only exit gated", lambda b: optional(b, "rest", "Requires Choice", "EX01.leave"), "no way out"),
+    ("invalid Remember", lambda b: optional(b, "name", "Remember", "maybe"), "Remember"),
+    ("automatic memory", lambda b: optional(b, "heard", "Remember", "yes"), "Remember"),
+    ("VALID: session choice", lambda b: optional(b, "name", "Remember", True), None),
+    ("VALID: local-only choice", lambda b: optional(b, "name", "Remember", "no"), None),
     ("duplicate line ID", lambda b: add_row(b["Lines"], {"Line ID": "MG01_rest_end", "Speaker": "Narrator", "Exact text": "x"}), "duplicate or empty Line ID"),
     ("unreferenced line", lambda b: add_row(b["Lines"], {"Line ID": "MG01_spare", "Speaker": "Mara", "Exact text": "x"}), "missing or unreferenced"),
     ("two routes on one node", lambda b: setv(b["Tree"], "Node", "rest", "Exit", "camp"), "choose exactly one"),
