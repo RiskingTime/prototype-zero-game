@@ -4,7 +4,7 @@ extends SceneTree
 # (name, random name, frame and build, face and hair, marks, class and scores, Back/Next/Finish,
 # random character) was replaced by the single "Who are you?" page, so its contracts are
 # replaced here; Codex's reviewer contract for the new page is opening_identity_test.gd.
-# Kept from Stage 6: the real opening scene opens the creator, Camp's six destinations open
+# Kept from Stage 6: the real opening scene opens the creator, Camp's eight controls open
 # and return, both missions launch and return to Camp after victory and defeat with the record
 # unchanged, a later New Game starts clean, and no control is clipped at 1280x800.
 # Added for Stage 19: live opening controls, every ancestry and gender with portraits,
@@ -27,8 +27,8 @@ const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
 const GENDERS := ["Male", "Female"]
 const MENU := ["NewGame", "LoadGame", "Settings", "Options"]
 const MENU_TEXT := {"NewGame": "New Game", "LoadGame": "Load Game", "Settings": "Settings", "Options": "Options"}
-const DESTINATIONS := ["Potions", "Equipment", "Weapons", "Merchant", "Character Inventory",
-    "Town Square"]
+const DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
+    "Town Square", "Character Profile", "Character Inventory"]
 # Words from the removed pages. None may appear on the new creator.
 const REMOVED := ["Name", "Random", "Frame", "Build", "Complexion", "Skin", "Beard", "Marking",
     "Class", "Knight", "Archer", "Cleric", "Wizard", "Scout", "Strength", "Dexterity", "Score",
@@ -67,7 +67,7 @@ func _run() -> void:
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: live opening menu, 6 ancestries x 2 genders "
             + "with 10 available portraits, keyboard and controller navigation, Begin "
-            + "once to Camp without name, class or scores, 6 destinations and both missions return "
+            + "once to Camp without name, class or scores, 8 controls and both missions return "
             + "to Camp, Settings keeps the session, fresh New Game, layout at 1280x800 and clicks "
             + "at 3 window sizes.")
     quit(0 if failures == 0 else 1)
@@ -244,15 +244,29 @@ func ac4_record_and_camp() -> void:
 func ac5_destinations_battles_and_fresh_game() -> void:
     var camp = current_scene
     var before: Dictionary = GameState.character.duplicate(true)
-    check(camp.destination_names() == DESTINATIONS, "Six destinations in order")
+    check(camp.destination_names() == DESTINATIONS + ["Weapons", "Equipment"], "Stage 22: five plaques, noticeboard and two character actions")
     for destination in DESTINATIONS:
         var button: Button = camp.destination_button(destination)
-        check(button != null and button.text == destination and button.is_visible_in_tree(),
+        var caption: String = destination.trim_prefix("Character ")
+        # Town Square uses the painted noticeboard with a focus/hover caption.
+        check(button != null and button.is_visible_in_tree() and
+            (button.accessibility_name == caption if destination == "Town Square" else button.text == caption),
             "Destination button labelled " + destination)
         if button == null:
             continue
         await click(button)
-        check(camp.open_destination_name() == destination, "Opened " + destination)
+        var route := "Character Inventory" if destination == "Character Profile" else str(destination)
+        check(camp.open_destination_name() == route, "Opened " + destination)
+        if destination == "Character Profile":
+            check(not camp.sheet.inventory_page, "Profile opens on the character page")
+        if destination == "Blacksmith":
+            for category in ["Weapons", "Equipment"]:
+                if category == "Equipment":
+                    await click(camp.back_to_camp_button())
+                    await click(button)
+                await click(camp.destination_button(category))
+                check(camp.open_destination_name() == category, "Opened " + category)
+                check(category in camp.find_child("DestinationBody", true, false).text, category)
         var back: Button = camp.back_to_camp_button()
         check(back.is_visible_in_tree() and back.text == "Back to Camp", "Back to Camp shown")
         await click(back)
