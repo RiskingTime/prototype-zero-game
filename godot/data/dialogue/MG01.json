@@ -1,7 +1,7 @@
 {
   "scene": "MG01",
   "title": "A Bowl by the Fire",
-  "version": "Draft 2.3",
+  "version": "Draft 2.4",
   "entry": "arrival",
   "background": "camp_twilight",
   "music": "Embers-Between-Strangers.ogg",
@@ -38,7 +38,7 @@
     },
     "MG01_arrival_dog": {
       "speaker": "Narrator",
-      "text": "A hound lifts his head. His tail knocks twice against the bench. The woman in blue slides over to make room.",
+      "text": "“Bracken, leave it,” the big man murmurs. A hound lifts his head, his tail knocking twice against the bench. The woman in blue slides over to make room.",
       "presentation": "narration"
     },
     "MG01_arrival_welcome": {
