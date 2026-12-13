@@ -3,14 +3,18 @@ extends RefCounted
 # Stage 6: in-memory game state shared across scene changes. Nothing is saved to disk yet.
 # Scripts reach it with preload("res://scripts/game_state.gd"); static variables live on the
 # script resource, so every scene sees the same draft and character.
+# Stage 19: the protagonist starts with an identity only (ancestry, gender and hairstyle).
+# They cannot remember their name and have no class yet, so the record has no name, class or
+# attributes until a later stage grants them.
 
 const Options = preload("res://scripts/character_options.gd")
+const Portraits = preload("res://scripts/portrait_registry.gd")
 
-# The character being built in the creator. Empty until a game starts.
+# The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
 static var draft: Dictionary = {}
-# The finished character record. Empty until the creator's Finish is pressed. Holds the
-# draft fields plus "key_attributes" (codes) and "attributes" (code -> starting score).
+# The finished character record. Empty until the creator's Begin is pressed. Holds
+# "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
 static var character: Dictionary = {}
 
 
@@ -28,19 +32,37 @@ static func ensure_draft() -> Dictionary:
     return draft
 
 
-# Turn the draft into the character record. Returns an empty record if a required
-# choice is missing.
+static func draft_is_complete(choice: Dictionary) -> bool:
+    var ancestry := str(choice.get("ancestry", ""))
+    var gender := str(choice.get("gender", ""))
+    return ancestry in Options.ANCESTRIES and gender in Options.GENDERS \
+        and Portraits.is_available(ancestry, gender, int(choice.get("hair_slot", 0)))
+
+
+# Turn the draft into the character record. Returns an empty record if a choice is missing.
 static func finish_draft() -> Dictionary:
-    if draft.is_empty() or not Options.missing_required(draft).is_empty():
+    if not draft_is_complete(draft):
         return {}
-    var record := draft.duplicate(true)
-    record["name"] = str(record["name"]).strip_edges()
-    record["key_attributes"] = Options.key_attributes(record["class"]).duplicate()
-    record["attributes"] = Options.starting_scores(record["class"])
-    character = record
+    var slot := int(draft["hair_slot"])
+    character = {
+        "ancestry": draft["ancestry"],
+        "gender": draft["gender"],
+        "hair": Portraits.label(draft["ancestry"], draft["gender"], slot),
+        "hair_slot": slot,
+    }
     # The draft is used up; reopening the creator starts from the defaults.
     draft = {}
     return character
+
+
+# A name or class shows only once the record has one; the protagonist starts without either.
+static func character_name(record: Dictionary) -> String:
+    var value := str(record.get("name", "")).strip_edges()
+    return value if not value.is_empty() else "Unknown"
+
+
+static func character_class(record: Dictionary) -> String:
+    return str(record.get("class", "")).strip_edges()
 
 
 static func build_reference() -> String:

@@ -1,10 +1,7 @@
 extends RefCounted
 
-const Options = preload("res://scripts/character_options.gd")
+const Portraits = preload("res://scripts/portrait_registry.gd")
 const CAMP = preload("res://assets/menu/camp.webp")
-const PEOPLE = preload("res://assets/menu/ancestries.webp")
-const BARBER = preload("res://assets/menu/barber.webp")
-const MARKS = preload("res://assets/menu/marks.webp")
 const EQUIPMENT = preload("res://assets/menu/equipment.webp")
 const ITEM_CELLS := {
     "longsword":0, "shortsword":0, "greatsword":0, "warhammer":1,
@@ -22,12 +19,10 @@ static func cell(sheet: Texture2D, columns: int, rows: int, index: int) -> Atlas
     part.filter_clip = true
     return part
 
+# Stage 19: the portrait chosen in the creator, or the Camp art before a character exists.
 static func portrait(record: Dictionary) -> Texture2D:
-    var col := Options.ANCESTRIES.find(record.get("ancestry", ""))
-    var row := Options.GENDERS.find(record.get("gender", ""))
-    if col < 0 or row < 0:
-        return CAMP
-    return cell(PEOPLE, 6, 2, row * 6 + col)
+    var art := Portraits.for_record(record)
+    return art if art != null else CAMP
 
 static func picture(parent: Control, art: Texture2D, minimum := Vector2.ZERO) -> TextureRect:
     var view := TextureRect.new()

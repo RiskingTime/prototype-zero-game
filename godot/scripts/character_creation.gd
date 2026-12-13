@@ -1,496 +1,325 @@
 extends Control
 
-# Stage 6: character creation wireframe. One scene with four steps, a compact text summary
-# on the left and the current step's controls on the right. Selections are stored in
-# GameState.draft as they are made, so moving Back and Next never loses them.
-# Artwork and layered sprites come in a later stage.
+# Stage 19: the "Who are you?" creator. One page on the 1280x800 reference canvas, laid out
+# from the selected design (Unknown-v2.svg over bedside-v2.png). The protagonist was found in
+# the forest and remembers nothing, so the only choices are gender, ancestry and hairstyle.
+# There is no name, class, score, skin, separate beard or extra page. Portraits come from the
+# data-driven registry (portrait_registry.gd): five styles per ancestry and gender today, room
+# for ten. Begin records the identity and opens Camp once; the cinematics that will sit before
+# and after this screen are a separate stage. Esc or the controller's cancel button returns to
+# the opening screen and keeps the choices.
 
-const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
-const Art = preload("res://scripts/menu_art.gd")
-const MenuTheme = preload("res://scripts/menu_theme.gd")
-const OPENING_SCENE := "res://scenes/opening_screen.tscn"
-const CAMP_SCENE := "res://scenes/camp.tscn"
-const GENDER_ICONS := {
-    "Male": preload("res://assets/ui/gender_male.svg"),
-    "Female": preload("res://assets/ui/gender_female.svg"),
-}
-const STEPS := [
-    {"id": "Identity", "title": "Identity and form"},
-    {"id": "FaceHair", "title": "Face and hair"},
-    {"id": "Marks", "title": "Marks and adornment"},
-    {"id": "Class", "title": "Class"},
-]
-const OPTION_WIDTH := 150.0
+const Options = preload("res://scripts/character_options.gd")
+const Portraits = preload("res://scripts/portrait_registry.gd")
+const Ornate = preload("res://scripts/ornate.gd")
+const OrnateButton = preload("res://scripts/ornate_button.gd")
+const BACKDROP = preload("res://assets/menu/bedside.webp")
+const OPENING := "res://scenes/opening_screen.tscn"
+const CAMP := "res://scenes/camp.tscn"
 
-# Seeded by tests; randomized at launch.
-var name_rng := RandomNumberGenerator.new()
+# Rectangles and baselines on the 1280x800 canvas, read from Unknown-v2.svg.
+const PORTRAIT_RECT := Rect2(129, 97, 430, 425)
+const COLUMN_X := 929.0
+const TITLE_BASELINE := 73.0
+const HEADINGS := {"Gender": 130.0, "Ancestry": 244.0, "Hairstyle": 418.0}
+const HEADING_RULE_Y := {"Gender": 122.0, "Ancestry": 236.0, "Hairstyle": 410.0}
+const GENDER_RECTS := {"Male": Rect2(680, 147, 243, 49), "Female": Rect2(935, 147, 243, 49)}
+const ANCESTRY_ORIGIN := Vector2(680, 260)
+const ANCESTRY_SIZE := Vector2(158, 49)
+const ANCESTRY_STEP := Vector2(170, 59)
+const HAIR_ORIGIN := Vector2(680, 436)
+const HAIR_SIZE := 90.0
+const HAIR_STEP := Vector2(102, 106)
+const HAIR_LABEL_BASELINE := 666.0
+const BEGIN_RECT := Rect2(777, 692, 304, 69)
 
+var _buttons := {"gender": {}, "ancestry": {}}
+var _hair_buttons := []
+var _hair_thumbs := []
 var _portrait: TextureRect
-var _step := 0
-var _pages: Array[Control] = []
-var _buttons := {}          # field -> {value: Button}
-var _summary_values := {}   # field -> Label
-var _name_edit: LineEdit
-var _summary_name: Label
-var _summary_attributes: Label
-var _summary_scores: Label
-var _step_label: Label
-var _back_button: Button
-var _next_button: Button
-var _hint_label: Label
-var _class_heading: Label
-var _class_attributes: Label
-var _attribute_chips := {}  # attribute code -> name Label
-var _score_labels := {}     # attribute code -> score Label
-var _modifier_labels := {}  # attribute code -> modifier Label
+var _hair_label: Label
+var _begin: Button
+var _begun := false
 
 
 func _ready() -> void:
-    name_rng.randomize()
-    GameState.ensure_draft()
-    theme = MenuTheme.build()
-    _build_layout()
-    _show_step(0)
+    var choice := GameState.ensure_draft()
+    _normalise(choice)
+    _build()
+    _refresh()
+    (_buttons["gender"][choice["gender"]] as Button).grab_focus()
 
 
-# --- Public API (used by the buttons and the acceptance tests) ----------------------------
+# --- Public API (tests and later stages) -----------------------------------------------------
 
 func draft() -> Dictionary:
     return GameState.draft
-
-
-func current_step() -> int:
-    return _step
-
-
-func step_count() -> int:
-    return STEPS.size()
-
-
-func step_title() -> String:
-    return STEPS[_step].title
 
 
 func option_button(field: String, value: String) -> Button:
     return _buttons.get(field, {}).get(value)
 
 
-func option_values(field: String) -> Array:
-    return _buttons.get(field, {}).keys()
+func hair_button(slot: int) -> Button:
+    return _hair_buttons[slot - 1] if slot >= 1 and slot <= _hair_buttons.size() else null
 
 
-func name_field() -> LineEdit:
-    return _name_edit
+func portrait() -> TextureRect:
+    return _portrait
 
 
-func back_button() -> Button:
-    return _back_button
+func hair_label() -> Label:
+    return _hair_label
 
 
-func next_button() -> Button:
-    return _next_button
+func begin_button() -> Button:
+    return _begin
 
 
-func summary_text() -> String:
-    var bits := PackedStringArray([_summary_name.text])
-    for field in _summary_values:
-        bits.append("%s: %s" % [Options.FIELD_LABELS[field], _summary_values[field].text])
-    bits.append("Key attributes: " + _summary_attributes.text)
-    bits.append("Scores: " + _summary_scores.text)
-    return "\n".join(bits)
-
-
-func select(field: String, value: String) -> bool:
-    if not Options.is_valid_choice(field, value):
-        return false
-    GameState.draft[field] = value
-    _refresh()
-    return true
-
-
-func set_character_name(value: String) -> void:
-    var trimmed := value.left(Options.NAME_MAX_LENGTH)
-    GameState.draft["name"] = trimmed
-    if _name_edit.text != trimmed:
-        _name_edit.text = trimmed
+func select(field: String, value) -> void:
+    var choice := GameState.ensure_draft()
+    match field:
+        "gender", "ancestry":
+            if not value in (Options.GENDERS if field == "gender" else Options.ANCESTRIES):
+                return
+            choice[field] = value
+            _normalise(choice)
+        "hair_slot":
+            if not Portraits.is_available(choice["ancestry"], choice["gender"], int(value)):
+                return
+            choice["hair_slot"] = int(value)
     _refresh()
 
 
-func randomize_name() -> String:
-    set_character_name(Options.random_name(name_rng, str(GameState.draft.get("name", ""))))
-    return GameState.draft["name"]
+# --- Choices ---------------------------------------------------------------------------------
 
-
-func _start_random_character() -> void:
-    GameState.draft["name"] = Options.random_name(name_rng)
-    for field in Options.CHOICES:
-        var choices: Array = Options.CHOICES[field]
-        GameState.draft[field] = choices[name_rng.randi_range(0, choices.size() - 1)]
-    finish()
-
-
-func go_next() -> void:
-    if _step < STEPS.size() - 1:
-        _show_step(_step + 1)
-    else:
-        finish()
-
-
-func go_back() -> void:
-    if _step > 0:
-        _show_step(_step - 1)
-    else:
-        get_tree().change_scene_to_file(OPENING_SCENE)
-
-
-func finish() -> bool:
-    var record := GameState.finish_draft()
-    if record.is_empty():
-        _refresh()
-        return false
-    get_tree().change_scene_to_file(CAMP_SCENE)
-    return true
-
-
-# --- Layout --------------------------------------------------------------------------------
-
-func _build_layout() -> void:
-    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var backdrop := Art.picture(self, Art.CAMP)
-    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
-    backdrop.modulate = Color(0.32, 0.34, 0.38)
-
-    var margin := MarginContainer.new()
-    margin.name = "Margin"
-    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    for side in ["left", "right", "top", "bottom"]:
-        margin.add_theme_constant_override("margin_" + side, 24)
-    add_child(margin)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 16)
-    margin.add_child(column)
-
-    var header := HBoxContainer.new()
-    header.name = "Header"
-    column.add_child(header)
-    var title := MenuTheme.label(header, "Create your character", 28)
-    title.name = "Title"
-    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var quick_start := Button.new()
-    quick_start.name = "RandomCharacter"
-    quick_start.text = "Random character → Camp"
-    quick_start.tooltip_text = "Generate a complete character and go straight to Camp."
-    quick_start.pressed.connect(_start_random_character)
-    header.add_child(quick_start)
-    _step_label = MenuTheme.label(header, "", 18, MenuTheme.ACCENT)
-    _step_label.name = "StepLabel"
-    _step_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-
-    var main := HBoxContainer.new()
-    main.name = "Main"
-    main.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    main.add_theme_constant_override("separation", 16)
-    column.add_child(main)
-    _build_summary(main)
-
-    var controls := PanelContainer.new()
-    controls.name = "Controls"
-    controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    main.add_child(controls)
-    var pages := Control.new()
-    pages.name = "Steps"
-    controls.add_child(pages)
-    _pages.append(_build_identity_page(pages))
-    _pages.append(_build_face_page(pages))
-    _pages.append(_build_marks_page(pages))
-    _pages.append(_build_class_page(pages))
-
-    var footer := HBoxContainer.new()
-    footer.name = "Footer"
-    footer.add_theme_constant_override("separation", 12)
-    column.add_child(footer)
-    _back_button = Button.new()
-    _back_button.name = "Back"
-    _back_button.custom_minimum_size = Vector2(170, 44)
-    _back_button.pressed.connect(go_back)
-    footer.add_child(_back_button)
-    var build_label := MenuTheme.label(footer, GameState.build_label_text(), 13, MenuTheme.MUTED)
-    build_label.name = "BuildLabel"
-    build_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    build_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    _hint_label = MenuTheme.label(footer, "", 15, MenuTheme.MUTED)
-    _hint_label.name = "Hint"
-    _hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    _next_button = Button.new()
-    _next_button.name = "Next"
-    _next_button.custom_minimum_size = Vector2(170, 44)
-    _next_button.pressed.connect(go_next)
-    footer.add_child(_next_button)
-
-
-func _build_summary(parent: Control) -> void:
-    var panel := PanelContainer.new()
-    panel.name = "Summary"
-    panel.custom_minimum_size = Vector2(340, 0)
-    parent.add_child(panel)
-    var rows := VBoxContainer.new()
-    rows.add_theme_constant_override("separation", 10)
-    panel.add_child(rows)
-    _portrait = Art.picture(rows, Art.CAMP, Vector2(0, 128))
-    _portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    MenuTheme.label(rows, "Your character", 14, MenuTheme.MUTED)
-    _summary_name = MenuTheme.label(rows, "", 24)
-    _summary_name.name = "SummaryName"
-    _summary_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    _summary_name.custom_minimum_size = Vector2(300, 0)
-    var grid := GridContainer.new()
-    grid.name = "SummaryGrid"
-    grid.columns = 2
-    grid.add_theme_constant_override("h_separation", 14)
-    grid.add_theme_constant_override("v_separation", 6)
-    rows.add_child(grid)
-    for field in Options.FIELDS:
-        if field == "name":
-            continue
-        _summary_values[field] = _summary_row(grid, Options.FIELD_LABELS[field])
-    _summary_attributes = _summary_row(grid, "Key attributes")
-    _summary_attributes.name = "SummaryAttributes"
-    _summary_scores = _summary_row(grid, "Scores")
-
-
-func _summary_row(grid: GridContainer, caption: String) -> Label:
-    var key := MenuTheme.label(grid, caption, 15, MenuTheme.MUTED)
-    key.custom_minimum_size = Vector2(112, 0)
-    var value := MenuTheme.label(grid, "", 15)
-    value.name = "Summary" + caption.replace(" ", "")
-    value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    value.custom_minimum_size = Vector2(170, 0)
-    value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    return value
-
-
-func _page(parent: Control, id: String) -> VBoxContainer:
-    var page := VBoxContainer.new()
-    page.name = id
-    page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    page.add_theme_constant_override("separation", 18)
-    parent.add_child(page)
-    return page
-
-
-func _section(parent: Control, caption: String) -> VBoxContainer:
-    var section := VBoxContainer.new()
-    section.name = caption.replace(" ", "")
-    section.add_theme_constant_override("separation", 6)
-    parent.add_child(section)
-    MenuTheme.label(section, caption, 16, MenuTheme.MUTED)
-    return section
-
-
-func _option_grid(parent: Control, field: String, columns: int) -> GridContainer:
-    var grid := GridContainer.new()
-    grid.name = field.capitalize() + "Options"
-    grid.columns = columns
-    grid.add_theme_constant_override("h_separation", 8)
-    grid.add_theme_constant_override("v_separation", 8)
-    parent.add_child(grid)
-    var group := ButtonGroup.new()
-    _buttons[field] = {}
-    for value in Options.CHOICES[field]:
-        var button := Button.new()
-        button.name = value.replace(" ", "")
-        button.toggle_mode = true
-        button.button_group = group
-        button.text = value
-        button.custom_minimum_size = Vector2(OPTION_WIDTH, 40)
-        if field in ["hair", "beard", "marking"]:
-            var index: int = Options.CHOICES[field].find(value)
-            if field == "marking":
-                button.icon = Art.cell(Art.MARKS, 5, 1, index)
-            else:
-                button.icon = Art.cell(Art.BARBER, 5, 2, index + (5 if field == "beard" else 0))
-            button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-            button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-            button.expand_icon = true
-            button.custom_minimum_size.y = 106 if field == "marking" else 92
-            button.add_theme_constant_override("icon_max_width", 94 if field == "marking" else 62)
-        button.toggled.connect(_on_option_toggled.bind(field, value))
-        grid.add_child(button)
-        _buttons[field][value] = button
-    return grid
-
-
-func _build_identity_page(parent: Control) -> Control:
-    var page := _page(parent, STEPS[0].id)
-    var name_section := _section(page, "Name")
-    var name_row := HBoxContainer.new()
-    name_row.add_theme_constant_override("separation", 8)
-    name_section.add_child(name_row)
-    _name_edit = LineEdit.new()
-    _name_edit.name = "NameField"
-    _name_edit.placeholder_text = "Enter a name"
-    _name_edit.max_length = Options.NAME_MAX_LENGTH
-    _name_edit.custom_minimum_size = Vector2(360, 44)
-    _name_edit.accessibility_name = "Character name"
-    _name_edit.text = str(GameState.draft.get("name", ""))
-    _name_edit.text_changed.connect(_on_name_changed)
-    name_row.add_child(_name_edit)
-    var random := Button.new()
-    random.name = "RandomName"
-    random.text = "Random name"
-    random.custom_minimum_size = Vector2(OPTION_WIDTH, 44)
-    random.pressed.connect(randomize_name)
-    name_row.add_child(random)
-
-    _option_grid(_section(page, "Ancestry"), "ancestry", 3)
-
-    _option_grid(_section(page, "Gender"), "gender", 2)
-    for value in Options.GENDERS:
-        var button: Button = _buttons["gender"][value]
-        button.text = ""
-        button.icon = GENDER_ICONS[value]
-        button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        button.custom_minimum_size = Vector2(76, 52)
-        button.accessibility_name = value
-        button.tooltip_text = value
-
-    _option_grid(_section(page, "Frame"), "frame", 3)
-    _option_grid(_section(page, "Build"), "build", 4)
-    return page
-
-
-func _build_face_page(parent: Control) -> Control:
-    var page := _page(parent, STEPS[1].id)
-    _option_grid(_section(page, "Complexion"), "complexion", 4)
-    for value in Options.COMPLEXIONS:
-        var swatch := Image.create(18, 18, false, Image.FORMAT_RGBA8)
-        swatch.fill(Options.COMPLEXION_SWATCHES[value])
-        var button: Button = _buttons["complexion"][value]
-        button.icon = ImageTexture.create_from_image(swatch)
-        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-    _option_grid(_section(page, "Hair"), "hair", 5)
-    _option_grid(_section(page, "Beard"), "beard", 4)
-    return page
-
-
-func _build_marks_page(parent: Control) -> Control:
-    var page := _page(parent, STEPS[2].id)
-    _option_grid(_section(page, "Markings"), "marking", 5)
-    return page
-
-
-func _build_class_page(parent: Control) -> Control:
-    var page := _page(parent, STEPS[3].id)
-    _option_grid(_section(page, "Class"), "class", 5)
-    var detail := PanelContainer.new()
-    detail.name = "ClassDetail"
-    page.add_child(detail)
-    var rows := VBoxContainer.new()
-    rows.add_theme_constant_override("separation", 10)
-    detail.add_child(rows)
-    _class_heading = MenuTheme.label(rows, "", 22)
-    _class_heading.name = "ClassHeading"
-    _class_attributes = MenuTheme.label(rows, "", 17)
-    _class_attributes.name = "ClassAttributes"
-    _class_attributes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    var scores := GridContainer.new()
-    scores.name = "AttributeScores"
-    scores.columns = Options.ATTRIBUTE_ORDER.size()
-    scores.add_theme_constant_override("h_separation", 28)
-    rows.add_child(scores)
-    for code in Options.ATTRIBUTE_ORDER:
-        var cell := VBoxContainer.new()
-        cell.name = code
-        cell.add_theme_constant_override("separation", 0)
-        scores.add_child(cell)
-        var chip := MenuTheme.label(cell, Options.ATTRIBUTE_NAMES[code], 16, MenuTheme.MUTED)
-        chip.name = "Name"
-        chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        _attribute_chips[code] = chip
-        var score := MenuTheme.label(cell, "—", 30)
-        score.name = "Score"
-        score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        _score_labels[code] = score
-        var mod := MenuTheme.label(cell, "", 15, MenuTheme.MUTED)
-        mod.name = "Modifier"
-        mod.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        _modifier_labels[code] = mod
-    var note := MenuTheme.label(rows,
-        "Provisional class presets: %d points in total, modifier = score − 5. Ancestry does not change them." \
-            % Options.ATTRIBUTE_TOTAL,
-        14, MenuTheme.MUTED)
-    note.name = "ScoresNote"
-    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    return page
-
-
-# --- State ---------------------------------------------------------------------------------
-
-func _show_step(index: int) -> void:
-    _step = clampi(index, 0, STEPS.size() - 1)
-    for i in _pages.size():
-        _pages[i].visible = i == _step
-    _refresh()
-
-
-func _on_option_toggled(on: bool, field: String, value: String) -> void:
-    if on:
-        select(field, value)
-
-
-func _on_name_changed(text: String) -> void:
-    GameState.draft["name"] = text
-    _refresh()
+# Keep the hairstyle slot when the new ancestry or gender offers it; otherwise use the first.
+func _normalise(choice: Dictionary) -> void:
+    if not choice.get("ancestry") in Options.ANCESTRIES:
+        choice["ancestry"] = Options.ANCESTRIES[0]
+    if not choice.get("gender") in Options.GENDERS:
+        choice["gender"] = Options.GENDERS[0]
+    if not Portraits.is_available(choice["ancestry"], choice["gender"], int(choice.get("hair_slot", 0))):
+        choice["hair_slot"] = Portraits.first_slot(choice["ancestry"], choice["gender"])
 
 
 func _refresh() -> void:
-    var d := GameState.draft
-    _portrait.texture = Art.portrait(d)
+    var choice := GameState.ensure_draft()
     for field in _buttons:
         for value in _buttons[field]:
-            _buttons[field][value].set_pressed_no_signal(d.get(field, "") == value)
-    if _name_edit.text != str(d.get("name", "")):
-        _name_edit.text = str(d.get("name", ""))
-    var shown_name := str(d.get("name", "")).strip_edges()
-    _summary_name.text = shown_name if not shown_name.is_empty() else "Unnamed"
-    for field in _summary_values:
-        var value := str(d.get(field, ""))
-        _summary_values[field].text = value if not value.is_empty() else "—"
-    var class_id := str(d.get("class", ""))
-    var key: Array = Options.key_attributes(class_id)
-    var names := PackedStringArray()
-    for code in key:
-        names.append(Options.ATTRIBUTE_NAMES[code])
-    _summary_attributes.text = ", ".join(names) if not names.is_empty() else "—"
-    var scores := Options.starting_scores(class_id)
-    _summary_scores.text = Options.scores_text(scores) if not scores.is_empty() else "—"
-    _class_heading.text = class_id if not class_id.is_empty() else "Choose a class"
-    _class_attributes.text = ("Key attributes: " + Options.key_attribute_text(class_id)) \
-        if not class_id.is_empty() else "Each class has one or two key attributes."
-    for code in _attribute_chips:
-        var colour := MenuTheme.ACCENT if code in key else MenuTheme.MUTED
-        _attribute_chips[code].add_theme_color_override("font_color", colour)
-        _score_labels[code].add_theme_color_override("font_color",
-            MenuTheme.ACCENT if code in key else MenuTheme.TEXT)
-        if scores.has(code):
-            _score_labels[code].text = str(scores[code])
-            _modifier_labels[code].text = "modifier " + Options.modifier_text(scores[code])
+            var button: Button = _buttons[field][value]
+            var chosen: bool = choice[field] == value
+            button.set_pressed_no_signal(chosen)
+            button.add_theme_font_override("font", Ornate.BODY_BOLD_FONT if chosen else Ornate.BODY_FONT)
+            button.queue_redraw()
+    for i in Portraits.SLOTS:
+        var slot := i + 1
+        var button: Button = _hair_buttons[i]
+        var thumb: TextureRect = _hair_thumbs[i]
+        var available := Portraits.is_available(choice["ancestry"], choice["gender"], slot)
+        button.disabled = not available
+        button.focus_mode = Control.FOCUS_ALL if available else Control.FOCUS_NONE
+        button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if available else Control.CURSOR_ARROW
+        button.look = OrnateButton.Look.THUMB if available else OrnateButton.Look.SLOT
+        button.text = "" if available else "%02d" % slot
+        thumb.visible = available
+        if available:
+            var style_name := Portraits.label(choice["ancestry"], choice["gender"], slot)
+            thumb.texture = Portraits.texture(choice["ancestry"], choice["gender"], slot)
+            button.tooltip_text = style_name
+            button.accessibility_name = style_name
         else:
-            _score_labels[code].text = "—"
-            _modifier_labels[code].text = ""
+            thumb.texture = null
+            button.tooltip_text = "Not available yet"
+            button.accessibility_name = "Hairstyle %02d, not available yet" % slot
+        button.set_pressed_no_signal(available and slot == int(choice["hair_slot"]))
+        button.queue_redraw()
+    _portrait.texture = Portraits.texture(choice["ancestry"], choice["gender"], int(choice["hair_slot"]))
+    _hair_label.text = Portraits.label(choice["ancestry"], choice["gender"], int(choice["hair_slot"]))
+    _begin.disabled = _begun or not GameState.draft_is_complete(choice)
 
-    _step_label.text = "Step %d of %d · %s" % [_step + 1, STEPS.size(), STEPS[_step].title]
-    _back_button.text = "Back to title" if _step == 0 else "Back"
-    var last := _step == STEPS.size() - 1
-    _next_button.text = "Finish" if last else "Next"
-    var missing := Options.missing_required(d)
-    _next_button.disabled = last and not missing.is_empty()
-    _hint_label.text = ""
-    if last and not missing.is_empty():
-        var labels := PackedStringArray()
-        for field in missing:
-            labels.append(Options.FIELD_LABELS[field].to_lower())
-        _hint_label.text = "Still needed: " + ", ".join(labels)
+
+func _begin_pressed() -> void:
+    if _begun:
+        return
+    _begun = true
+    _begin.disabled = true
+    if GameState.finish_draft().is_empty():
+        _begun = false
+        _refresh()
+        return
+    get_tree().change_scene_to_file(CAMP)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event.is_action_pressed("ui_cancel") and not _begun:
+        get_viewport().set_input_as_handled()
+        get_tree().change_scene_to_file(OPENING)
+
+
+# --- Layout ----------------------------------------------------------------------------------
+
+func _build() -> void:
+    var backdrop := TextureRect.new()
+    backdrop.name = "Backdrop"
+    backdrop.texture = BACKDROP
+    backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
+    backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(backdrop)
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+    var frame := Control.new()
+    frame.name = "PortraitFrame"
+    frame.position = PORTRAIT_RECT.position
+    frame.size = PORTRAIT_RECT.size
+    frame.clip_contents = true
+    frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(frame)
+    _portrait = TextureRect.new()
+    _portrait.name = "Portrait"
+    _portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    _portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    _portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    _portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    frame.add_child(_portrait)
+    _portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+    var decor := Control.new()
+    decor.name = "HeadingRules"
+    decor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(decor)
+    decor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    decor.draw.connect(_draw_rules.bind(decor))
+
+    _centred_label("Title", "Who are you?", Ornate.DISPLAY_FONT, 62, Ornate.CREAM, TITLE_BASELINE, 520)
+    for heading in HEADINGS:
+        _centred_label(heading + "Heading", heading, Ornate.DISPLAY_FONT, 30, Ornate.GOLD, HEADINGS[heading], 300)
+
+    for gender in Options.GENDERS:
+        _buttons["gender"][gender] = _choice_button(gender, GENDER_RECTS[gender], "gender")
+    for i in Options.ANCESTRIES.size():
+        var ancestry: String = Options.ANCESTRIES[i]
+        var at := ANCESTRY_ORIGIN + Vector2(i % 3, floori(i / 3.0)) * ANCESTRY_STEP
+        _buttons["ancestry"][ancestry] = _choice_button(ancestry, Rect2(at, ANCESTRY_SIZE), "ancestry")
+
+    for i in Portraits.SLOTS:
+        var at := HAIR_ORIGIN + Vector2(i % 5, floori(i / 5.0)) * HAIR_STEP
+        _hair_buttons.append(_hair_button(i + 1, Rect2(at, Vector2(HAIR_SIZE, HAIR_SIZE))))
+
+    _hair_label = _centred_label("HairLabel", "", Ornate.BODY_FONT, 22, Ornate.CREAM, HAIR_LABEL_BASELINE, 500)
+
+    _begin = OrnateButton.new()
+    _begin.name = "Begin"
+    _begin.text = "Begin"
+    _begin.look = OrnateButton.Look.BEGIN
+    _begin.cut = 16
+    _place(_begin, BEGIN_RECT)
+    Ornate.set_font(_begin, Ornate.DISPLAY_FONT, 37)
+    Ornate.set_text_colours(_begin, Ornate.CREAM, Ornate.CREAM, Color(Ornate.CREAM, 0.5))
+    Ornate.set_styles(_begin, {
+        "normal": Ornate.chamfer(Ornate.BEGIN_FILL, Ornate.GOLD, 2, 16),
+        "hover": Ornate.chamfer(Ornate.BEGIN_HOVER, Ornate.GOLD, 2, 16),
+        "pressed": Ornate.chamfer(Ornate.BEGIN_HOVER, Ornate.CREAM, 2, 16),
+        "disabled": Ornate.chamfer(Ornate.BEGIN_FILL.darkened(0.35), Ornate.BRONZE, 2, 16),
+        "focus": Ornate.focus_ring(16),
+    })
+    _begin.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    _begin.pressed.connect(_begin_pressed)
+    add_child(_begin)
+
+    var build := Ornate.label(self, GameState.build_label_text(), Ornate.BODY_FONT, 14, Color(Ornate.CREAM, 0.6))
+    build.name = "BuildLabel"
+    build.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    build.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+    build.offset_left = -260
+    build.offset_top = -30
+    build.offset_right = -16
+    build.offset_bottom = -8
+
+
+func _place(control: Control, rect: Rect2) -> void:
+    control.position = rect.position
+    control.size = rect.size
+    control.custom_minimum_size = rect.size
+
+
+func _centred_label(id: String, text: String, font: Font, size: int, colour: Color,
+        baseline: float, width: float) -> Label:
+    var result := Ornate.label(self, text, font, size, colour)
+    result.name = id
+    result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    result.position = Vector2(COLUMN_X - width / 2.0, baseline - font.get_ascent(size))
+    result.size = Vector2(width, font.get_height(size))
+    return result
+
+
+func _choice_button(value: String, rect: Rect2, field: String) -> Button:
+    var button: Button = OrnateButton.new()
+    button.name = value
+    button.text = value
+    button.toggle_mode = true
+    button.look = OrnateButton.Look.CHOICE
+    button.cut = 7
+    button.accessibility_name = value
+    button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    _place(button, rect)
+    Ornate.set_font(button, Ornate.BODY_FONT, 23)
+    Ornate.set_text_colours(button, Ornate.CREAM, Ornate.GOLD)
+    Ornate.set_styles(button, {
+        "normal": Ornate.chamfer(Ornate.NAVY, Ornate.BRONZE, 1, 7),
+        "hover": Ornate.chamfer(Ornate.NAVY_HOVER, Ornate.GOLD, 1, 7),
+        "pressed": Ornate.chamfer(Ornate.NAVY_SELECTED, Ornate.GOLD, 2, 7),
+        "hover_pressed": Ornate.chamfer(Ornate.NAVY_SELECTED, Ornate.GOLD, 2, 7),
+        "focus": Ornate.focus_ring(7),
+    })
+    button.pressed.connect(select.bind(field, value))
+    add_child(button)
+    return button
+
+
+func _hair_button(slot: int, rect: Rect2) -> Button:
+    var button: Button = OrnateButton.new()
+    button.name = "Hair%02d" % slot
+    button.toggle_mode = true
+    _place(button, rect)
+    Ornate.set_font(button, Ornate.BODY_FONT, 24)
+    Ornate.set_text_colours(button, Ornate.SLOT_TEXT, Ornate.SLOT_TEXT, Ornate.SLOT_TEXT)
+    Ornate.set_styles(button, {
+        "normal": Ornate.chamfer(Color.TRANSPARENT, Ornate.BRONZE, 1, 0, false),
+        "hover": Ornate.chamfer(Color.TRANSPARENT, Ornate.GOLD, 1, 0, false),
+        "pressed": Ornate.chamfer(Color.TRANSPARENT, Ornate.GOLD, 3, 0, false),
+        "hover_pressed": Ornate.chamfer(Color.TRANSPARENT, Ornate.GOLD, 3, 0, false),
+        "disabled": Ornate.chamfer(Ornate.SLOT_FILL, Ornate.SLOT_BORDER, 1, 0),
+        "focus": Ornate.focus_ring(0),
+    })
+    var thumb := TextureRect.new()
+    thumb.name = "Thumbnail"
+    thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    # Drawn under the button's border and selection marks.
+    thumb.show_behind_parent = true
+    button.add_child(thumb)
+    thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    for side in ["left", "top"]:
+        thumb.set("offset_" + side, 1)
+    for side in ["right", "bottom"]:
+        thumb.set("offset_" + side, -1)
+    _hair_thumbs.append(thumb)
+    button.pressed.connect(select.bind("hair_slot", slot))
+    add_child(button)
+    return button
+
+
+func _draw_rules(canvas: Control) -> void:
+    for heading in HEADING_RULE_Y:
+        var y: float = HEADING_RULE_Y[heading]
+        for side in [-1.0, 1.0]:
+            var inner: float = COLUMN_X + side * 85.0
+            canvas.draw_line(Vector2(inner, y), Vector2(inner + side * 142.0, y), Ornate.BRONZE, 1.0)
+            canvas.draw_colored_polygon(PackedVector2Array([Vector2(inner - 3, y), Vector2(inner, y - 3),
+                Vector2(inner + 3, y), Vector2(inner, y + 3)]), Ornate.GOLD)

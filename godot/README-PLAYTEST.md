@@ -3,12 +3,11 @@
 ## This build: character creation, camp and the first mission
 
 1. Extract the Windows build ZIP and keep `PrototypeZero.exe`, `PrototypeZero.pck` and `BUILD.txt` together.
-2. Open `PrototypeZero.exe` and select **New Game** at the gate. The character creator opens. The build appears at the bottom of the screen, for example `Build 1a2b3c4`.
-3. Step 1, Identity and form: type a name or press **Random name**, then choose an ancestry (Human, Elf, Dwarf, Ogre, Goblin, or Gnome), the male or female symbol, a frame and a build. The summary on the left updates with each choice.
-4. Press **Next** for Face and hair, then Marks and adornment, then Class. **Back** returns to earlier steps without losing choices.
-5. Choose a class. Its five starting scores (25 points in total) and modifiers appear, with the key attributes highlighted. These are provisional class presets; ancestry does not change them. **Finish** is enabled once the character has a name, ancestry, gender and class.
-6. Camp shows your character's name, ancestry, class and scores. Choose **Town Square → Trouble at Mossgate → Start mission** to enter the battlefield. **Back to Camp** returns to the destination list before departure.
-7. Close the window to exit. Selecting **New Game** again starts a new, blank character.
+2. Open `PrototypeZero.exe`. The Road of Lanterns title screen opens. Select **New Game** with the mouse, or use the arrow keys or controller d-pad and press Enter or the controller's A button. **Load Game** and **Options** are not available yet; **Settings** opens character creation without starting a new game. The build appears at the bottom right, for example `Build 1a2b3c4`.
+3. **Who are you?** Your character was found in the forest and remembers nothing, so there is no name or class to choose yet. Choose a gender, an ancestry (Human, Elf, Dwarf, Ogre, Goblin or Gnome) and one of five hairstyles. Beards are part of the male hairstyles. The portrait changes straight away. Slots 06–10 are reserved for later hairstyles. James has approved the Human female portraits; the others are working art, and final artwork approval comes later.
+4. Press **Begin** to enter Camp. Esc or the controller's B button returns to the title screen and keeps your choices.
+5. Camp shows your character as Unknown, with ancestry and gender and "No class yet". Choose **Town Square → Trouble at Mossgate → Start mission** to enter the battlefield. **Back to Camp** returns to the destination list before departure.
+6. Close the window to exit. Selecting **New Game** again starts a new character.
 
 The mission uses the four prebuilt combat heroes.
 

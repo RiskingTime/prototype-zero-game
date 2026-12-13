@@ -1,0 +1,410 @@
+{
+  "schema": 1,
+  "slots": 10,
+  "placeholder": "res://assets/portraits/pending.svg",
+  "notes": [
+    "Stage 19 portrait registry: one entry per ancestry, gender and hairstyle slot (1-10).",
+    "A slot listed here is offered in the creator; slots 1-10 without an entry show as disabled placeholders.",
+    "label is the hairstyle name stored in the character record. Beards are part of male styles.",
+    "status: james_approved = approved by James for development; working = provisional working art.",
+    "Final artwork approval (James and Jeremy) is separate. Replace a portrait by replacing its file or its path."
+  ],
+  "portraits": {
+    "Human": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/human/human_female_01.webp",
+          "status": "james_approved"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/human/human_female_02.webp",
+          "status": "james_approved"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/human/human_female_03.webp",
+          "status": "james_approved"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/human/human_female_04.webp",
+          "status": "james_approved"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/human/human_female_05.webp",
+          "status": "james_approved"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled crop",
+          "file": "res://assets/portraits/human/human_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Buzz cut and beard",
+          "file": "res://assets/portraits/human/human_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot",
+          "file": "res://assets/portraits/human/human_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Short curls",
+          "file": "res://assets/portraits/human/human_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and beard",
+          "file": "res://assets/portraits/human/human_male_05.webp",
+          "status": "working"
+        }
+      ]
+    },
+    "Elf": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/elf/elf_female_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/elf/elf_female_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/elf/elf_female_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/elf/elf_female_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/elf/elf_female_05.webp",
+          "status": "working"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled crop",
+          "file": "res://assets/portraits/elf/elf_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Buzz cut and beard",
+          "file": "res://assets/portraits/elf/elf_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot",
+          "file": "res://assets/portraits/elf/elf_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Short curls",
+          "file": "res://assets/portraits/elf/elf_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and beard",
+          "file": "res://assets/portraits/elf/elf_male_05.webp",
+          "status": "working"
+        }
+      ]
+    },
+    "Dwarf": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/dwarf/dwarf_female_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/dwarf/dwarf_female_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/dwarf/dwarf_female_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/dwarf/dwarf_female_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/dwarf/dwarf_female_05.webp",
+          "status": "working"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled hair and short beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Shaved head and beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot and braided beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Curls and moustache",
+          "file": "res://assets/portraits/dwarf/dwarf_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and full beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_05.webp",
+          "status": "working"
+        }
+      ]
+    },
+    "Ogre": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/ogre/ogre_female_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/ogre/ogre_female_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/ogre/ogre_female_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/ogre/ogre_female_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/ogre/ogre_female_05.webp",
+          "status": "working"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled crop",
+          "file": "res://assets/portraits/ogre/ogre_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Buzz cut and beard",
+          "file": "res://assets/portraits/ogre/ogre_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot",
+          "file": "res://assets/portraits/ogre/ogre_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Short curls",
+          "file": "res://assets/portraits/ogre/ogre_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and beard",
+          "file": "res://assets/portraits/ogre/ogre_male_05.webp",
+          "status": "working"
+        }
+      ]
+    },
+    "Goblin": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/goblin/goblin_female_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/goblin/goblin_female_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/goblin/goblin_female_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/goblin/goblin_female_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/goblin/goblin_female_05.webp",
+          "status": "working"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled crop",
+          "file": "res://assets/portraits/goblin/goblin_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Buzz cut and beard",
+          "file": "res://assets/portraits/goblin/goblin_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot",
+          "file": "res://assets/portraits/goblin/goblin_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Short curls",
+          "file": "res://assets/portraits/goblin/goblin_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and beard",
+          "file": "res://assets/portraits/goblin/goblin_male_05.webp",
+          "status": "working"
+        }
+      ]
+    },
+    "Gnome": {
+      "Female": [
+        {
+          "slot": 1,
+          "label": "High bun",
+          "file": "res://assets/portraits/gnome/gnome_female_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Short crop",
+          "file": "res://assets/portraits/gnome/gnome_female_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Side braid",
+          "file": "res://assets/portraits/gnome/gnome_female_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Loose waves",
+          "file": "res://assets/portraits/gnome/gnome_female_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Short curls",
+          "file": "res://assets/portraits/gnome/gnome_female_05.webp",
+          "status": "working"
+        }
+      ],
+      "Male": [
+        {
+          "slot": 1,
+          "label": "Tousled crop",
+          "file": "res://assets/portraits/gnome/gnome_male_01.webp",
+          "status": "working"
+        },
+        {
+          "slot": 2,
+          "label": "Buzz cut and beard",
+          "file": "res://assets/portraits/gnome/gnome_male_02.webp",
+          "status": "working"
+        },
+        {
+          "slot": 3,
+          "label": "Topknot",
+          "file": "res://assets/portraits/gnome/gnome_male_03.webp",
+          "status": "working"
+        },
+        {
+          "slot": 4,
+          "label": "Short curls",
+          "file": "res://assets/portraits/gnome/gnome_male_04.webp",
+          "status": "working"
+        },
+        {
+          "slot": 5,
+          "label": "Long hair and beard",
+          "file": "res://assets/portraits/gnome/gnome_male_05.webp",
+          "status": "working"
+        }
+      ]
+    }
+  }
+}
