@@ -7,6 +7,9 @@ const OPEN := "res://scenes/opening_screen.tscn"
 const MOVIE := "res://scenes/cinematic.tscn"
 const CREATE := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
+# Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
+# fire (MG01) before Camp.
+const TALK := "res://scenes/dialogue.tscn"
 const INTRO := "res://assets/cinematics/Between-Two-Silences-B.ogv"
 const FOUND := "res://assets/cinematics/Where-They-Found-You.ogv"
 var errors := 0
@@ -21,7 +24,7 @@ func check(ok: bool, message: String) -> void:
         printerr("cinematics_test FAILED: " + message)
 
 func entered(node: Node) -> void:
-    if node.get_parent() == root and node.scene_file_path in [OPEN, MOVIE, CREATE, CAMP]:
+    if node.get_parent() == root and node.scene_file_path in [OPEN, MOVIE, CREATE, TALK, CAMP]:
         visits.append(node.scene_file_path)
 
 func arrive(path: String) -> bool:
@@ -93,12 +96,22 @@ func route(skip_first: bool) -> void:
         and identity.size() == 4, "Identity committed before second film")
     var bag = State.inventory
     await movie(FOUND, not skip_first)
+    if not await arrive(TALK):
+        return
+    await introduction()
     if not await arrive(CAMP):
         return
     for i in 5:
         await process_frame
     check(State.character == identity and State.inventory == bag, "Preserve identity and inventory")
-    check(visits == [OPEN, MOVIE, CREATE, MOVIE, CAMP], "Single transitions " + str(visits))
+    check(visits == [OPEN, MOVIE, CREATE, MOVIE, TALK, CAMP], "Single transitions " + str(visits))
+
+# Stage 21A: reveal the opening exchange, choose to rest by the fire and finish the exchange.
+func introduction() -> void:
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        press(id)
+        for i in 3:
+            await process_frame
 
 func _run() -> void:
     node_added.connect(entered)

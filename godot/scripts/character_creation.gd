@@ -5,8 +5,9 @@ extends Control
 # the forest and remembers nothing, so the only choices are gender, ancestry and hairstyle.
 # There is no name, class, score, skin, separate beard or extra page. Portraits come from the
 # data-driven registry (portrait_registry.gd): five styles per ancestry and gender today, room
-# for ten. Begin records the identity once and plays Where They Found You before Camp (Stage
-# 20). Esc or the controller's cancel button returns to the opening screen and keeps the choices.
+# for ten. Begin records the identity once and plays Where They Found You (Stage 20), then the
+# first evening by the fire (MG01, Stage 21A) before Camp. Esc or the controller's cancel button
+# returns to the opening screen and keeps the choices.
 
 const GameState = preload("res://scripts/game_state.gd")
 const Options = preload("res://scripts/character_options.gd")
@@ -14,9 +15,11 @@ const Portraits = preload("res://scripts/portrait_registry.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const OrnateButton = preload("res://scripts/ornate_button.gd")
 const Cinematic = preload("res://scripts/cinematic.gd")
+const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
 const BACKDROP = preload("res://assets/menu/bedside.webp")
 const OPENING := "res://scenes/opening_screen.tscn"
 const CAMP := "res://scenes/camp.tscn"
+const INTRODUCTION := "MG01"
 
 # Rectangles and baselines on the 1280x800 canvas, read from Unknown-v2.svg.
 const PORTRAIT_RECT := Rect2(129, 97, 430, 425)
@@ -149,7 +152,13 @@ func _begin_pressed() -> void:
         _begun = false
         _refresh()
         return
-    Cinematic.play(get_tree(), Cinematic.FOUND, CAMP, "Where They Found You")
+    # Stage 21A: after the film, the first evening by the fire (MG01) unless this session has
+    # already finished it; Settings reaches here too, so a finished introduction is not repeated.
+    var next := CAMP
+    if Dialogue.should_play(INTRODUCTION):
+        Dialogue.request(INTRODUCTION, {"camp": CAMP})
+        next = Dialogue.SCENE
+    Cinematic.play(get_tree(), Cinematic.FOUND, next, "Where They Found You")
 
 
 func _unhandled_input(event: InputEvent) -> void:
