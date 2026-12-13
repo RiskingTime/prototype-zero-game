@@ -7,8 +7,8 @@ extends SceneTree
 # Kept from Stage 6: the real opening scene opens the creator, Camp's six destinations open
 # and return, both missions launch and return to Camp after victory and defeat with the record
 # unchanged, a later New Game starts clean, and no control is clipped at 1280x800.
-# Added for Stage 19: live opening controls, every ancestry and gender with its five portraits
-# and five disabled slots, keyboard and controller navigation, Begin once, no name, class or
+# Added for Stage 19: live opening controls, every ancestry and gender with portraits,
+# keyboard and controller navigation, Begin once, no name, class or
 # scores anywhere, the Settings shortcut keeps the session, and clicks land at three window
 # sizes. Clicks, keys and controller buttons are real input events pushed through the viewport.
 # Stage 20: New Game and Begin now play a film first. Each such step asserts the real film and
@@ -66,7 +66,7 @@ func _run() -> void:
     check(completed == 7, "All seven acceptance groups reached their final assertion (%d)" % completed)
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: live opening menu, 6 ancestries x 2 genders "
-            + "with 5 portraits and slots 06-10 disabled, keyboard and controller navigation, Begin "
+            + "with 10 available portraits, keyboard and controller navigation, Begin "
             + "once to Camp without name, class or scores, 6 destinations and both missions return "
             + "to Camp, Settings keeps the session, fresh New Game, layout at 1280x800 and clicks "
             + "at 3 window sizes.")
@@ -114,7 +114,8 @@ func ac1_opening_screen() -> bool:
     return opened
 
 
-# --- AC2: every ancestry and gender, five portraits each, slots 06-10 disabled ---------------
+# Stage 21D: all ten slots are selectable. Check the fallback with a slot outside the registry.
+# --- AC2: every ancestry and gender, ten selectable portraits each ---------------
 
 func ac2_every_identity() -> void:
     var c = current_scene
@@ -131,13 +132,9 @@ func ac2_every_identity() -> void:
                 "Single selection %s %s" % [gender, ancestry])
             for slot in range(1, 11):
                 var button: Button = c.hair_button(slot)
-                var enabled := slot <= 5
-                check(button.is_visible_in_tree() and button.disabled != enabled,
-                    "%s %s slot %02d %s" % [gender, ancestry, slot, "enabled" if enabled else "disabled"])
-                if not enabled:
-                    check(button.focus_mode == Control.FOCUS_NONE and button.text == "%02d" % slot,
-                        "Slot %02d is a numbered placeholder" % slot)
-                    continue
+                check(button.is_visible_in_tree() and not button.disabled
+                    and button.focus_mode == Control.FOCUS_ALL,
+                    "%s %s slot %02d is selectable" % [gender, ancestry, slot])
                 await click(button)
                 var art: Texture2D = c.portrait().texture
                 var file := "%s_%s_%02d" % [ancestry.to_lower(), gender.to_lower(), slot]
@@ -148,13 +145,13 @@ func ac2_every_identity() -> void:
                 check(c.draft()["hair_slot"] == slot and button.button_pressed
                     and c.hair_label().text == Portraits.label(ancestry, gender, slot)
                     and not c.hair_label().text.is_empty(), "Hairstyle %s is chosen and named" % file)
-    check(seen.size() == 60, "60 distinct portraits (%d)" % seen.size())
+    check(seen.size() == 120, "120 distinct portraits (%d)" % seen.size())
     # Changing ancestry keeps the hairstyle slot.
     await click(c.hair_button(4))
     await click(c.option_button("ancestry", "Gnome"))
     check(c.draft()["hair_slot"] == 4 and "gnome_female_04" in c.portrait().texture.resource_path,
         "Changing ancestry keeps hairstyle 04")
-    check(Portraits.texture("Human", "Female", 9) == Portraits.placeholder()
+    check(Portraits.texture("Human", "Female", 11) == Portraits.placeholder()
         and Portraits.texture("Nowhere", "Female", 1) == Portraits.placeholder(),
         "Unregistered art falls back to the neutral placeholder, not another ancestry")
     completed += 1
@@ -339,7 +336,7 @@ func ac7_layout_and_window_sizes() -> void:
         for gender in GENDERS:
             c.select("ancestry", ancestry)
             c.select("gender", gender)
-            for slot in range(1, 6):
+            for slot in range(1, 11):
                 c.select("hair_slot", slot)
                 await process_frame
                 check_layout(c, "creator %s %s %02d" % [ancestry, gender, slot])
@@ -363,6 +360,8 @@ func ac7_layout_and_window_sizes() -> void:
             check(creator.draft()["ancestry"] == ancestry, "Click chooses %s at %s" % [ancestry, window])
         await click(creator.hair_button(5), true)
         check(creator.draft()["hair_slot"] == 5, "Click chooses hairstyle 05 at %s" % window)
+        await click(creator.hair_button(10), true)
+        check(creator.draft()["hair_slot"] == 10, "Click chooses hairstyle 10 at %s" % window)
     var begin: Button = current_scene.begin_button()
     await click(begin, true)
     await skip_film(FOUND, "window_click")

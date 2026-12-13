@@ -41,6 +41,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/human/human_female_05.webp",
           "status": "james_approved"
+        },
+        {
+          "slot": 6,
+          "label": "Close shave",
+          "file": "res://assets/portraits/human/human_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Low braided coil",
+          "file": "res://assets/portraits/human/human_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Shoulder-length locs",
+          "file": "res://assets/portraits/human/human_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Blunt bob",
+          "file": "res://assets/portraits/human/human_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Wrapped ponytail",
+          "file": "res://assets/portraits/human/human_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -72,6 +102,36 @@
           "slot": 5,
           "label": "Long hair and beard",
           "file": "res://assets/portraits/human/human_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Flat top",
+          "file": "res://assets/portraits/human/human_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Nape braid",
+          "file": "res://assets/portraits/human/human_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Side part",
+          "file": "res://assets/portraits/human/human_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Shaved sides and beard",
+          "file": "res://assets/portraits/human/human_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Tied locs",
+          "file": "res://assets/portraits/human/human_male_10.webp",
           "status": "working"
         }
       ]
@@ -107,6 +167,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/elf/elf_female_05.webp",
           "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Crown braid",
+          "file": "res://assets/portraits/elf/elf_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Half-up twist",
+          "file": "res://assets/portraits/elf/elf_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Sleek bob",
+          "file": "res://assets/portraits/elf/elf_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Twin plaits",
+          "file": "res://assets/portraits/elf/elf_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "High tail",
+          "file": "res://assets/portraits/elf/elf_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -138,6 +228,36 @@
           "slot": 5,
           "label": "Long hair and beard",
           "file": "res://assets/portraits/elf/elf_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Temple braids",
+          "file": "res://assets/portraits/elf/elf_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Long straight center part",
+          "file": "res://assets/portraits/elf/elf_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Braided tail",
+          "file": "res://assets/portraits/elf/elf_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Swept undercut",
+          "file": "res://assets/portraits/elf/elf_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Low knot",
+          "file": "res://assets/portraits/elf/elf_male_10.webp",
           "status": "working"
         }
       ]
@@ -173,6 +293,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/dwarf/dwarf_female_05.webp",
           "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Twin braids",
+          "file": "res://assets/portraits/dwarf/dwarf_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Blunt fringe",
+          "file": "res://assets/portraits/dwarf/dwarf_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Low woven bun",
+          "file": "res://assets/portraits/dwarf/dwarf_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Shaved sides",
+          "file": "res://assets/portraits/dwarf/dwarf_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Braided crown",
+          "file": "res://assets/portraits/dwarf/dwarf_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -204,6 +354,36 @@
           "slot": 5,
           "label": "Long hair and full beard",
           "file": "res://assets/portraits/dwarf/dwarf_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Forked beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Ringlet beard",
+          "file": "res://assets/portraits/dwarf/dwarf_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Square beard and side part",
+          "file": "res://assets/portraits/dwarf/dwarf_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Twin beard braids",
+          "file": "res://assets/portraits/dwarf/dwarf_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Shaved crown and long moustache",
+          "file": "res://assets/portraits/dwarf/dwarf_male_10.webp",
           "status": "working"
         }
       ]
@@ -239,6 +419,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/ogre/ogre_female_05.webp",
           "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Close shave",
+          "file": "res://assets/portraits/ogre/ogre_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Jaw-length blunt cut",
+          "file": "res://assets/portraits/ogre/ogre_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Twin heavy plaits",
+          "file": "res://assets/portraits/ogre/ogre_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Braided crest",
+          "file": "res://assets/portraits/ogre/ogre_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "High wrapped ponytail",
+          "file": "res://assets/portraits/ogre/ogre_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -270,6 +480,36 @@
           "slot": 5,
           "label": "Long hair and beard",
           "file": "res://assets/portraits/ogre/ogre_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Shaved scalp and forked beard",
+          "file": "res://assets/portraits/ogre/ogre_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Flat top",
+          "file": "res://assets/portraits/ogre/ogre_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Heavy side braid",
+          "file": "res://assets/portraits/ogre/ogre_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Temple undercut",
+          "file": "res://assets/portraits/ogre/ogre_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Low tail and chin beard",
+          "file": "res://assets/portraits/ogre/ogre_male_10.webp",
           "status": "working"
         }
       ]
@@ -305,6 +545,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/goblin/goblin_female_05.webp",
           "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Narrow crest",
+          "file": "res://assets/portraits/goblin/goblin_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Asymmetric bob",
+          "file": "res://assets/portraits/goblin/goblin_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Twin tails",
+          "file": "res://assets/portraits/goblin/goblin_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Scalp braids",
+          "file": "res://assets/portraits/goblin/goblin_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "High looped braid",
+          "file": "res://assets/portraits/goblin/goblin_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -336,6 +606,36 @@
           "slot": 5,
           "label": "Long hair and beard",
           "file": "res://assets/portraits/goblin/goblin_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Widow's peak slickback",
+          "file": "res://assets/portraits/goblin/goblin_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Thin mohawk",
+          "file": "res://assets/portraits/goblin/goblin_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Low plait",
+          "file": "res://assets/portraits/goblin/goblin_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Choppy fringe",
+          "file": "res://assets/portraits/goblin/goblin_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Shaved temples and knot",
+          "file": "res://assets/portraits/goblin/goblin_male_10.webp",
           "status": "working"
         }
       ]
@@ -371,6 +671,36 @@
           "label": "Short curls",
           "file": "res://assets/portraits/gnome/gnome_female_05.webp",
           "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Silver pageboy",
+          "file": "res://assets/portraits/gnome/gnome_female_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Twin knots",
+          "file": "res://assets/portraits/gnome/gnome_female_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Crown plait",
+          "file": "res://assets/portraits/gnome/gnome_female_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Side ponytail",
+          "file": "res://assets/portraits/gnome/gnome_female_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "Finger waves",
+          "file": "res://assets/portraits/gnome/gnome_female_10.webp",
+          "status": "working"
         }
       ],
       "Male": [
@@ -402,6 +732,36 @@
           "slot": 5,
           "label": "Long hair and beard",
           "file": "res://assets/portraits/gnome/gnome_male_05.webp",
+          "status": "working"
+        },
+        {
+          "slot": 6,
+          "label": "Swept quiff",
+          "file": "res://assets/portraits/gnome/gnome_male_06.webp",
+          "status": "working"
+        },
+        {
+          "slot": 7,
+          "label": "Silver bowl cut",
+          "file": "res://assets/portraits/gnome/gnome_male_07.webp",
+          "status": "working"
+        },
+        {
+          "slot": 8,
+          "label": "Short side part and moustache",
+          "file": "res://assets/portraits/gnome/gnome_male_08.webp",
+          "status": "working"
+        },
+        {
+          "slot": 9,
+          "label": "Nape braid",
+          "file": "res://assets/portraits/gnome/gnome_male_09.webp",
+          "status": "working"
+        },
+        {
+          "slot": 10,
+          "label": "High swept crest",
+          "file": "res://assets/portraits/gnome/gnome_male_10.webp",
           "status": "working"
         }
       ]

@@ -71,7 +71,7 @@ func _run() -> void:
     for i in range(1, 11):
         var id := "Hair%02d" % i
         verify(control(id) != null and control(id).is_visible_in_tree(), id)
-        verify(active(id) == (i <= 5), "Wrong availability " + id)
+        verify(active(id), "Wrong availability " + id)
     await press("Hair01")
     var preview := current_scene.find_child("Portrait", true, false) as TextureRect
     var first: Texture2D = preview.texture if preview else null
