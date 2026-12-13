@@ -1,0 +1,34 @@
+{
+  "schema": "dialogue-catalogue-1",
+  "scenes": {
+    "MG01": "res://data/dialogue/MG01.json"
+  },
+  "stage_order": ["selected_player", "Alden-Cleric", "Tovan-Ranger", "Mara-Archer"],
+  "portraits": {
+    "selected_player": {
+      "id": "You",
+      "facing": "right"
+    },
+    "Alden-Cleric": {
+      "id": "Alden",
+      "file": "res://assets/dialogue/portraits/Alden-Cleric.png",
+      "facing": "right",
+      "expressions": {}
+    },
+    "Tovan-Ranger": {
+      "id": "Tovan",
+      "file": "res://assets/dialogue/portraits/Tovan-Ranger.png",
+      "facing": "right",
+      "expressions": {}
+    },
+    "Mara-Archer": {
+      "id": "Mara",
+      "file": "res://assets/dialogue/portraits/Mara-Archer.png",
+      "facing": "right",
+      "expressions": {}
+    }
+  },
+  "backgrounds": {
+    "camp_twilight": "res://assets/dialogue/backgrounds/camp_twilight.png"
+  }
+}

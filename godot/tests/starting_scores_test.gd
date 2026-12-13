@@ -12,6 +12,7 @@ const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const CINEMATIC := "res://scenes/cinematic.tscn"
+const DIALOGUE := "res://scenes/dialogue.tscn"
 const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const ORDER := ["STR", "DEX", "CON", "INT", "WIS"]
@@ -128,6 +129,7 @@ func record_and_camp_without_scores() -> void:
     await click(c.option_button("gender", "Male"))
     await click(c.begin_button())
     await skip_film("Where-They-Found-You.ogv")
+    await rest_by_fire()
     check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
     for field in ["class", "attributes", "key_attributes"]:
@@ -150,6 +152,19 @@ func wait_for_scene(path: String) -> bool:
             await process_frame
             return true
     return false
+
+
+# Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
+# fire (MG01) before Camp. Finish the opening exchange, rest by the fire, finish the last one.
+func rest_by_fire() -> void:
+    check(await wait_for_scene(DIALOGUE), "The evening by the fire follows the film")
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        var control := current_scene.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+        if control:
+            control.pressed.emit()
+        for i in 3:
+            await process_frame
 
 
 # Stage 20: New Game and Begin play a film first. Check the real film, then click Skip.

@@ -18,6 +18,7 @@ const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const CINEMATIC := "res://scenes/cinematic.tscn"
+const DIALOGUE := "res://scenes/dialogue.tscn"
 const INTRO := "res://assets/cinematics/Between-Two-Silences-B.ogv"
 const FOUND := "res://assets/cinematics/Where-They-Found-You.ogv"
 const GameState = preload("res://scripts/game_state.gd")
@@ -207,6 +208,7 @@ func ac4_record_and_camp() -> void:
     begin.pressed.emit()
     check(begin.disabled, "Begin works once")
     await skip_film(FOUND, "joy_b")
+    await rest_by_fire()
     check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
     check(record.get("ancestry") == expected["ancestry"] and record.get("gender") == expected["gender"]
@@ -308,6 +310,7 @@ func ac6_settings_shortcut_and_cancel() -> void:
     c.begin_button().grab_focus()
     await key(KEY_ENTER)
     await skip_film(FOUND, "escape")
+    await rest_by_fire()
     check(await wait_for_scene(CAMP), "Begin as an Ogre")
     var record: Dictionary = GameState.character.duplicate(true)
     change_scene_to_file(OPENING)
@@ -363,6 +366,7 @@ func ac7_layout_and_window_sizes() -> void:
     var begin: Button = current_scene.begin_button()
     await click(begin, true)
     await skip_film(FOUND, "window_click")
+    # Stage 21A: this session finished the evening by the fire in AC6, so it is not repeated.
     check(await wait_for_scene(CAMP), "Begin clicked at the reference size")
     var camp = current_scene
     await process_frame
@@ -390,6 +394,19 @@ func wait_for_scene(path: String) -> bool:
             await process_frame
             return true
     return false
+
+
+# Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
+# fire (MG01) before Camp. Finish the opening exchange, rest by the fire, finish the last one.
+func rest_by_fire() -> void:
+    check(await wait_for_scene(DIALOGUE), "The evening by the fire follows the film")
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        var control := current_scene.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+        if control:
+            control.pressed.emit()
+        for i in 3:
+            await process_frame
 
 
 # Stage 20: assert the real film is playing with live Pause and Skip, wait until the player

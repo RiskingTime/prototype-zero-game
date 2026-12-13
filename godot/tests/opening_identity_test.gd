@@ -78,7 +78,16 @@ func _run() -> void:
     await press("Hair03")
     verify(first != null and preview != null and preview.texture != null and first != preview.texture, "Portrait must change")
     await press("Begin")
-    await through_film("res://assets/cinematics/Where-They-Found-You.ogv", "res://scenes/camp.tscn")
+    # Stage 21A (writer update, see PR): the film now leads to the first evening by the fire
+    # (MG01). Rest by the fire to reach Camp.
+    await through_film("res://assets/cinematics/Where-They-Found-You.ogv", "res://scenes/dialogue.tscn")
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        await press(id)
+    for i in 240:
+        if current_scene and current_scene.scene_file_path == "res://scenes/camp.tscn" and current_scene.is_node_ready():
+            break
+        await process_frame
+    await process_frame
     verify(current_scene != null and current_scene.scene_file_path == "res://scenes/camp.tscn", "Camp")
     for key in ["name", "class"]:
         verify(str(State.character.get(key, "")).is_empty(), "Unexpected " + key)

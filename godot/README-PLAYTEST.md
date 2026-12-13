@@ -1,14 +1,15 @@
 # Prototype Zero — Godot playtest
 
-## This build: character creation, camp and the first mission
+## This build: character creation, the first evening at camp and the first mission
 
 1. Extract the Windows build ZIP and keep `PrototypeZero.exe`, `PrototypeZero.pck` and `BUILD.txt` together.
 2. Open `PrototypeZero.exe`. The Road of Lanterns title screen opens. Select **New Game** with the mouse, or use the arrow keys or controller d-pad and press Enter or the controller's A button. **Load Game** and **Options** are not available yet; **Settings** opens character creation straight away, without a film and without starting a new game. The build appears at the bottom right, for example `Build 1a2b3c4`.
 3. **New Game** plays the opening film, *Between Two Silences* (3 minutes), with sound. **Pause** and **Skip** sit in the bar under the picture. Space, P or the controller's Start button pauses and resumes; Esc or the controller's B button skips. You can also click the buttons, or move between them with the arrow keys or d-pad and press Enter or A. The film then opens character creation.
 4. **Who are you?** Your character was found in the forest and remembers nothing, so there is no name or class to choose yet. Choose a gender, an ancestry (Human, Elf, Dwarf, Ogre, Goblin or Gnome) and one of five hairstyles. Beards are part of the male hairstyles. The portrait changes straight away. Slots 06–10 are reserved for later hairstyles. James has approved the Human female portraits; the others are working art, and final artwork approval comes later. Esc or the controller's B button returns to the title screen and keeps your choices.
-5. Press **Begin**. The second film, *Where They Found You* (1 minute 44 seconds), plays with the same controls and then opens Camp. If a film is missing or cannot play, a short notice appears and the game continues on its own.
-6. Camp shows your character as Unknown, with ancestry and gender and "No class yet". Choose **Town Square → Trouble at Mossgate → Start mission** to enter the battlefield. **Back to Camp** returns to the destination list before departure.
-7. Close the window to exit. Selecting **New Game** again starts a new character and plays the opening film again.
+5. Press **Begin**. The second film, *Where They Found You* (1 minute 44 seconds), plays with the same controls. If a film is missing or cannot play, a short notice appears and the game continues on its own.
+6. **A Bowl by the Fire.** Your character, with the portrait you chose, joins Mara, Brother Alden and Tovan at the camp fire. Lines appear one letter at a time; **Text** at the top changes the pace (Slow, Normal, Fast or Instant). Space or **Show full line** completes the current line, and **Finish exchange** shows the rest at once. Then choose what to ask, with the mouse, the arrow keys and Enter, or the d-pad and A. Scroll the history on the right to reread; **Latest** jumps back to the newest line. *Try to recall the last thing you heard* is a Wisdom check: **Roll** rolls a d20 once (there is no reroll), **Back** returns to the questions, and the result decides which follow-up question appears. *I need a moment* ends the conversation and opens Camp. The conversation plays once per game: **Settings → Begin** afterwards goes from the film straight to Camp. There is no music yet.
+7. Camp shows your character as Unknown, with ancestry and gender and "No class yet". Choose **Town Square → Trouble at Mossgate → Start mission** to enter the battlefield. **Back to Camp** returns to the destination list before departure.
+8. Close the window to exit. Selecting **New Game** again starts a new character and plays the opening film again.
 
 The mission uses the four prebuilt combat heroes.
 

@@ -6,9 +6,15 @@ extends RefCounted
 # Stage 19: the protagonist starts with an identity only (ancestry, gender and hairstyle).
 # They cannot remember their name and have no class yet, so the record has no name, class or
 # attributes until a later stage grants them.
+# Stage 21A: the session's story facts live in a Stage 18 FactStore (story). Its manifest holds
+# the completion fact of every catalogued conversation and one fact per check, so a
+# conversation can be closed and reopened without losing what it decided. dice_seed seeds the
+# d20 the conversations roll.
 
 const Options = preload("res://scripts/character_options.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
+const Facts = preload("res://scripts/narrative/fact_store.gd")
+const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 
 # The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
@@ -16,13 +22,18 @@ static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
 # "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
 static var character: Dictionary = {}
+# Campaign facts for this session: what conversations have finished and how checks went.
+static var story: Facts = Dialogues.new_story()
+static var dice_seed: int = randi()
 
 
-# New Game: discard any earlier draft and character so no choice carries over.
+# New Game: discard any earlier draft, character and story so no choice carries over.
 static func start_new_game() -> void:
     inventory = preload("res://scripts/party_inventory.gd").new()
     draft = Options.default_draft()
     character = {}
+    story = Dialogues.new_story()
+    dice_seed = randi()
 
 
 # Give the creator a draft to edit if it was opened without New Game.
