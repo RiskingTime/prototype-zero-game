@@ -105,7 +105,6 @@ func set_progress(t: float) -> void:
 func set_glow(colour: Color, strength: float) -> void:
     strength = clampf(strength, 0.0, 1.0)
     _body.albedo_color = BODY.lerp(colour, strength * 0.22)
-    _body.emission_enabled = strength > 0.0
     _body.emission = colour
     _body.emission_energy_multiplier = strength * 0.18
 
@@ -126,7 +125,6 @@ func _build() -> void:
     _viewport.own_world_3d = true
     _viewport.transparent_bg = true
     _viewport.msaa_3d = Viewport.MSAA_DISABLED
-    _viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
     add_child(_viewport)
 
     var world := WorldEnvironment.new()
@@ -160,6 +158,9 @@ func _build() -> void:
     _body.albedo_color = BODY
     _body.roughness = 0.85
     _body.metallic = 0.15
+    # Emission stays on (at zero energy until the die lands) so the landing glow needs no new shader.
+    _body.emission_enabled = true
+    _body.emission_energy_multiplier = 0.0
     _body.cull_mode = BaseMaterial3D.CULL_DISABLED
     var body := MeshInstance3D.new()
     body.name = "Body"

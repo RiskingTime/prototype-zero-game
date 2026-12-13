@@ -120,6 +120,7 @@ var _restoring := false
 # The reveal of a rolled check: "rolling" while the die tumbles, "landed" once it shows the
 # recorded face, "" otherwise. Times are on the screen's clock.
 var _reveal := ""
+var _warming := false
 var _rolled_at := 0.0
 var _landed_at := 0.0
 var _left := false
@@ -221,6 +222,7 @@ func due() -> float:
 
 func _ready() -> void:
     _build()
+    _warm_die()
     if not _configured:
         _routed = true
         var route: Dictionary = _pending
@@ -239,6 +241,25 @@ func _ready() -> void:
         _roll = _session_d20
         _fade_in()
     _start()
+
+
+# The die's 3D shaders and numeral glyphs are prepared the first time it is drawn, which stalled the
+# first roll for about half a second on the Web build. Draw the result window once, fully
+# transparent and ignoring the mouse, as the screen opens (a SubViewportContainer renders only
+# while it is visible in the tree).
+func _warm_die() -> void:
+    _warming = true
+    _result_layer.modulate.a = 0.0
+    _result_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _result_layer.visible = true
+    for i in 2:
+        await get_tree().process_frame
+        if not is_inside_tree():
+            return
+    _warming = false
+    _result_layer.modulate.a = 1.0
+    _result_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+    _result_layer.visible = _mode == "result"
 
 
 func _start() -> void:
@@ -768,7 +789,11 @@ func _set_mode(value: String) -> void:
     for child in _menu.get_children():
         for button in child.find_children("*", "BaseButton", true, false) + ([child] if child is BaseButton else []):
             button.disabled = value != "menu"
-    _result_layer.visible = value == "result"
+    _result_layer.visible = value == "result" or _warming
+    if value == "result" and _warming:
+        _warming = false
+        _result_layer.modulate.a = 1.0
+        _result_layer.mouse_filter = Control.MOUSE_FILTER_STOP
     _notice.visible = value == "error"
     _pace.visible = value != "error"
     if value == "reading" and is_inside_tree():
