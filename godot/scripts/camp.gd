@@ -191,6 +191,12 @@ func _show_character() -> void:
         _character_name.text = "No character yet"
         _character_identity.text = "Start a New Game to create one."
         return
-    _character_name.text = record["name"]
-    _character_identity.text = "%s %s" % [record["ancestry"], record["class"]]
-    _scores.text = "Scores: " + Options.scores_text(record.get("attributes", {}))
+    # Stage 19: the protagonist starts without a name, class or scores. Show only what exists.
+    _character_name.text = GameState.character_name(record)
+    var class_id := GameState.character_class(record)
+    var identity := PackedStringArray([str(record.get("ancestry", "")), str(record.get("gender", ""))])
+    if not class_id.is_empty():
+        identity.append(class_id)
+    _character_identity.text = "  ·  ".join(identity)
+    var scores: Dictionary = record.get("attributes", {})
+    _scores.text = "Scores: " + Options.scores_text(scores) if not scores.is_empty() else "No class yet"

@@ -23,14 +23,16 @@ var tab: Button
 func configure(inventory_first: bool, encounter = null, hero = null) -> void:
     battle = encounter
     unit = hero
-    job = str(State.character.get("class","Traveller")) if hero == null else str(hero.name)
+    # Stage 19: the protagonist has no class yet. "Traveller" only selects the default kit.
+    var class_id := State.character_class(State.character)
+    job = (class_id if not class_id.is_empty() else "Traveller") if hero == null else str(hero.name)
     member = "created" if hero == null else str(hero.id)
     State.inventory.ensure(member, job)
     inventory_page = inventory_first
     theme = MenuTheme.build()
     var header := HBoxContainer.new()
     add_child(header)
-    var title := str(State.character.get("name","Traveller")) if hero == null else str(hero.name)
+    var title := State.character_name(State.character) if hero == null else str(hero.name)
     MenuTheme.label(header, title, 26, MenuTheme.ACCENT).size_flags_horizontal = SIZE_EXPAND_FILL
     tab = button(header, "", switch_page)
     scroll = ScrollContainer.new()
@@ -68,8 +70,8 @@ func render() -> void:
         body.remove_child(child)
         child.queue_free()
     tab.text = "Character profile" if inventory_page else "Inventory"
-    var identity := str(State.character.get("ancestry","")) + " " + job if unit == null else "Mossgate party  ·  " + job
-    MenuTheme.label(body, identity.strip_edges(), 16, MenuTheme.MUTED)
+    var identity := protagonist_identity() if unit == null else "Mossgate party  ·  " + job
+    MenuTheme.label(body, identity, 16, MenuTheme.MUTED)
     var row := HBoxContainer.new()
     body.add_child(row)
     if unit != null:
@@ -109,7 +111,10 @@ func render() -> void:
         var values := PackedStringArray()
         for key in scores:
             values.append("%s   %d" % [str(key).to_upper(), scores[key]])
-        MenuTheme.label(body, "      ".join(values), 20)
+        if values.is_empty():
+            MenuTheme.label(body, "No attributes until a class is chosen.", 16, MenuTheme.MUTED)
+        else:
+            MenuTheme.label(body, "      ".join(values), 20)
         if unit != null:
             MenuTheme.label(body, "Defense & mobility", 18, MenuTheme.ACCENT)
             MenuTheme.label(body, "HP %d/%d     AP %d/%d     AC %+d     MR %+d     Initiative %d     First move %d" % [
@@ -122,10 +127,19 @@ func render() -> void:
         else:
             MenuTheme.label(body, "Appearance", 18, MenuTheme.ACCENT)
             var parts := PackedStringArray()
-            for key in ["frame","build","complexion","hair","beard","marking"]:
+            for key in ["gender","hair"]:
                 if State.character.has(key):
                     parts.append(str(State.character[key]))
             MenuTheme.label(body, "  ·  ".join(parts)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func protagonist_identity() -> String:
+    var parts := PackedStringArray()
+    for key in ["ancestry", "gender"]:
+        if not str(State.character.get(key, "")).is_empty():
+            parts.append(str(State.character[key]))
+    var class_id := State.character_class(State.character)
+    parts.append(class_id if not class_id.is_empty() else "No class yet")
+    return "  ·  ".join(parts)
 
 func remove_item(slot: String) -> void:
     selected = State.inventory.equipment[member][slot]
