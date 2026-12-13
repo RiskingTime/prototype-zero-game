@@ -11,7 +11,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
 - **Engine:** Godot 4.7.2 stable, GDScript. The project lives in `godot/`.
 - **Exports:** Windows and Linux builds must come from the same commit. CI exports Windows and a single-threaded Web build for itch.io. Linux export is a later stage.
-- **Current phase:** Godot Alpha 0.1 vertical slice. The playable route runs from character creation through Camp and Town Square to two encounters and back to Camp. Dialogue and cinematics are design work. Each implementation stage needs James’s approval.
+- **Current phase:** Godot Alpha 0.1 vertical slice. New Game leads through the opening film, character creation, the second film and the MG01 campfire conversation to Camp. Town Square offers two encounters that return to Camp. Each implementation stage needs James’s approval.
 
 ## Roles
 
@@ -52,6 +52,14 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 - Docs-only stages are reviewed against a written checklist.
 - Code stages: the reviewer drafts acceptance tests from the approved acceptance criteria and hands them to the writer. The writer commits them unmodified, and the reviewer confirms that at review.
 
+## Continuity review
+
+Writers and reviewers independently check continuity during proposals, implementation, content exports and reviews. Trace every reachable path for player and speaker knowledge. Check setups and payoffs, observable consequences, identity, environment and assets against established canon.
+
+Consult the Character and Story Continuity Register (including Threads and issues), Art Asset Register and Content Production Procedure Manual. Verify runtime persistence with a named commit and test. Identify design intent separately.
+
+Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James.
+
 ## Reports and handoffs
 
 Every Prototype Zero response and update, whether to James or to the other agent (proposals, reports, reviews and status updates), is a self-contained handoff: someone with no earlier context must be able to act on it. Include:
@@ -86,7 +94,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - **Engineering builds** are GitHub Actions artifacts. They are not releases.
 - **Official releases** need James's approval and follow the release definition of done in `GODOT_MIGRATION.md`. Google Drive archives approved official releases only.
 - **Playtest email:** when a Windows build passes export and is ready to test, email James and Jeremy as described in `DEVELOPMENT.md` ("Godot playtest build email"). It announces an engineering test, can be sent before official release approval, and is not a release-completion email.
-- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game and finish character creation. Confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits. Record the result together with the SHA from `BUILD.txt`.
+- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game. Watch or skip *Between Two Silences* and confirm the creator opens. Choose an ancestry, gender and hairstyle, then select Begin. Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens. Ask a question, try the Wisdom check and verify the result unlocks a follow-up. Choose *I need a moment* and confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits. Record the result together with the SHA from `BUILD.txt`.
 
 ## Hard rules
 
