@@ -1,7 +1,7 @@
 {
   "scene": "MG01",
   "title": "A Bowl by the Fire",
-  "version": "Draft 2.2",
+  "version": "Draft 2.3",
   "entry": "arrival",
   "background": "camp_twilight",
   "music": "Embers-Between-Strangers.ogg",
@@ -143,7 +143,7 @@
     },
     "MG01_bell_choice": {
       "speaker": "You",
-      "text": "Is there a bell beneath the oak?",
+      "text": "Is there a bell somewhere beneath the ground?",
       "presentation": "speech"
     },
     "MG01_bell_spoon": {
@@ -246,7 +246,7 @@
         "bonus": 0,
         "dc": 12,
         "success": "heard",
-        "successText": "You remember a bell. You can ask Alden what lies beneath the oak.",
+        "successText": "You remember a bell. You can ask Alden about the sound.",
         "failure": "lost",
         "failureText": "The memory slips away. You can still ask Tovan if Bracken will lead you back.",
         "once": true
