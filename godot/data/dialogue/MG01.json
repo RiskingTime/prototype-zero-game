@@ -1,7 +1,7 @@
 {
   "scene": "MG01",
   "title": "A Bowl by the Fire",
-  "version": "Draft 2.4",
+  "version": "Draft 2.5",
   "entry": "arrival",
   "background": "camp_twilight",
   "music": "Embers-Between-Strangers.ogg",
@@ -148,7 +148,7 @@
     },
     "MG01_bell_spoon": {
       "speaker": "Narrator",
-      "text": "Alden sets his spoon down very carefully.",
+      "text": "The older man sets his spoon down very carefully.",
       "presentation": "narration"
     },
     "MG01_bell_secret": {

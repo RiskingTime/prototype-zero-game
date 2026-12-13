@@ -6,7 +6,7 @@ by hand. Only conversations James has approved are production content.
 
 | File | What it is |
 |---|---|
-| `MG01.json` | *A Bowl by the Fire*, Draft 2.4: the first evening at camp after *Where They Found You*; Tovan names Bracken, the hound, on arrival |
+| `MG01.json` | *A Bowl by the Fire*, Draft 2.5. Tovan names Bracken on arrival. The narrator calls Alden “the older man” during the bell exchange so the line works even if the player skipped introductions. |
 | `catalogue.json` | The explicit list of conversations, portraits and backgrounds the game may use |
 
 ## How the game uses them
