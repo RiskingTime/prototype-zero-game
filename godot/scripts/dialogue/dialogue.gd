@@ -23,6 +23,7 @@ const GameState = preload("res://scripts/game_state.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const ITALIC_FONT = preload("res://assets/fonts/LiberationSerif-Italic.ttf")
+const D20View = preload("res://scripts/dialogue/d20_view.gd")
 
 const SCENE := "res://scenes/dialogue.tscn"
 const CAMP := "res://scenes/camp.tscn"
@@ -44,6 +45,11 @@ const READING_MS_PER_CHARACTER := 48.0
 # New responses ignore input for a moment so a press meant for the previous control cannot
 # choose one by accident.
 const INPUT_LATCH := 300.0
+# A dialogue check is drawn and recorded at Roll; the die then tumbles onto the recorded face.
+# INPUT_LATCH guards its start and its landing: after the first guard a deliberate press (Enter,
+# Space, controller A or a click on the die) lands it at once, and after the second, Continue works.
+const ROLL_MS := 1200.0
+const GLOW_MS := 250.0
 const FOLLOW_SLACK := 7.0
 const FADE_IN := 0.4
 const FADE_OUT := 0.3
@@ -108,6 +114,14 @@ var _menu_generation := 0
 var _check := {}
 var _latch_until := -1.0
 var _following := true
+var _anchor: Control
+var _anchor_offset := 0.0
+var _restoring := false
+# The reveal of a rolled check: "rolling" while the die tumbles, "landed" once it shows the
+# recorded face, "" otherwise. Times are on the screen's clock.
+var _reveal := ""
+var _rolled_at := 0.0
+var _landed_at := 0.0
 var _left := false
 var _figures := {}
 var _figure_of := {}
@@ -136,6 +150,7 @@ var _verdict: Label
 var _math: Label
 var _impact: Label
 var _continue: Button
+var _d20: SubViewportContainer
 var _fade: ColorRect
 
 
@@ -271,6 +286,7 @@ func advance(ms: float) -> void:
                 _next()
             "exit":
                 _exit()
+    _animate()
     _base = _clock
 
 
@@ -532,18 +548,71 @@ func _roll_check(key: String, generation: int) -> void:
     _show_result(record)
 
 
+# The check is already resolved and recorded; the window shows the die tumbling onto the recorded
+# face, with the attribute and DC visible throughout. The verdict, arithmetic and consequence wait
+# for the landing. Their space is kept from the start so the window does not change size.
 func _show_result(record: Dictionary) -> void:
     _set_mode("result")
-    var passed: bool = record.outcome == "success"
     _result_title.text = "%s check" % record.attribute
     _result_dc.text = "DIFFICULTY   %d" % record.dc
+    _verdict.text = ""
+    _math.text = ""
+    _impact.text = ""
+    _impact.custom_minimum_size.y = _text_height(str(record.text), _impact, 19)
+    _continue.text = "Rolling…"
+    _continue.disabled = true
+    _continue.grab_focus()
+    # The tumble's path comes from the check itself, never from a random draw.
+    _d20.prepare(int(record.roll), hash([str(_doc.get("scene", "")), str(record.node), int(record.roll)]))
+    _reveal = "rolling"
+    _rolled_at = _clock
+    _latch_until = _clock + INPUT_LATCH
+
+
+# Height a centred, wrapped label needs for text at the window's fixed width.
+func _text_height(text: String, label: Label, size: int) -> float:
+    var font: Font = label.get_theme_font("font")
+    var width: float = max(label.size.x, _result.custom_minimum_size.x - 54.0)
+    var lines := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, width, size).y / font.get_height(size)
+    var spacing := float(label.get_theme_constant("line_spacing"))
+    return max(48.0, ceil(lines) * (font.get_height(size) + spacing))
+
+
+# Move the die along its tumble; land it when the time is up; let Continue work once the landing
+# guard has passed.
+func _animate() -> void:
+    if _mode != "result":
+        return
+    if _reveal == "rolling":
+        var elapsed := _clock - _rolled_at
+        if elapsed >= ROLL_MS:
+            _land(_rolled_at + ROLL_MS)
+        else:
+            _d20.set_progress(elapsed / ROLL_MS)
+    if _reveal == "landed":
+        var passed: bool = _check.get("outcome", "") == "success"
+        _d20.set_glow(SUCCESS if passed else FAILURE, (_clock - _landed_at) / GLOW_MS)
+        if _continue.disabled and _clock >= _landed_at + INPUT_LATCH:
+            _continue.text = "Continue"
+            _continue.disabled = false
+            _continue.grab_focus()
+
+
+# The die shows the recorded face; reveal the verdict and start a fresh input guard.
+func _land(at: float) -> void:
+    if _reveal != "rolling" or _check.is_empty():
+        return
+    _reveal = "landed"
+    _landed_at = at
+    _d20.set_progress(1.0)
+    var record := _check
+    var passed: bool = record.outcome == "success"
     _verdict.text = "Success" if passed else "Failure"
     _verdict.add_theme_color_override("font_color", SUCCESS if passed else FAILURE)
     _math.text = _arithmetic(record)
     _impact.text = str(record.text)
-    _continue.disabled = false
-    _continue.grab_focus()
-    _latch_until = _clock + INPUT_LATCH
+    _continue.text = "Continue"
+    _latch_until = at + INPUT_LATCH
 
 
 func _arithmetic(record: Dictionary) -> String:
@@ -552,11 +621,14 @@ func _arithmetic(record: Dictionary) -> String:
         record.total, record.dc]
 
 
+# Only a deliberate Continue, after the die has landed and the landing guard has passed, moves on.
 func _continue_pressed() -> void:
-    if _mode != "result" or _check.is_empty():
+    if _mode != "result" or _check.is_empty() or _reveal != "landed" or _continue.disabled \
+            or _clock < _landed_at + INPUT_LATCH:
         return
     var record := _check
     _check = {}
+    _reveal = ""
     _continue.disabled = true
     _expanded = ""
     var verdict := "Success" if record.outcome == "success" else "Failure"
@@ -649,18 +721,30 @@ func _input(event: InputEvent) -> void:
         return
     if _mode != "menu" and _mode != "result":
         return
-    var press: bool = event.is_action_pressed("ui_accept", true) \
-        or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
-    if press and (_clock < _latch_until or event.is_echo()):
+    var accept: bool = event.is_action_pressed("ui_accept", true)
+    var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+    if not accept and not click:
+        return
+    if _mode == "result" and _reveal == "rolling":
+        # Nothing under the window reacts while the die rolls. After the first guard, a fresh
+        # Enter, Space, controller A or a click on the die lands it at once; the same press never
+        # also continues, because the landing starts a new guard.
+        get_viewport().set_input_as_handled()
+        if event.is_echo() or _clock < _latch_until:
+            return
+        if accept or _d20.get_global_rect().has_point(event.position):
+            _land(_clock)
+        return
+    if _clock < _latch_until or event.is_echo():
         get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
     if not event.is_action_pressed("ui_cancel"):
         return
-    if _mode == "result" and not _continue.disabled:
+    if _mode == "result":
+        # Esc and controller B never skip or dismiss a roll or its result.
         get_viewport().set_input_as_handled()
-        _continue_pressed()
     elif _mode == "menu" and not _expanded.is_empty():
         get_viewport().set_input_as_handled()
         _back(_expanded)
@@ -670,6 +754,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _set_mode(value: String) -> void:
     _mode = value
+    if value != "result":
+        _reveal = ""
     var reading := value == "reading" or value == "ending"
     _reading.visible = reading
     _show_line_button.visible = value == "reading"
@@ -828,7 +914,10 @@ func _add_row(entry: Dictionary) -> Label:
             text = _text_label(inset, str(line.text), ITALIC_FONT, 21, NARRATION if style == "narration" else ACTION)
     text.name = "Text"
     text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+    # Newest first: each line goes above the earlier ones. The row is laid out at its full height
+    # from the start, so typing it in never moves the rows beneath.
     _rows.add_child(row)
+    _rows.move_child(row, 0)
     return text
 
 
@@ -849,24 +938,53 @@ func _text_label(parent: Node, text: String, font: Font, size: int, colour: Colo
 
 # --- History following ---------------------------------------------------------------------
 
-func _history_moved(_value: float) -> void:
-    var bar := _history.get_v_scroll_bar()
-    _following = bar.max_value - bar.page - bar.value <= FOLLOW_SLACK
+# The newest line is at the top. Within FOLLOW_SLACK of the top the history follows new lines;
+# further down, the player is rereading, so new lines must not move what they are reading.
+func _history_moved(value: float) -> void:
+    if _restoring:
+        return
+    _following = value <= FOLLOW_SLACK
     _latest.visible = not _following
+    _hold_anchor()
 
 
+# Remember the row at the top edge of the view and how far it sits from that edge.
+func _hold_anchor() -> void:
+    _anchor = null
+    if _following:
+        return
+    var top := float(_history.scroll_vertical)
+    for row in _rows.get_children():
+        var control := row as Control
+        if control and control.position.y + control.size.y > top:
+            _anchor = control
+            _anchor_offset = control.position.y - top
+            return
+
+
+# The rows were laid out again (a line arrived above, or the window was resized).
 func _history_grew() -> void:
     if _following:
-        var bar := _history.get_v_scroll_bar()
-        _history.scroll_vertical = int(ceil(bar.max_value))
-    else:
-        _latest.visible = true
+        _restoring = true
+        _history.scroll_vertical = 0
+        _restoring = false
+        return
+    _latest.visible = true
+    if _anchor == null or not is_instance_valid(_anchor):
+        _hold_anchor()
+        return
+    _restoring = true
+    _history.scroll_vertical = int(round(_anchor.position.y - _anchor_offset))
+    _restoring = false
 
 
 func _to_latest() -> void:
     _following = true
+    _anchor = null
     _latest.visible = false
-    _history.scroll_vertical = int(ceil(_history.get_v_scroll_bar().max_value))
+    _restoring = true
+    _history.scroll_vertical = 0
+    _restoring = false
 
 
 # --- Construction --------------------------------------------------------------------------
@@ -1052,16 +1170,16 @@ func _build() -> void:
     bar.add_theme_stylebox_override("grabber_pressed", _box(Color("#e6bb7b"), Color("#1b1713"), 2, 6, Vector4.ZERO))
     bar.value_changed.connect(_history_moved)
     bar.changed.connect(_history_grew)
-    _latest = _small_button("Latest  ↓", false)
+    _latest = _small_button("Newest  ↑", false)
     _latest.name = "Latest"
     _latest.visible = false
     _latest.pressed.connect(_to_latest)
     holder.add_child(_latest)
-    _latest.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    _latest.offset_left = -150
-    _latest.offset_top = -50
+    _latest.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    _latest.offset_left = -152
+    _latest.offset_top = 14
     _latest.offset_right = -30
-    _latest.offset_bottom = -14
+    _latest.offset_bottom = 50
 
     _build_result()
 
@@ -1105,6 +1223,9 @@ func _build_result() -> void:
     _result_title.name = "CheckName"
     _result_dc = _centred(column, "", Ornate.BODY_BOLD_FONT, 14, Color("#e5ceab"))
     _result_dc.name = "Difficulty"
+    _d20 = D20View.new()
+    _d20.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    column.add_child(_d20)
     _verdict = _centred(column, "", Ornate.BODY_BOLD_FONT, 28, SUCCESS)
     _verdict.name = "Verdict"
     _math = _centred(column, "", Ornate.BODY_FONT, 17, Color("#ebd6b5"))
