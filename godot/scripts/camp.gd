@@ -5,9 +5,31 @@ const Options = preload("res://scripts/character_options.gd")
 const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const TownSquare = preload("res://scenes/town_square.tscn")
-const DESTINATIONS := ["Potions", "Equipment", "Weapons", "Merchant",
-    "Character Inventory", "Town Square"]
-
+const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
+const Marker = preload("res://scripts/camp_marker.gd")
+const Ornate = preload("res://scripts/ornate.gd")
+const BACKDROP = preload("res://assets/menu/Mossgate-Camp-Clean.png")
+const ROOT_STOPS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
+    "Town Square", "Character Profile", "Character Inventory"]
+const CATEGORIES := ["Weapons", "Equipment"]
+# Plaque centre, pointer tip and clickable painted area in normalized artwork coordinates.
+const PLACES := {
+    "Blacksmith": [Vector2(.27,.62), Vector2(.20,.67), Rect2(.055,.49,.195,.265)],
+    "Supplies": [Vector2(.18,.29), Vector2(.23,.42), Rect2(.17,.335,.175,.155)],
+    "Potions": [Vector2(.83,.38), Vector2(.84,.49), Rect2(.75,.42,.19,.175)],
+    "The Bent Wren": [Vector2(.46,.20), Vector2(.45,.33), Rect2(.36,.16,.149,.25)],
+    "Town Square": [Vector2.ZERO, Vector2.ZERO, Rect2(.51,.305,.075,.085)],
+    "Campfire": [Vector2(.62,.82), Vector2(.62,.73), Rect2(.395,.515,.345,.25)],
+}
+const COPY := {
+    "Blacksmith": "Choose Weapons or Equipment. Buying and trading will be available later.",
+    "Supplies": "Buying, selling and trading supplies will be available later.",
+    "Potions": "The potions counter will open in a future update.",
+    "Campfire": "The fire crackles softly. Your companions are gathered around it.",
+}
+var _forge: HBoxContainer
+var _card: PanelContainer
+var _artwork: TextureRect
 var _destination_buttons := {}
 var _choose: Control
 var _surface: PanelContainer
@@ -19,6 +41,8 @@ var _back_to_camp: Button
 var sheet: VBoxContainer
 var profile_button: Button
 var _open := ""
+var _origin := ""
+var _landmarks := {}
 var _character_name: Label
 var _scores: Label
 var _character_identity: Label
@@ -27,6 +51,8 @@ var _character_identity: Label
 func _ready() -> void:
     theme = MenuTheme.build()
     _build_layout()
+    resized.connect(_fit_art)
+    _fit_art()
     _show_character()
     close_destination()
 
@@ -38,7 +64,36 @@ func character() -> Dictionary:
 
 
 func destination_names() -> Array:
-    return DESTINATIONS.duplicate()
+    return ROOT_STOPS + CATEGORIES
+
+
+func landmark_names() -> Array:
+    return _landmarks.keys()
+
+
+func landmark(destination: String) -> Control:
+    return _landmarks.get(destination)
+
+
+func plaque(destination: String) -> Button:
+    return destination_button(destination) if _landmarks.has(destination) else null
+
+
+func pointer_tip(destination: String) -> Vector2:
+    var marker = plaque(destination)
+    return marker.get_global_transform() * marker.tip
+
+
+func artwork_rect() -> Rect2:
+    return _artwork.get_global_rect()
+
+
+func highlighted_name() -> String:
+    var focused := get_viewport().gui_get_focus_owner()
+    for key in ROOT_STOPS:
+        if focused == destination_button(key):
+            return key
+    return ""
 
 
 func destination_button(destination: String) -> Button:
@@ -54,25 +109,42 @@ func open_destination_name() -> String:
 
 
 func open_destination(destination: String) -> bool:
-    if not destination in DESTINATIONS:
+    if destination in CATEGORIES and _open in ["", "Blacksmith"]:
+        _origin = "Blacksmith"
+    elif destination in ROOT_STOPS and _open == "":
+        _origin = destination
+    else:
         return false
-    _open = destination
-    _destination_title.text = destination
+    if destination == "Campfire" and Dialogue.should_play("MG01"):
+        Dialogue.request("MG01", {"camp": "res://scenes/camp.tscn"})
+        return get_tree().change_scene_to_file(Dialogue.SCENE) == OK
+    _open = "Character Inventory" if destination == "Character Profile" else destination
+    var missions := destination in ["Town Square", "The Bent Wren"]
+    _destination_title.text = "Town Square  ·  The Bent Wren" if missions else destination
     _choose.hide()
+    var character_page := destination in ["Character Profile", "Character Inventory"]
+    _destination_panel.get_node("Spacer").visible = not character_page
+    _layout_panel(character_page, missions)
     _surface.show()
-    _town_square.visible = destination == "Town Square"
-    _destination_body.visible = not _town_square.visible and destination != "Character Inventory"
-    if destination == "Character Inventory":
+    _town_square.visible = missions
+    _forge.visible = destination == "Blacksmith"
+    _destination_body.visible = COPY.has(destination) or destination in CATEGORIES
+    _destination_body.text = COPY.get(destination, "")
+    if destination in CATEGORIES:
+        _destination_body.text = destination + " will be available for purchase and trade in a future update."
+    if character_page:
         sheet = preload("res://scripts/character_sheet.gd").new()
         sheet.size_flags_vertical = SIZE_EXPAND_FILL
         _destination_panel.add_child(sheet)
         _destination_panel.move_child(sheet, _back_to_camp.get_index())
         sheet.page_changed.connect(func(inventory: bool):
             _destination_title.text = "Character Inventory" if inventory else "Character Profile")
-        sheet.configure(true)
+        sheet.configure(destination == "Character Inventory")
     profile_button.disabled = true
     if _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
+    elif _forge.visible:
+        _forge.get_child(0).grab_focus()
     else:
         _back_to_camp.grab_focus()
     return true
@@ -84,92 +156,182 @@ func close_destination() -> void:
         sheet.queue_free()
         sheet = null
     profile_button.disabled = false
-    var previous := _open
+    var previous := _origin
+    _origin = ""
     _open = ""
     _surface.hide()
     _choose.show()
-    if previous != "":
-        _destination_buttons[previous].grab_focus()
+    _destination_buttons[previous if previous != "" else "Campfire"].grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+    if _open != "" and event.is_action_pressed("ui_cancel"):
+        get_viewport().set_input_as_handled()
+        close_destination()
+
+
+func _fit_art() -> void:
+    # Fit the unmodified image, including its original ground and awning.
+    var source := BACKDROP.get_size()
+    var fitted := source * minf(size.x / source.x, size.y / source.y)
+    _artwork.size = fitted
+    _artwork.position = (size - fitted) / 2
+    _choose.position = _artwork.position
+    _choose.scale = fitted / _choose.size
+
 
 
 # --- Layout --------------------------------------------------------------------------------
 
 func _build_layout() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var backdrop := Art.picture(self, Art.CAMP)
-    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
-    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _artwork = Art.picture(self, BACKDROP)
+    _artwork.name = "Backdrop"
+    _artwork.stretch_mode = TextureRect.STRETCH_SCALE
     _choose = Control.new()
+    _choose.name = "Locations"
     add_child(_choose)
-    _choose.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var title := MenuTheme.label(_choose, "Camp", 34)
-    title.position = Vector2(30, 18)
+    _choose.size = Vector2(1280, 800)
+    var title := Ornate.label(_choose, "Camp", Ornate.TITLE_FONT, 30, Ornate.CREAM)
+    title.position = Vector2(28, 18)
     title.add_theme_constant_override("outline_size", 5)
+    for destination in PLACES:
+        var place: Array = PLACES[destination]
+        var area := Rect2(place[2].position * _choose.size, place[2].size * _choose.size)
+        if destination != "Town Square":
+            var hit := Control.new()
+            hit.name = destination.replace(" ", "") + "Area"
+            hit.position = area.position
+            hit.size = area.size
+            hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+            hit.gui_input.connect(_landmark_input.bind(destination))
+            hit.mouse_entered.connect(_highlight.bind(destination))
+            _choose.add_child(hit)
+            _landmarks[destination] = hit
+        var button := Marker.new()
+        _choose.add_child(button)
+        button.configure(destination, place[0] * _choose.size, place[1] * _choose.size, area)
+        button.mouse_entered.connect(_highlight.bind(destination))
+        _register(destination, button)
+    _build_card()
+    # Left, right, up, down. The noticeboard sits beside the tavern door.
+    _neighbours("Campfire", "Character Inventory", "Potions", "Town Square", "Character Inventory")
+    _neighbours("Town Square", "The Bent Wren", "Potions", "The Bent Wren", "Campfire")
+    _neighbours("The Bent Wren", "Supplies", "Town Square", "The Bent Wren", "Campfire")
+    _neighbours("Supplies", "Supplies", "The Bent Wren", "Supplies", "Blacksmith")
+    _neighbours("Blacksmith", "Blacksmith", "Campfire", "Supplies", "Character Profile")
+    _neighbours("Potions", "Town Square", "Potions", "The Bent Wren", "Campfire")
+    _neighbours("Character Profile", "Character Profile", "Character Inventory", "Blacksmith", "Character Profile")
+    _neighbours("Character Inventory", "Character Profile", "Campfire", "Blacksmith", "Character Inventory")
+    _build_panel()
 
-    var card := PanelContainer.new()
-    _choose.add_child(card)
-    card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-    card.offset_left = 24
-    card.offset_top = -180
-    card.offset_bottom = -26
+
+func _highlight(destination: String) -> void:
+    if _open == "":
+        destination_button(destination).grab_focus()
+
+
+func _landmark_input(event: InputEvent, destination: String) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        landmark(destination).accept_event()
+        open_destination(destination)
+
+
+func _register(destination: String, button: Button) -> void:
+    button.pressed.connect(open_destination.bind(destination))
+    _destination_buttons[destination] = button
+
+
+func _neighbours(key: String, left: String, right: String, up: String, down: String) -> void:
+    var button := destination_button(key)
+    button.focus_neighbor_left = button.get_path_to(destination_button(left))
+    button.focus_neighbor_right = button.get_path_to(destination_button(right))
+    button.focus_neighbor_top = button.get_path_to(destination_button(up))
+    button.focus_neighbor_bottom = button.get_path_to(destination_button(down))
+
+
+func _build_card() -> void:
+    _card = PanelContainer.new()
+    _card.name = "CharacterCard"
+    _choose.add_child(_card)
+    _card.position = Vector2(20, 634)
+    _card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+    _card.gui_input.connect(_card_input)
+    var frame := Ornate.chamfer(Color("#181511eb"), Ornate.BRONZE, 2, 9)
+    frame.set_content_margin_all(12)
+    _card.add_theme_stylebox_override("panel", frame)
     var identity := HBoxContainer.new()
-    card.add_child(identity)
-    Art.picture(identity, Art.portrait(GameState.character), Vector2(74, 110))
+    identity.add_theme_constant_override("separation", 14)
+    _card.add_child(identity)
+    Art.picture(identity, Art.portrait(GameState.character), Vector2(112, 112)).name = "PlayerPortrait"
     var rows := VBoxContainer.new()
     identity.add_child(rows)
-    _character_name = MenuTheme.label(rows, "", 23)
-    _character_identity = MenuTheme.label(rows, "", 16, MenuTheme.ACCENT)
+    _character_name = Ornate.label(rows, "", Ornate.BODY_BOLD_FONT, 24, Ornate.CREAM)
+    _character_identity = MenuTheme.label(rows, "", 16, Ornate.GOLD)
     _scores = MenuTheme.label(rows, "", 14, MenuTheme.MUTED)
     var actions := HBoxContainer.new()
     rows.add_child(actions)
-    profile_button = Button.new()
-    profile_button.text = "Character profile"
-    actions.add_child(profile_button)
-    profile_button.pressed.connect(func():
-        open_destination("Character Inventory")
-        sheet.switch_page())
-
-    var spots := {"Potions": Vector2(.11,.56), "Equipment": Vector2(.31,.53),
-        "Weapons": Vector2(.53,.49), "Town Square": Vector2(.78,.42),
-        "Merchant": Vector2(.91,.61)}
-    for destination in DESTINATIONS:
+    for caption in ["Profile", "Inventory"]:
         var button := Button.new()
-        button.text = destination
-        button.pressed.connect(open_destination.bind(destination))
-        _destination_buttons[destination] = button
-        if destination == "Character Inventory":
-            actions.add_child(button)
-        else:
-            _choose.add_child(button)
-            var point: Vector2 = spots[destination]
-            button.anchor_left = point.x
-            button.anchor_right = point.x
-            button.anchor_top = point.y
-            button.anchor_bottom = point.y
-            button.offset_left = -70
-            button.offset_right = 70
-            button.offset_bottom = 44
+        button.text = caption
+        button.name = caption
+        actions.add_child(button)
+        _register("Character " + caption, button)
+    profile_button = destination_button("Character Profile")
 
+
+func _card_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        _card.accept_event()
+        open_destination("Character Profile")
+
+
+func _layout_panel(character_page: bool, missions: bool) -> void:
+    if character_page:
+        _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        _surface.offset_left = 36
+        _surface.offset_right = -36
+        _surface.offset_top = 28
+        _surface.offset_bottom = -30
+    else:
+        var half := Vector2(308, 246 if missions else 122)
+        _surface.set_anchors_preset(Control.PRESET_CENTER)
+        _surface.offset_left = -half.x
+        _surface.offset_right = half.x
+        _surface.offset_top = -half.y
+        _surface.offset_bottom = half.y
+
+
+func _build_panel() -> void:
     _surface = PanelContainer.new()
     add_child(_surface)
-    _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _surface.offset_left = 36
-    _surface.offset_right = -36
-    _surface.offset_top = 28
-    _surface.offset_bottom = -30
+    var frame := Ornate.chamfer(Color("#1b1613f5"), Ornate.BRONZE, 2, 10)
+    frame.set_content_margin_all(24)
+    _surface.add_theme_stylebox_override("panel", frame)
     _destination_panel = VBoxContainer.new()
     _destination_panel.name = "DestinationPanel"
     _destination_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _destination_panel.add_theme_constant_override("separation", 16)
     _surface.add_child(_destination_panel)
-    _destination_title = MenuTheme.label(_destination_panel, "", 28)
+    _destination_title = Ornate.label(_destination_panel, "", Ornate.DISPLAY_FONT, 34, Ornate.GOLD)
     _destination_title.name = "DestinationTitle"
-    _destination_body = MenuTheme.label(_destination_panel,
-        "Nothing here yet. This part of camp opens in a later stage.", 16, MenuTheme.MUTED)
+    _destination_body = Ornate.label(_destination_panel, "", Ornate.BODY_FONT, 21, Ornate.CREAM)
     _destination_body.name = "DestinationBody"
     _destination_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _forge = HBoxContainer.new()
+    _destination_panel.add_child(_forge)
+    for category in CATEGORIES:
+        var option := Button.new()
+        option.name = category
+        option.text = category
+        _register(category, option)
+        _forge.add_child(option)
     _town_square = TownSquare.instantiate()
     _destination_panel.add_child(_town_square)
+    var spacer := Control.new()
+    spacer.name = "Spacer"
+    spacer.size_flags_vertical = SIZE_EXPAND_FILL
+    _destination_panel.add_child(spacer)
     _back_to_camp = Button.new()
     _back_to_camp.name = "BackToCamp"
     _back_to_camp.text = "Back to Camp"
