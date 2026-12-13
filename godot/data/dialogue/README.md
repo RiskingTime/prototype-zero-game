@@ -13,8 +13,9 @@ by hand. Only conversations James has approved are production content.
 
 - `scenes/dialogue.tscn` plays any conversation. A host calls `configure(doc, facts, roll_d20)`
   before adding it to the tree; the story route instead calls `Dialogue.request(scene, routes)`
-  and opens the scene, which then loads the conversation through the catalogue, uses the
-  session's story facts and a d20 seeded from the session.
+  and opens the scene, which then loads the conversation through the catalogue and uses the
+  session's story facts. Each check's d20 is keyed to the session seed, the scene and the check
+  node, so closing and reopening a conversation never changes or repeats a roll.
 - Lines written on a check node itself play once, on either outcome: after the check result and
   before the outcome node's lines. Reopening the conversation never replays them.
 - `scripts/dialogue/dialogue_validator.gd` applies the exporter's rules again before anything is

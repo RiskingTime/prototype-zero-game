@@ -439,8 +439,59 @@ func seeded() -> void:
         await press("Roll")
         seen.append([node("Arithmetic").text, State.story.read(MEMORY)])
         await unmount()
-    var expected: int = Dialogue.seeded_d20(hash([1234, "MG01"])).call()
+    var expected: int = Dialogue.check_d20(1234, "MG01", "memory")
     check(seen[0] == seen[1] and str(seen[0][0]).begins_with("Roll %d " % expected), "Seeded session rolls " + str(seen))
+    State.start_new_game()
+    await reopened_rolls()
+
+
+# Open the live-route screen for the catalogued MG01 entry (no configure()).
+func routed() -> void:
+    Dialogue.request("MG01", {"camp": CAMP})
+    screen = load(VIEW).instantiate()
+    screen.manual_clock = true
+    root.add_child(screen)
+    await frames()
+    await press("FinishExchange")
+
+
+func roll_of(id: String) -> int:
+    await press(id)
+    await press("Roll")
+    var shown: String = node("Arithmetic").text
+    await press("Continue")
+    await press("FinishExchange")
+    return int(shown.get_slice(" ", 1))
+
+
+# Codex F3: a conversation with two checks rolls the same whether or not it was closed and
+# reopened between them, and the second check never reuses the first one's draw.
+func reopened_rolls() -> void:
+    var scenes: Dictionary = Catalogue.catalogue().scenes
+    var real: String = scenes.MG01
+    scenes.MG01 = FIX + "two.json"
+    var think := "check.MG01.think"
+    var paths := []
+    for reopen in [false, true]:
+        State.start_new_game()
+        State.dice_seed = 777
+        check(State.story.read(think) == "unresolved", "The two-check fixture's facts are declared")
+        await routed()
+        var first := await roll_of("Choice_think")
+        if reopen:
+            await unmount()
+            await routed()
+            check(not live("Choice_think") and State.story.read(think) != "unresolved",
+                "Reopened: the first check stays resolved and is not offered")
+        var second := await roll_of("Choice_memory")
+        paths.append([first, second, State.story.read(think), State.story.read(MEMORY)])
+        await unmount()
+    var a := Dialogue.check_d20(777, "MG01", "think")
+    var b := Dialogue.check_d20(777, "MG01", "memory")
+    check(a != b, "This seed gives the two checks different rolls, so reuse would show")
+    check(paths[0] == paths[1] and paths[0][0] == a and paths[0][1] == b,
+        "Same rolls uninterrupted and reopened (think %d, memory %d): %s" % [a, b, str(paths)])
+    scenes.MG01 = real
     State.start_new_game()
 
 
@@ -684,5 +735,5 @@ func run() -> void:
     else:
         print("dialogue_writer_test PASSED: %d checks - validator types and files, pacing at 78/48/25/0 ms, "
             % checks + "show line, finish, ending hold, input latch (keyboard, mouse, controller), seeded rolls, "
-            + "stale callbacks, check-node lines, withdrawn controls, missing art and content")
+            + "reopened rolls, stale callbacks, check-node lines, withdrawn controls, missing art and content")
     quit(0 if errors == 0 else 1)

@@ -86,6 +86,7 @@ var _routes := {}
 var _doc := {}
 var _facts: Facts
 var _roll: Callable
+var _session_seed := 0
 var _conv
 
 var _mode := ""
@@ -156,11 +157,24 @@ static func should_play(scene_id: String) -> bool:
     return story.read(key) != true
 
 
+# The live route's roll for one check. It depends only on the session seed, the conversation and
+# the check node, so a check rolls the same whether or not the conversation was closed and
+# reopened before it, and no check reuses another's draw.
+static func check_d20(seed_value: int, scene_id: String, node: String) -> int:
+    return seeded_d20(hash([seed_value, scene_id, node])).call()
+
+
 # A reproducible d20: the same seed gives the same rolls.
 static func seeded_d20(seed_value: int) -> Callable:
     var rng := RandomNumberGenerator.new()
     rng.seed = seed_value
     return func() -> int: return rng.randi_range(1, 20)
+
+
+# The routed screen's d20: one roll for the check being rolled (Roll only works while that check
+# is open), keyed by check_d20().
+func _session_d20() -> int:
+    return check_d20(_session_seed, str(_doc.scene), _expanded)
 
 
 func configure(doc: Dictionary, facts: Facts, roll_d20: Callable) -> void:
@@ -206,7 +220,8 @@ func _ready() -> void:
             return
         _doc = loaded.data
         _facts = GameState.story
-        _roll = seeded_d20(hash([GameState.dice_seed, _doc.scene]))
+        _session_seed = GameState.dice_seed
+        _roll = _session_d20
         _fade_in()
     _start()
 
