@@ -6,7 +6,7 @@ by hand. Only conversations James has approved are production content.
 
 | File | What it is |
 |---|---|
-| `MG01.json` | *A Bowl by the Fire*, Draft 2.2: the first evening at camp after *Where They Found You* |
+| `MG01.json` | *A Bowl by the Fire*, Draft 2.3: the first evening at camp after *Where They Found You* |
 | `catalogue.json` | The explicit list of conversations, portraits and backgrounds the game may use |
 
 ## How the game uses them

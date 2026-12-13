@@ -46,7 +46,7 @@ func ready_inputs() -> void:
     mg = read_doc(MG)
     solo = read_doc(FIX + "solo.json")
     two = read_doc(FIX + "two.json")
-    expect(FileAccess.get_sha256(MG) == "0c571322c4d4926804d299da16f9f009f12769ead1c321b85cd60f07788fa1bd", "Approved Draft 2.2 bytes")
+    expect(FileAccess.get_sha256(MG) == "c157ca0b51e7eee1a255d113045b0cca08a5c93467b8b9a653da7bc29aa44cb3", "Approved Draft 2.3 bytes")
     expect(mg.lines.size() == 31 and mg.nodes.size() == 12 and mg.schema == "dialogue-2", "MG01 baseline")
     expect(solo.cast.size() == 3 and two.nodes.think.check.attribute == "Intelligence", "Fixtures")
     expect(ResourceLoader.exists(VALIDATOR), "Missing dialogue validator")
