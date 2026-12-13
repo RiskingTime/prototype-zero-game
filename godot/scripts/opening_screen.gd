@@ -5,11 +5,14 @@ extends Control
 # project's canvas_items/keep stretch scales them with the window. New Game starts a fresh
 # session. Settings still opens the creator without wiping the session (a known shortcut
 # until a real settings menu exists). Load Game and Options stay unavailable.
+# Stage 20: New Game resets the session once, then plays Between Two Silences before the
+# creator. Settings still goes straight to the creator, with no film.
 
 const GameState = preload("res://scripts/game_state.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const GOLD_TEXT = preload("res://shaders/gold_text.gdshader")
 const OrnateButton = preload("res://scripts/ornate_button.gd")
+const Cinematic = preload("res://scripts/cinematic.gd")
 const CHARACTER_CREATION := "res://scenes/character_creation.tscn"
 const TITLE_OUTLINE := Color("#2a1608")
 
@@ -17,6 +20,7 @@ const TITLE_OUTLINE := Color("#2a1608")
 @onready var load_game: Button = $Menu/LoadGame
 @onready var settings: Button = $Menu/Settings
 @onready var options: Button = $Menu/Options
+var _leaving := false
 
 
 func _ready() -> void:
@@ -40,11 +44,17 @@ func menu_buttons() -> Array:
 
 
 func _start_game() -> void:
+    if _leaving:
+        return
+    _leaving = true
     GameState.start_new_game()
-    get_tree().change_scene_to_file(CHARACTER_CREATION)
+    Cinematic.play(get_tree(), Cinematic.INTRO, CHARACTER_CREATION, "Between Two Silences")
 
 
 func _open_character_creation() -> void:
+    if _leaving:
+        return
+    _leaving = true
     get_tree().change_scene_to_file(CHARACTER_CREATION)
 
 

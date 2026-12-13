@@ -11,10 +11,15 @@ extends SceneTree
 # and five disabled slots, keyboard and controller navigation, Begin once, no name, class or
 # scores anywhere, the Settings shortcut keeps the session, and clicks land at three window
 # sizes. Clicks, keys and controller buttons are real input events pushed through the viewport.
+# Stage 20: New Game and Begin now play a film first. Each such step asserts the real film and
+# skips it with real input (mouse, Esc, controller B or a window-coordinate click).
 
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
+const CINEMATIC := "res://scenes/cinematic.tscn"
+const INTRO := "res://assets/cinematics/Between-Two-Silences-B.ogv"
+const FOUND := "res://assets/cinematics/Where-They-Found-You.ogv"
 const GameState = preload("res://scripts/game_state.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
@@ -95,8 +100,9 @@ func ac1_opening_screen() -> bool:
     await joy(JOY_BUTTON_DPAD_UP)
     check(focus() == opening.find_child("NewGame", true, false), "Controller up returns to New Game")
     await click(opening.find_child("NewGame", true, false))
+    await skip_film(INTRO, "click")
     var opened := await wait_for_scene(CREATOR)
-    check(opened, "Clicking New Game opens the creator")
+    check(opened, "Clicking New Game opens the creator after the film")
     if opened:
         check(GameState.character.is_empty(), "New Game clears the previous character")
         var c = current_scene
@@ -200,7 +206,8 @@ func ac4_record_and_camp() -> void:
     begin.pressed.emit()
     begin.pressed.emit()
     check(begin.disabled, "Begin works once")
-    check(await wait_for_scene(CAMP), "Begin opens Camp")
+    await skip_film(FOUND, "joy_b")
+    check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
     check(record.get("ancestry") == expected["ancestry"] and record.get("gender") == expected["gender"]
         and record.get("hair_slot") == expected["hair_slot"]
@@ -283,7 +290,8 @@ func ac5_destinations_battles_and_fresh_game() -> void:
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
     await click(current_scene.find_child("NewGame", true, false))
-    check(await wait_for_scene(CREATOR), "Second New Game opens the creator")
+    await skip_film(INTRO, "click")
+    check(await wait_for_scene(CREATOR), "Second New Game opens the creator after the film")
     check(GameState.character.is_empty() and current_scene.draft() == {"ancestry": "Human", "gender": "Male",
         "hair_slot": 1} and GameState.inventory.equipment.is_empty(),
         "New Game clears the identity, the draft and the equipped gear")
@@ -299,6 +307,7 @@ func ac6_settings_shortcut_and_cancel() -> void:
     await click(c.hair_button(2))
     c.begin_button().grab_focus()
     await key(KEY_ENTER)
+    await skip_film(FOUND, "escape")
     check(await wait_for_scene(CAMP), "Begin as an Ogre")
     var record: Dictionary = GameState.character.duplicate(true)
     change_scene_to_file(OPENING)
@@ -353,6 +362,7 @@ func ac7_layout_and_window_sizes() -> void:
         check(creator.draft()["hair_slot"] == 5, "Click chooses hairstyle 05 at %s" % window)
     var begin: Button = current_scene.begin_button()
     await click(begin, true)
+    await skip_film(FOUND, "window_click")
     check(await wait_for_scene(CAMP), "Begin clicked at the reference size")
     var camp = current_scene
     await process_frame
@@ -380,6 +390,33 @@ func wait_for_scene(path: String) -> bool:
             await process_frame
             return true
     return false
+
+
+# Stage 20: assert the real film is playing with live Pause and Skip, wait until the player
+# accepts input (it ignores the press that opened it), then skip with the given real input.
+func skip_film(film: String, how: String) -> void:
+    check(await wait_for_scene(CINEMATIC), "Film scene opens for " + film)
+    var movie = current_scene
+    var player = movie.find_child("Film", true, false)
+    check(player != null and player.stream != null and player.stream.resource_path == film
+        and player.is_playing() and not player.paused, "Playing " + film)
+    for id in ["Pause", "Skip"]:
+        var control := movie.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+    for i in 120:
+        if movie.accepts_input():
+            break
+        await process_frame
+    match how:
+        "click":
+            await click(movie.find_child("Skip", true, false))
+        "window_click":
+            await click(movie.find_child("Skip", true, false), true)
+        "escape":
+            await key(KEY_ESCAPE)
+        "joy_b":
+            await joy(JOY_BUTTON_B)
+    check(movie.is_leaving(), "Skip by %s leaves %s" % [how, film])
 
 
 func focus() -> Control:
