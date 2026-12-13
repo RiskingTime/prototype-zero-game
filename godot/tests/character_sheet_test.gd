@@ -16,10 +16,13 @@ func run() -> void:
     var camp = load("res://scenes/camp.tscn").instantiate()
     root.add_child(camp)
     for profile in [true, false]:
+        # Stage 22: both card controls share a sheet but must open on different pages.
+        var origin: Button = camp.profile_button if profile else camp.destination_button("Character Inventory")
         if profile:
             camp.profile_button.pressed.emit()
         else:
             camp.open_destination("Character Inventory")
+        check(camp.sheet.inventory_page == (not profile), origin.text + " opens on the correct page")
         for i in 3:
             var expected := "Character Inventory" if camp.sheet.inventory_page else "Character Profile"
             check(camp._destination_title.text == expected, "Heading follows the current page")
@@ -27,6 +30,7 @@ func run() -> void:
                 camp.sheet.switch_page()
         camp.back_to_camp_button().pressed.emit()
         check(camp.open_destination_name() == "", "Back to Camp from either page")
+        check(root.gui_get_focus_owner() == origin, "Back restores focus to " + origin.text)
     camp.queue_free()
     var board = load("res://scenes/encounter.tscn").instantiate()
     board.auto_enemy = false
