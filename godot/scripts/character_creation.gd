@@ -5,15 +5,15 @@ extends Control
 # the forest and remembers nothing, so the only choices are gender, ancestry and hairstyle.
 # There is no name, class, score, skin, separate beard or extra page. Portraits come from the
 # data-driven registry (portrait_registry.gd): five styles per ancestry and gender today, room
-# for ten. Begin records the identity and opens Camp once; the cinematics that will sit before
-# and after this screen are a separate stage. Esc or the controller's cancel button returns to
-# the opening screen and keeps the choices.
+# for ten. Begin records the identity once and plays Where They Found You before Camp (Stage
+# 20). Esc or the controller's cancel button returns to the opening screen and keeps the choices.
 
 const GameState = preload("res://scripts/game_state.gd")
 const Options = preload("res://scripts/character_options.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const OrnateButton = preload("res://scripts/ornate_button.gd")
+const Cinematic = preload("res://scripts/cinematic.gd")
 const BACKDROP = preload("res://assets/menu/bedside.webp")
 const OPENING := "res://scenes/opening_screen.tscn"
 const CAMP := "res://scenes/camp.tscn"
@@ -149,7 +149,7 @@ func _begin_pressed() -> void:
         _begun = false
         _refresh()
         return
-    get_tree().change_scene_to_file(CAMP)
+    Cinematic.play(get_tree(), Cinematic.FOUND, CAMP, "Where They Found You")
 
 
 func _unhandled_input(event: InputEvent) -> void:

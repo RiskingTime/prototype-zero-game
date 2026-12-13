@@ -29,6 +29,24 @@ func press(id: String) -> void:
     await process_frame
     await process_frame
 
+# Stage 20 (writer update, see PR): New Game and Begin now play a film first. Assert the
+# real cinematic scene and film, press its live Skip control, then wait for the next scene.
+func through_film(film: String, next: String) -> void:
+    for i in 240:
+        if current_scene and current_scene.scene_file_path == "res://scenes/cinematic.tscn":
+            break
+        await process_frame
+    var player := current_scene.find_child("Film", true, false) as VideoStreamPlayer if current_scene else null
+    verify(player != null and player.stream != null and player.stream.resource_path == film
+        and player.is_playing(), "Cinematic " + film)
+    await press("Skip")
+    for i in 240:
+        if current_scene and current_scene.scene_file_path == next and current_scene.is_node_ready():
+            break
+        await process_frame
+    await process_frame
+
+
 func _run() -> void:
     State.character = {"name": "Previous", "class": "Knight"}
     verify(change_scene_to_file("res://scenes/opening_screen.tscn") == OK, "Opening")
@@ -38,6 +56,7 @@ func _run() -> void:
         var button := control(id)
         verify(button != null and button.is_visible_in_tree(), id)
     await press("NewGame")
+    await through_film("res://assets/cinematics/Between-Two-Silences-B.ogv", "res://scenes/character_creation.tscn")
     verify(State.character.is_empty(), "Old character carried over")
     verify(current_scene != null and current_scene.scene_file_path == "res://scenes/character_creation.tscn", "Creator")
     if errors:
@@ -59,6 +78,7 @@ func _run() -> void:
     await press("Hair03")
     verify(first != null and preview != null and preview.texture != null and first != preview.texture, "Portrait must change")
     await press("Begin")
+    await through_film("res://assets/cinematics/Where-They-Found-You.ogv", "res://scenes/camp.tscn")
     verify(current_scene != null and current_scene.scene_file_path == "res://scenes/camp.tscn", "Camp")
     for key in ["name", "class"]:
         verify(str(State.character.get(key, "")).is_empty(), "Unexpected " + key)
