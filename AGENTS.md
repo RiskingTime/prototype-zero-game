@@ -56,7 +56,7 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 
 Writers and reviewers independently check continuity during proposals, implementation, content exports and reviews. Trace every reachable path for player and speaker knowledge. Check setups and payoffs, observable consequences, identity, environment and assets against established canon.
 
-Consult the Character and Story Continuity Register (including Threads and issues), Art Asset Register and Content Production Procedure Manual. Verify runtime persistence with a named commit and test. Identify design intent separately.
+Consult the Character and Story Continuity Register, Art Asset Register and Content Production Procedure Manual. The writer updates **Threads and issues** with new findings and records resolutions with supporting evidence. Read-only reviewers report proposed updates to the writer. Verify runtime persistence with a named commit and test. Identify design intent separately.
 
 Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James.
 
