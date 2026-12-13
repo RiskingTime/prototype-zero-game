@@ -1,4 +1,4 @@
-# Conversations (Stage 21A)
+# Conversations and remembered choices
 
 Each conversation is a dialogue-2 JSON file written by `tools/dialogue/export_dialogue_v2.py`
 from its Google Sheet. Commit the exported JSON exactly as the exporter wrote it; do not edit it
@@ -21,11 +21,9 @@ by hand. Only conversations James has approved are production content.
 - `scripts/dialogue/dialogue_validator.gd` applies the exporter's rules again before anything is
   shown. Rules that only exist in the workbook (duplicate rows, column headings, the Music tab)
   stay in the exporter.
-- `GameState.story` is the session's Stage 18 FactStore. The catalogue declares two kinds of
-  campaign fact for every conversation: `dialogue.<scene>.completed` (set when it exits) and
-  `check.<scene>.<node>` (`unresolved`, `success` or `failure`, set when a check is rolled). New
-  Game starts a fresh store. Nothing else from a conversation outlives its screen; reopening one
-  rebuilds which follow-ups are open from the check facts.
+- `GameState.story` is the session's FactStore. The catalogue declares campaign facts for
+  conversation completion, selected choices and check results. New Game resets them.
+  Settings, Camp and missions preserve them. There is no disk save.
 - Portraits are looked up by the cast's portrait key. `selected_player` is the portrait chosen in
   the creator. `id` names the on-screen node (`Portrait_<id>`); `facing` is the way the painting
   faces, and companions facing right are mirrored to face the player. `stage_order` fixes the
@@ -40,3 +38,47 @@ by hand. Only conversations James has approved are production content.
 3. Add any new portrait under `assets/dialogue/portraits/` and background under
    `assets/dialogue/backgrounds/`, and register them in `catalogue.json`.
 4. Open it from the route that should play it with `Dialogue.request()`.
+
+## Writing a later conversation that remembers an earlier choice
+
+Use stable scene and node IDs. Keep them after publication even when dialogue wording changes.
+For example, give a later player response the value `MG01.bell` in the optional **Requires Choice**
+column on the **Tree** tab. Leave another route to an exit available even when the question
+was never asked. Do not introduce the bell to a speaker who has no way to know about it.
+
+| Tree field | Meaning |
+|---|---|
+| Player choice ID | A line spoken or acted by You. The node ID identifies the choice across scenes. |
+| Remember | Optional. Yes or blank records a choice. No keeps it local. Checkboxes also work. Use only on player choices. |
+| Requires | A node visited within the current conversation, such as `heard`. |
+| Requires Choice | One earlier scene and player-choice node, such as `MG01.bell`. If both requirements are present, both must pass. |
+| Answered | A menu's existing hide or mark rule. Mark can offer a topic again without recording an extra selection. |
+
+The exporter writes `remember` and `requiresChoice` only for filled cells. Existing workbooks
+need no migration. It checks the syntax and verifies an exit without optional unlocks from
+every reachable state. The game checks that the referenced boolean belongs to the shared
+story before opening a conversation. A missing source, typo or local-only reference gives
+a recovery notice. Register the source conversation in the catalogue. The consumer never
+declares another scene's choices for it.
+
+### MG01 and the bell
+
+| Event | Persistent evidence |
+|---|---|
+| Select a topic | `choice.MG01.name`, `choice.MG01.rescue` or `choice.MG01.place` becomes true. |
+| Open the Wisdom check and back out | No roll, no selection and no outcome. |
+| Roll | `choice.MG01.memory` and `check.MG01.memory` change together. The latter goes from unresolved to success or failure. |
+| Succeed without asking | The memory stays private. `choice.MG01.bell` remains false. |
+| Ask Alden about the bell | `choice.MG01.bell` becomes true. The question establishes disclosure, without establishing the bell's source. |
+| Fail and ask Tovan about Bracken | `choice.MG01.hound` becomes true only on selection. |
+| Choose rest | `choice.MG01.rest` becomes true. `dialogue.MG01.completed` is still written only at the actual exit. |
+
+For a gameplay query use `GameState.story.read(Catalogue.choice_key("MG01", "bell"))`.
+A choice records the player's action. It does not prove every reply finished playing.
+On screen recreation the transcript and local menu history are rebuilt as before. Check
+outcomes restore their follow-ups and prevent rerolls. Choice facts remain available independently.
+
+Before submitting content, export the workbook and inspect the generated tree. Test the later
+scene on both sides of each condition, including early rest. For a synthetic test, combine the
+two `Catalogue.manifest_for` dictionaries in one FactStore. See `choice_memory_writer_test.gd`
+and `choice_routes_writer_test.gd` for the cross-scene and live route examples.

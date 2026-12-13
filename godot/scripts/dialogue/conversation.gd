@@ -2,7 +2,7 @@ extends RefCounted
 
 # Stage 21A: the rules of one conversation, without a screen. It tracks the nodes visited, lists
 # the choices a menu offers and resolves checks. Only declared campaign facts in the Stage 18
-# FactStore outlive it: the completion fact and one fact per check. The visited nodes, the
+# FactStore outlive it: completion, player choices and check outcomes. The visited nodes, the
 # transcript and anything shown on screen are discarded with the conversation. Run a document
 # through dialogue_validator.gd first; this script trusts its shape.
 
@@ -16,6 +16,7 @@ var facts
 var scene: String
 var character: Dictionary
 var visited := {}
+var _menu := ""
 
 
 func _init(conversation: Dictionary, store, record := {}) -> void:
@@ -33,10 +34,15 @@ func declared(key: String) -> bool:
 func missing_fact() -> String:
     var keys := [Catalogue.completed_key(scene)]
     for key in doc.nodes:
-        if doc.nodes[key].has("check"):
+        var node: Dictionary = doc.nodes[key]
+        if node.has("choice") and node.get("remember", true):
+            keys.append(Catalogue.choice_key(scene, key))
+        if node.has("requiresChoice"):
+            keys.append(Catalogue.required_choice_key(node))
+        if node.has("check"):
             keys.append(Catalogue.check_key(scene, key))
     for key in keys:
-        if not declared(key):
+        if not declared(key) or (key.begins_with("choice.") and not facts.read(key) is bool):
             return key
     return ""
 
@@ -67,6 +73,7 @@ func restore() -> void:
 # Enter a node and follow its automatic steps. Returns the line IDs to show, in order, and where
 # the conversation stops: {"menu": node} or {"exit": name}.
 func enter(key: String) -> Dictionary:
+    _menu = ""
     var lines := []
     for i in doc.nodes.size() + 1:
         var node: Dictionary = doc.nodes[key]
@@ -75,6 +82,7 @@ func enter(key: String) -> Dictionary:
         if node.has("next"):
             key = node.next
         elif node.has("choices"):
+            _menu = key
             return {"lines": lines, "stop": {"menu": key}}
         elif node.has("exit"):
             return {"lines": lines, "stop": {"exit": node.exit}}
@@ -92,6 +100,10 @@ func options(menu: String) -> Array:
         var target: Dictionary = doc.nodes[key]
         if target.has("requires") and not visited.has(target.requires):
             continue
+        if target.has("requiresChoice"):
+            var prior := Catalogue.required_choice_key(target)
+            if facts.evaluate({"eq": [prior, true]}) != true:
+                continue
         if target.has("check") and spent(key):
             continue
         if visited.has(key) and not (mark and not target.has("check")):
@@ -112,8 +124,21 @@ func leaves(key: String) -> bool:
     return false
 
 
+# A deliberately repeatable topic can be selected more than once. Its fact is written once.
+func _selection(key: String) -> Array:
+    var fact := Catalogue.choice_key(scene, key)
+    if not doc.nodes[key].get("remember", true) or facts.evaluate({"eq": [fact, true]}) == true:
+        return []
+    return [{"set": [fact, true]}]
+
+
 # Choose an ordinary option: its choice line, then its own lines and automatic steps.
 func choose(key: String) -> Dictionary:
+    if _menu.is_empty() or key not in options(_menu) or doc.nodes[key].has("check"):
+        return {"lines": [], "stop": {"error": "Unavailable choice %s.%s" % [scene, key]}}
+    var problem: String = facts.apply(_selection(key))
+    if not problem.is_empty():
+        return {"lines": [], "stop": {"error": "Cannot record %s.%s: %s" % [scene, key, problem]}}
     var result := enter(key)
     result.lines.push_front(doc.nodes[key].choice)
     return result
@@ -130,16 +155,20 @@ func modifier(attribute: String) -> int:
 # Resolve a check once with an already rolled d20 and commit its outcome. Returns the record the
 # screen displays, or {"error": ...} if it was resolved before or the fact cannot be written.
 func resolve(key: String, roll: int) -> Dictionary:
-    if spent(key):
-        return {"error": "check %s.%s is already resolved" % [scene, key]}
+    if _menu.is_empty() or key not in options(_menu) or not doc.nodes[key].has("check"):
+        return {"error": "Unavailable check %s.%s" % [scene, key]}
     var check: Dictionary = doc.nodes[key].check
     var bonus := int(check.bonus) + modifier(check.attribute)
     var total := roll + bonus
     var dc := int(check.dc)
     var result := "success" if total >= dc else "failure"
-    var problem: String = facts.apply([{"set": [Catalogue.check_key(scene, key), result]}])
+    # A preview is reversible. Only a committed roll counts as choosing this option.
+    var effects := _selection(key)
+    effects.append({"set": [Catalogue.check_key(scene, key), result]})
+    var problem: String = facts.apply(effects)
     if not problem.is_empty():
         return {"error": problem}
+    _menu = ""
     visited[key] = true
     # Lines authored on the check node itself play once, after the result and before the
     # outcome node's lines, on either branch.

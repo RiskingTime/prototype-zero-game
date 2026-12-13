@@ -59,7 +59,16 @@ static func check_key(scene_id: String, node: String) -> String:
     return "check.%s.%s" % [scene_id, node]
 
 
-# The campaign facts one conversation needs: its completion and one fact per check.
+static func choice_key(scene_id: String, node: String) -> String:
+    return "choice.%s.%s" % [scene_id, node]
+
+
+# References are verified against the shared story, never declared by the referring scene.
+static func required_choice_key(node: Dictionary) -> String:
+    return "choice." + node.requiresChoice
+
+
+# The facts owned by this scene: completion, selected options and check outcomes.
 static func manifest_for(doc: Dictionary) -> Dictionary:
     var manifest := {}
     var scene_id := str(doc.get("scene", ""))
@@ -67,7 +76,11 @@ static func manifest_for(doc: Dictionary) -> Dictionary:
     var nodes = doc.get("nodes", {})
     if nodes is Dictionary:
         for key in nodes:
-            if nodes[key] is Dictionary and nodes[key].has("check"):
+            if not nodes[key] is Dictionary:
+                continue
+            if nodes[key].has("choice") and nodes[key].get("remember", true) == true:
+                manifest[choice_key(scene_id, key)] = {"type": "bool", "default": false, "scope": "campaign"}
+            if nodes[key].has("check"):
                 manifest[check_key(scene_id, key)] = {"type": "string", "default": "unresolved",
                     "scope": "campaign", "allowed": CHECK_STATES.duplicate()}
     return manifest

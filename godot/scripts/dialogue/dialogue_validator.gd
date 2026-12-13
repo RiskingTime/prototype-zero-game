@@ -13,7 +13,7 @@ const PRESENTATIONS := ["speech", "narration", "action"]
 const ANSWERED := ["hide", "mark"]
 const SCENE_FIELDS := ["title", "version", "entry", "background", "music", "ambience", "trigger"]
 const LINE_FIELDS := ["speaker", "text", "presentation", "expression"]
-const NODE_FIELDS := ["lines", "choice", "requires", "choices", "answered", "next", "exit", "check"]
+const NODE_FIELDS := ["lines", "choice", "remember", "requires", "requiresChoice", "choices", "answered", "next", "exit", "check"]
 const CHECK_FIELDS := ["attribute", "die", "bonus", "dc", "success", "successText", "failure",
     "failureText", "once"]
 
@@ -130,6 +130,13 @@ static func _check(doc: Variant, context: Dictionary) -> String:
             if not choice is String or not lines.has(choice) or lines[choice].speaker != "You":
                 return "nodes.%s.choice: must be a You line" % key
             used[choice] = true
+        if node.has("remember") and (not node.has("choice") or not node.remember is bool):
+            return "nodes.%s.remember: expected a boolean on a player choice" % key
+        if node.has("requiresChoice"):
+            var ref = node.requiresChoice
+            if not node.has("choice") or not ref is String or not RegEx.create_from_string(
+                    "^[A-Z][A-Z0-9_]*[.][a-z][a-z0-9_]*\\z").search(ref) or ref.get_slice(".", 0) == scene:
+                return "nodes.%s.requiresChoice: expected another SCENE.node on a player choice" % key
         if node.has("requires"):
             if not node.has("choice"):
                 return "nodes.%s.requires: applies only to a player-choice node" % key
@@ -287,7 +294,10 @@ static func _visit(key: String, history: PackedStringArray, chain: Dictionary, n
         if targets.is_empty():
             return "nodes.%s: dead end" % key
         for target in targets:
-            moves.append(_state(target, after))
+            # Explore every possible unlock, but prove escape without relying on any
+            # prior choice. This covers every subset without enumerating campaigns.
+            if not nodes[target].has("requiresChoice"):
+                moves.append(_state(target, after))
             var problem := _visit(target, after, {}, nodes, edges, walk)
             if not problem.is_empty():
                 return problem

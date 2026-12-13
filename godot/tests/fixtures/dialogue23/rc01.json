@@ -1,0 +1,117 @@
+{
+  "scene": "RC01",
+  "title": "Remembered choices fixture",
+  "version": "Test fixture, Stage 23",
+  "entry": "arrival",
+  "background": "camp_twilight",
+  "music": "Embers-Between-Strangers.ogg",
+  "ambience": "",
+  "trigger": "Test only: a later conversation that reads remembered MG01 choices",
+  "schema": "dialogue-2",
+  "cast": {
+    "You": {
+      "portrait": "selected_player",
+      "nameplate": "You"
+    },
+    "Narrator": {
+      "portrait": "",
+      "nameplate": ""
+    },
+    "Mara": {
+      "portrait": "Mara-Archer",
+      "nameplate": "Mara"
+    }
+  },
+  "lines": {
+    "RC01_open": {
+      "speaker": "Narrator",
+      "text": "Fixture line: the later conversation opens.",
+      "presentation": "narration"
+    },
+    "RC01_bell_choice": {
+      "speaker": "You",
+      "text": "Fixture choice: needs the remembered MG01 bell question.",
+      "presentation": "speech"
+    },
+    "RC01_bell_reply": {
+      "speaker": "Mara",
+      "text": "Fixture reply to the bell question.",
+      "presentation": "speech"
+    },
+    "RC01_hound_choice": {
+      "speaker": "You",
+      "text": "Fixture choice: needs the remembered MG01 hound question.",
+      "presentation": "speech"
+    },
+    "RC01_hound_reply": {
+      "speaker": "Mara",
+      "text": "Fixture reply to the hound question.",
+      "presentation": "speech"
+    },
+    "RC01_follow_choice": {
+      "speaker": "You",
+      "text": "Fixture choice: needs the local bell question and the remembered MG01 rest.",
+      "presentation": "speech"
+    },
+    "RC01_follow_reply": {
+      "speaker": "Mara",
+      "text": "Fixture reply to the follow-up.",
+      "presentation": "speech"
+    },
+    "RC01_leave": {
+      "speaker": "You",
+      "text": "Fixture choice: leave without any remembered choice.",
+      "presentation": "speech"
+    }
+  },
+  "nodes": {
+    "arrival": {
+      "lines": [
+        "RC01_open"
+      ],
+      "next": "questions"
+    },
+    "questions": {
+      "choices": [
+        "ask_bell",
+        "ask_hound",
+        "follow_up",
+        "leave"
+      ],
+      "answered": "hide"
+    },
+    "ask_bell": {
+      "choice": "RC01_bell_choice",
+      "requiresChoice": "MG01.bell",
+      "lines": [
+        "RC01_bell_reply"
+      ],
+      "next": "questions"
+    },
+    "ask_hound": {
+      "choice": "RC01_hound_choice",
+      "requiresChoice": "MG01.hound",
+      "lines": [
+        "RC01_hound_reply"
+      ],
+      "next": "questions"
+    },
+    "follow_up": {
+      "choice": "RC01_follow_choice",
+      "requires": "ask_bell",
+      "requiresChoice": "MG01.rest",
+      "lines": [
+        "RC01_follow_reply"
+      ],
+      "next": "questions"
+    },
+    "leave": {
+      "choice": "RC01_leave",
+      "lines": [],
+      "next": "end"
+    },
+    "end": {
+      "exit": "camp"
+    }
+  }
+}

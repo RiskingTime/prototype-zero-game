@@ -535,6 +535,8 @@ func _check_box(key: String, text: String, check: Dictionary) -> Control:
 
 
 func _choose(key: String, generation: int) -> void:
+    if _routed and _facts != GameState.story:
+        return
     if _mode != "menu" or generation != _menu_generation or not key in _conv.options(_stop.menu):
         return
     if _doc.nodes[key].has("check"):
@@ -555,6 +557,8 @@ func _back(key: String, generation := -1) -> void:
 
 
 func _roll_check(key: String, generation: int) -> void:
+    if _routed and _facts != GameState.story:
+        return
     if _mode != "menu" or generation != _menu_generation or _expanded != key or _conv.spent(key):
         return
     var raw: Variant = _roll.call()
