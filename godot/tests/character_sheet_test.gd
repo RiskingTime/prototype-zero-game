@@ -1,18 +1,24 @@
 extends SceneTree
 
 const State = preload("res://scripts/game_state.gd")
+const Gear = preload("res://scripts/party_inventory.gd")
+const Look = preload("res://scripts/sheet_appearance.gd")
 var failures := 0
+var checks := 0
 
 func _initialize() -> void:
     run.call_deferred()
 
 func check(result: bool, message: String) -> void:
+    checks += 1
     if not result:
         failures += 1
         printerr("CHARACTER SHEET FAILED: " + message)
 
 func run() -> void:
+    legacy_and_layers()
     State.start_new_game()
+    State.character = {"ancestry":"Human","gender":"Female","hair_slot":3,"hair":"Braid"}
     var camp = load("res://scenes/camp.tscn").instantiate()
     root.add_child(camp)
     for profile in [true, false]:
@@ -31,6 +37,29 @@ func run() -> void:
         camp.back_to_camp_button().pressed.emit()
         check(camp.open_destination_name() == "", "Back to Camp from either page")
         check(root.gui_get_focus_owner() == origin, "Back restores focus to " + origin.text)
+    camp.profile_button.pressed.emit()
+    check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.for_record(State.character), "Camp portrait identity")
+    check(not camp.sheet.page.has_node("Slot_armor"), "No Profile equipment")
+    camp.sheet.switch_page()
+    check(camp.sheet.page.get_node("RotateRight").disabled and not camp.sheet.page.has_node("Preview"), "No borrowed hero")
+    check(not camp.sheet.page.has_node("ApplyItem"), "Camp starts unselected")
+    camp.sheet.choose("healingPotion")
+    check(camp.sheet.page.get_node("ApplyItem").disabled, "No healing at Camp")
+    camp.close_destination()
+    State.character["name"] = "Mossgate ".repeat(15) + "Vale"
+    camp.profile_button.pressed.emit()
+    await process_frame
+    var current = camp.sheet
+    check(current.page.get_node("Portrait").size.x > 0 and current.size.x <= root.get_visible_rect().size.x, "Long identity stays within sheet")
+    var long_name = current.page.get_node("MemberName")
+    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name remains readable on hover")
+    await pad(JOY_BUTTON_DPAD_LEFT)
+    check(root.gui_get_focus_owner() == current.page.get_node("Inventory"), "Pad left from Back")
+    await pad(JOY_BUTTON_A)
+    check(current.inventory_page, "Pad A opens Inventory")
+    await pad(JOY_BUTTON_B)
+    check(camp.open_destination_name().is_empty() and root.gui_get_focus_owner() == camp.profile_button, "Pad Back restores origin")
+    State.character.erase("name")
     camp.queue_free()
     var board = load("res://scenes/encounter.tscn").instantiate()
     board.auto_enemy = false
@@ -38,21 +67,48 @@ func run() -> void:
     await process_frame
     var cleric = board.battle.unit("C")
     var round_before: int = board.battle.round_number
+    await check_members(board)
     board.open_character(cleric)
     var sheet = board.sheet_panel.find_children("*","VBoxContainer",true,false).filter(
         func(node): return node.has_method("switch_page"))[0]
-    sheet.switch_page()
+    check(sheet.page.has_node("Spell1") and not sheet.page.has_node("Slot_offHand"), "Profile has two spells and no slots")
+    sheet.page.get_node("Spell1").pressed.emit()
+    check(sheet.inventory_page and sheet.category == "Spells", "Empty slot goes to Spells")
+    sheet.filter_items("All")
+    check(not sheet.page.has_node("ApplyItem"), "Selection resets")
+    var before := State.inventory.equipment.duplicate(true)
+    var counts := State.inventory.bags.duplicate()
+    sheet.choose("greatsword")
+    check(sheet.page.get_node("ApplyItem").disabled, "Proficiency restriction")
+    sheet.equip_selected()
     sheet.choose("holyStaff")
+    var comparison := str(sheet.comparison("holyStaff"))
+    check("Attack +1 to +7" in comparison and "AC +3 to +2" in comparison, "Calculated comparison")
+    check(State.inventory.equipment == before and counts == State.inventory.bags and cleric.gear_ac == 3,
+        "Blocked item and preview leave both inventories and hero untouched")
     sheet.equip_selected()
     check(cleric.weapon.name == "Holy Staff" and cleric.weapon.range == 6, "weapon updates combat")
     check(State.inventory.bags.roundShield == 2 and cleric.gear_ac == 2, "two-handed staff stows shield")
-    sheet.toggle_spell("healing_light")
+    sheet.choose("roundShield")
+    check(sheet.page.get_node("ApplyItem").disabled, "Staff blocks a shield")
+    sheet.equip_selected()
+    check(State.inventory.bags.roundShield == 2, "Blocked attempt does not spend shield")
+    sheet.switch_page()
+    check(sheet._stats(cleric).Attack == 7 and sheet._stats(cleric).AC == 2, "Live totals on Profile")
+    sheet.page.get_node("Spell0").pressed.emit()
     check(not board.battle.actions_for(cleric).has("healing_light"), "unprepared spell removed")
     sheet.toggle_spell("healing_light")
-    cleric.hp -= 9
+    sheet.toggle_spell("arcane_bolt")
+    check(State.inventory.prepared.C == ["healing_light"], "No cross-class preparation")
+    sheet.use_potion()
+    cleric.hp = 0
+    sheet.use_potion()
+    check(State.inventory.bags.healingPotion == 3, "No potion for full HP or defeated heroes")
+    cleric.hp = cleric.max_hp - 9
     sheet.use_potion()
     check(cleric.hp == cleric.max_hp - 3 and State.inventory.bags.healingPotion == 2, "potion use")
     board.close_character()
+    check(root.gui_get_focus_owner().get_meta("member","") == "C", "Battlefield focus restored")
     check(board.battle.round_number == round_before and board.sheet_panel == null, "resume encounter")
     check(State.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
     var brute = board.battle.unit("S")
@@ -73,8 +129,104 @@ func run() -> void:
     check(board.battle.unit("C").weapon.name == "Holy Staff", "loadout survives next encounter")
     State.start_new_game()
     board.restart_same_seed()
+    check(State.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
     check(board.battle.unit("C").weapon.name == "Blessed Mace" and State.inventory.bags.healingPotion == 3,
         "fresh game restores inventory")
     if failures == 0:
-        print("CHARACTER SHEET PASSED")
+        print("CHARACTER SHEET PASSED: ",checks," checks")
     quit(1 if failures else 0)
+
+
+func legacy_and_layers() -> void:
+    var bag := Gear.new()
+    var legacy := {"mainHand":"longsword","offHand":"kiteShield","helm":"","armor":"plateArmor",
+        "amulet":"","gloves":"","boots":"","ring":""}
+    bag.equipment.K = legacy.duplicate()
+    var counts := bag.bags.duplicate()
+    bag.ensure("K","Knight")
+    check(bag.equipment.K == legacy and counts == bag.bags, "Legacy eight slots preserved")
+    var prefs: Dictionary = bag.appearance.K
+    var gear := {"armor":"coat","clothing":"shirt","helm":"cap"}
+    var layers := {"shirt":{"south":1,"portrait":2},"coat":{"south":3},"cap":{"south":4}}
+    check(Look.layers(gear,prefs,false,layers,"south") == [1,4], "Clothing and helmet")
+    prefs.body = 1
+    prefs.helmet = 1
+    check(Look.layers(gear,prefs,false,layers,"south") == [3], "Helmet hidden outside combat")
+    check(Look.layers(gear,prefs,true,layers,"south") == [3,4], "Combat helmet")
+    check(Look.layers(gear,prefs,true,layers,"portrait") == [2], "Missing armor uses available clothing")
+    prefs.portrait = 1
+    check(Look.layers(gear,prefs,true,layers,"portrait").is_empty(), "Original portrait")
+    check(Look.layers(gear,prefs,true,layers,"west").is_empty(), "Unmapped pose uses base")
+
+
+func check_members(board) -> void:
+    for id in ["K","A","W","C"]:
+        var hero = board.battle.unit(id)
+        var state := [hero.hp,hero.ap,hero.cell,hero.initiative,hero.gear_ac,hero.gear_mr,hero.gear_attack,board.battle.active]
+        board.open_character(hero,true)
+        await process_frame
+        var sheet = board.sheet_panel.find_children("*","VBoxContainer",true,false).filter(
+            func(node): return node.has_method("switch_page"))[0]
+        check(sheet.inventory_page and sheet.member == id, "Inspect correct hero")
+        var slots := []
+        for child in sheet.page.get_children():
+            if str(child.name).begins_with("Slot_"):
+                slots.append(str(child.name).trim_prefix("Slot_"))
+        check(slots == ["mainHand","helm","armor","gloves","belt","boots","offHand","amulet","clothing","cloak","legwear","ring"], "Slot order")
+        for i in 8:
+            var sprite = sheet.page.get_node("Preview")
+            check(sprite.texture.resource_path.ends_with("/"+Look.FACINGS[i]+".png"),"Mapped facing")
+            sheet.rotate_preview(1)
+        check(sheet.direction == 0,"Wrap")
+        sheet.page.get_node("RotateRight").grab_focus()
+        await key(KEY_RIGHT)
+        check(sheet.direction == 1,"Keyboard turns preview")
+        sheet.rotate_preview(-2)
+        check(sheet.direction == 7,"Reverse wrap")
+        sheet._set_preference(2,"helmet")
+        check(State.inventory.appearance[id].helmet == 2, "Member preference")
+        check(State.inventory.appearance.created.helmet == 0, "Independent Camp preference")
+        for group in sheet.FILTERS:
+            sheet.filter_items(group)
+            for mode in 3:
+                sheet._sort(mode)
+                var previous := ""
+                var matches := true
+                for tile in sheet.scroll.get_child(0).get_children():
+                    if not tile is Button:
+                        continue
+                    var key := str(tile.name).trim_prefix("Item_")
+                    var item: Dictionary = Gear.ITEMS.data.get(key,{})
+                    var category: String = item.get("category","spells")
+                    var order: String = sheet._sort_key(key)
+                    matches = matches and previous <= order and (group == "All" or group.to_lower() == category)
+                    previous = order
+                check(matches,"Category and order %s/%s" % [group,mode])
+        sheet.switch_page()
+        check(not sheet.page.has_node("Preview") and sheet.page.has_node("Portrait"),"Profile only")
+        check(state == [hero.hp,hero.ap,hero.cell,hero.initiative,hero.gear_ac,hero.gear_mr,hero.gear_attack,board.battle.active],
+            "Cosmetics and inspection have no tactical effects")
+        await key(KEY_ESCAPE)
+        check(board.sheet_panel == null, "Esc returns to battle")
+        await process_frame
+
+
+func pad(code: JoyButton) -> void:
+    for down in [true,false]:
+        var event := InputEventJoypadButton.new()
+        event.button_index = code
+        event.pressed = down
+        event.pressure = 1.0 if down else 0.0
+        root.push_input(event)
+    await process_frame
+    await process_frame
+
+func key(code: Key) -> void:
+    for down in [true,false]:
+        var event := InputEventKey.new()
+        event.keycode = code
+        event.physical_keycode = code
+        event.pressed = down
+        root.push_input(event)
+    await process_frame
+    await process_frame

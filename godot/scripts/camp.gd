@@ -124,6 +124,8 @@ func open_destination(destination: String) -> bool:
     _choose.hide()
     var character_page := destination in ["Character Profile", "Character Inventory"]
     _destination_panel.get_node("Spacer").visible = not character_page
+    _destination_title.visible = not character_page
+    get_node("BuildLabel").visible = not character_page
     _layout_panel(character_page, missions)
     _surface.show()
     _town_square.visible = missions
@@ -140,6 +142,7 @@ func open_destination(destination: String) -> bool:
         sheet.page_changed.connect(func(inventory: bool):
             _destination_title.text = "Character Inventory" if inventory else "Character Profile")
         sheet.configure(destination == "Character Inventory")
+        sheet.attach_back(_back_to_camp)
     profile_button.disabled = true
     if _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
@@ -152,6 +155,9 @@ func open_destination(destination: String) -> bool:
 
 func close_destination() -> void:
     if is_instance_valid(sheet):
+        _back_to_camp.reparent(_destination_panel, false)
+        _back_to_camp.custom_minimum_size = Vector2(200, 48)
+        get_node("BuildLabel").show()
         sheet.hide()
         sheet.queue_free()
         sheet = null
@@ -287,12 +293,9 @@ func _card_input(event: InputEvent) -> void:
 
 
 func _layout_panel(character_page: bool, missions: bool) -> void:
+    _surface.get_theme_stylebox("panel").set_content_margin_all(0 if character_page else 24)
     if character_page:
         _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        _surface.offset_left = 36
-        _surface.offset_right = -36
-        _surface.offset_top = 28
-        _surface.offset_bottom = -30
     else:
         var half := Vector2(308, 246 if missions else 122)
         _surface.set_anchors_preset(Control.PRESET_CENTER)
