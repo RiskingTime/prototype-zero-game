@@ -18,6 +18,7 @@ const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 
 # The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
+static var market := preload("res://scripts/trade.gd").new()
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
 # "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
@@ -30,6 +31,7 @@ static var dice_seed: int = randi()
 # New Game: discard any earlier draft, character and story so no choice carries over.
 static func start_new_game() -> void:
     inventory = preload("res://scripts/party_inventory.gd").new()
+    market = preload("res://scripts/trade.gd").new()
     draft = Options.default_draft()
     character = {}
     story = Dialogues.new_story()

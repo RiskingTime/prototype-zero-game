@@ -1,6 +1,8 @@
 extends Control
 
 const GameState = preload("res://scripts/game_state.gd")
+const TradeScreen = preload("res://scripts/trade_screen.gd")
+const Market = preload("res://scripts/trade.gd")
 const Options = preload("res://scripts/character_options.gd")
 const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
@@ -22,11 +24,11 @@ const PLACES := {
     "Campfire": [Vector2(.62,.82), Vector2(.62,.73), Rect2(.395,.515,.345,.25)],
 }
 const COPY := {
-    "Blacksmith": "Choose Weapons or Equipment. Buying and trading will be available later.",
-    "Supplies": "Buying, selling and trading supplies will be available later.",
-    "Potions": "The potions counter will open in a future update.",
     "Campfire": "The fire crackles softly. Your companions are gathered around it.",
 }
+var _trade: TradeScreen
+var _talk: HBoxContainer
+var _trade_choice: Button
 var _forge: HBoxContainer
 var _card: PanelContainer
 var _artwork: TextureRect
@@ -128,10 +130,12 @@ func open_destination(destination: String) -> bool:
     _surface.show()
     _town_square.visible = missions
     _forge.visible = destination == "Blacksmith"
+    _talk.visible = _origin in Market.CAMP
+    _trade_choice.visible = _talk.visible
     _destination_body.visible = COPY.has(destination) or destination in CATEGORIES
     _destination_body.text = COPY.get(destination, "")
-    if destination in CATEGORIES:
-        _destination_body.text = destination + " will be available for purchase and trade in a future update."
+    if _talk.visible:
+        _conversation()
     if character_page:
         sheet = preload("res://scripts/character_sheet.gd").new()
         sheet.size_flags_vertical = SIZE_EXPAND_FILL
@@ -143,14 +147,69 @@ func open_destination(destination: String) -> bool:
     profile_button.disabled = true
     if _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
-    elif _forge.visible:
-        _forge.get_child(0).grab_focus()
+    elif _talk.visible and not _trade_choice.disabled:
+        _trade_choice.grab_focus()
     else:
         _back_to_camp.grab_focus()
     return true
 
 
+func _conversation() -> void:
+    var id: String = Market.CAMP[_origin]
+    var person: Dictionary = GameState.market.traders[id]
+    for child in _talk.get_children():
+        _talk.remove_child(child)
+        child.queue_free()
+    TradeScreen.portrait(_talk, "")
+    var line := MenuTheme.label(_talk, "", 18, Ornate.CREAM)
+    line.size_flags_horizontal = SIZE_EXPAND_FILL
+    line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    TradeScreen.portrait(_talk, id)
+    var ready := GameState.market.willing(id, GameState.story)
+    line.text = "%s   •   %s" % [id, person.greeting if ready else "I can’t trade with you right now."]
+    _trade_choice.disabled = not ready
+    if _open in CATEGORIES:
+        var wares := PackedStringArray()
+        for item in person.stock:
+            var data: Dictionary = GameState.inventory.ITEMS.data[item]
+            if (data.category == "weapons") == (_open == "Weapons") and GameState.market.price(id, item, true) > 0:
+                wares.append(data.name)
+        _destination_body.text = _open + "  ·  " + (", ".join(wares) if ready and not wares.is_empty() else "Unavailable")
+
+
+func _start_trade() -> void:
+    if _trade != null or _origin not in Market.CAMP:
+        return
+    var id: String = Market.CAMP[_origin]
+    if not GameState.market.willing(id, GameState.story):
+        _conversation()
+        _back_to_camp.grab_focus()
+        return
+    _surface.hide()
+    get_node("BuildLabel").hide()
+    _trade = TradeScreen.new()
+    add_child(_trade)
+    _trade.finished.connect(_end_trade)
+    _trade.configure(id)
+
+
+func _end_trade() -> void:
+    _trade.hide()
+    _trade.queue_free()
+    _trade = null
+    get_node("BuildLabel").show()
+    _surface.show()
+    _conversation()
+    if _trade_choice.disabled:
+        _back_to_camp.grab_focus()
+    else:
+        _trade_choice.grab_focus()
+
+
 func close_destination() -> void:
+    if _trade != null:
+        _end_trade()
+        return
     if is_instance_valid(sheet):
         sheet.hide()
         sheet.queue_free()
@@ -294,7 +353,7 @@ func _layout_panel(character_page: bool, missions: bool) -> void:
         _surface.offset_top = 28
         _surface.offset_bottom = -30
     else:
-        var half := Vector2(308, 246 if missions else 122)
+        var half := Vector2(308, 246 if missions or _origin in Market.CAMP else 122)
         _surface.set_anchors_preset(Control.PRESET_CENTER)
         _surface.offset_left = -half.x
         _surface.offset_right = half.x
@@ -318,6 +377,13 @@ func _build_panel() -> void:
     _destination_body = Ornate.label(_destination_panel, "", Ornate.BODY_FONT, 21, Ornate.CREAM)
     _destination_body.name = "DestinationBody"
     _destination_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _talk = HBoxContainer.new()
+    _destination_panel.add_child(_talk)
+    _trade_choice = Button.new()
+    _trade_choice.name = "Trade"
+    _trade_choice.text = "Trade"
+    _trade_choice.pressed.connect(_start_trade)
+    _destination_panel.add_child(_trade_choice)
     _forge = HBoxContainer.new()
     _destination_panel.add_child(_forge)
     for category in CATEGORIES:
