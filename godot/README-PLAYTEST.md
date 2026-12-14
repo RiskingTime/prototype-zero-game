@@ -13,6 +13,12 @@
 
 The mission uses the four prebuilt combat heroes.
 
+### Character Profile and Inventory
+
+Open either page at Camp or select a hero on the battlefield. The created character has an illustrated portrait but no combat statistics or full-body sprite yet. Battle heroes use their own sprites. Hover or focus a stat to check its calculation. Choose an empty spell slot to browse spells, or select a prepared spell to remove it.
+
+On Inventory, turn the preview with the two arrows. Appearance preferences last until New Game. Equipment layers are pending, so the base art may stay the same. Try filtering by Weapons and selecting the Cleric’s Holy Staff. Compare the attack, range and AC before equipping. Check that both the shield and mace return to the party, then switch to Profile. Back, Esc or controller B returns to the same battle without spending a turn.
+
 ## 4-vs-4 encounter
 
 This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard and Cleric against a Sword Brute, Light Melee, Bowman and Enemy Mage. The units use candidate character art that is not yet approved. The panels keep the combat names, so the Ogre is the Sword Brute, the Rampart Sentry is the Light Melee and the Ash Examiner is the Enemy Mage. HTML v0.13 is the rules reference.

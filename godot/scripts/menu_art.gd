@@ -7,7 +7,7 @@ const ITEM_CELLS := {
     "longsword":0, "shortsword":0, "greatsword":0, "warhammer":1,
     "shortbow":2, "longbow":2, "crossbow":3, "dagger":4, "holyStaff":5,
     "blessedMace":6, "roundShield":7, "chainShirt":8, "leatherArmor":9,
-    "robes":10, "enchantedRobes":10, "sunAmulet":11, "moonAmulet":11,
+    "robes":10, "enchantedRobes":10, "sunAmulet":11,
     "ironHelm":12, "fencerGloves":13, "swiftBoots":14, "ironRing":15, "sageRing":15,
 }
 
