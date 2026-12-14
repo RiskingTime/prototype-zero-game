@@ -41,7 +41,31 @@ func configure(inventory_first: bool, encounter = null, hero = null) -> void:
     _gear.ensure(member,job)
     inventory_page = inventory_first
     _build_frame()
+    # The footer stays outside the page so it survives tab changes and item refreshes.
+    var build := _label(State.build_label_text(),1074,770,178,24,13,MUTED,false,stage)
+    build.name = "BuildLabel"
+    build.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    if OS.has_feature("web"):
+        _web_build(build)
     render()
+
+func _web_build(label: Label) -> void:
+    # Web packages place BUILD.txt beside index.html, outside the virtual filesystem.
+    var location = JavaScriptBridge.get_interface("window").location
+    var url = JavaScriptBridge.create_object("URL","BUILD.txt",location.href)
+    var request := HTTPRequest.new()
+    request.timeout = 5
+    request.body_size_limit = 4096
+    add_child(request)
+    request.request_completed.connect(func(result,code,_headers,body):
+        if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+            var reference := State.parse_build_reference(body.get_string_from_utf8())
+            if reference != "dev build":
+                label.text = "Build " + reference
+        request.queue_free()
+    )
+    if request.request(url.href) != OK:
+        request.queue_free()
 
 func switch_page() -> void:
     inventory_page = not inventory_page
@@ -346,8 +370,17 @@ func _inventory() -> void:
 func _icon(parent: Control,id: String,x,y,side) -> void:
     if Art.ITEM_CELLS.has(id):
         _picture("Icon",Art.cell(Art.EQUIPMENT,4,4,Art.ITEM_CELLS[id]),x,y,side,side,true,parent)
+    elif Gear.ITEMS.data.has(id):
+        # A text badge in both bag and equipment views until matching art is approved.
+        var initials := ""
+        for word in str(Gear.ITEMS.data[id].name).split(" ",false):
+            initials += word.left(1)
+        var badge := _label(initials.left(2).to_upper(),x,y,side,side,14,MUTED,false,parent)
+        badge.name = "ItemPlaceholder"
+        badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        badge.add_theme_stylebox_override("normal",_box(PANEL,EDGE))
     else:
-        var symbol := "–" if id.is_empty() else ("+" if id == "healingPotion" else "S")
+        var symbol := "–" if id.is_empty() else "S"
         var icon := _label(symbol,x,y,side,side,21,EDGE if id.is_empty() else GOLD,false,parent)
         icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -444,7 +477,7 @@ func _items(y: int) -> void:
         nameplate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         nameplate.max_lines_visible = 3
         if _gear.bags.get(id,0)>1:
-            _label("×%d" % _gear.bags[id],62,3,30,20,13,GOLD,false,b)
+            _label("×%d" % _gear.bags[id],68,3,24,20,13,GOLD,false,b)
         var info: String = _spell_info(id) if item.is_empty() else title+" • "+item.desc
         _explain(b,info)
     if ids.is_empty():

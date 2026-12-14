@@ -161,7 +161,7 @@
     ],
     "attackBonus": 1,
     "twoHanded": true,
-    "desc": "Two-handed magical focus. Grants +1 Attack Bonus to its spell attack."
+    "desc": "Two-handed. +1 to attack rolls, including spells. With no spells prepared, attack with the staff using Wisdom."
   },
   "holyStaff": {
     "name": "Holy Staff",
@@ -324,7 +324,7 @@
       "Cleric"
     ],
     "attackBonus": 1,
-    "desc": "+1 Attack Bonus with the equipped primary attack."
+    "desc": "+1 to weapon and spell attack rolls. Does not increase damage or healing."
   },
   "swiftBoots": {
     "name": "Swift Boots",

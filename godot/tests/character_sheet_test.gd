@@ -16,6 +16,8 @@ func check(result: bool, message: String) -> void:
         printerr("CHARACTER SHEET FAILED: " + message)
 
 func run() -> void:
+    check(State.parse_build_reference("Alpha\nGit commit: abc1234def\r\n") == "abc1234","Short build ID")
+    check(State.parse_build_reference("Git commit: unknown") == "dev build","Missing build fallback")
     legacy_and_layers()
     State.start_new_game()
     State.character = {"ancestry":"Human","gender":"Female","hair_slot":3,"hair":"Braid"}
@@ -32,6 +34,7 @@ func run() -> void:
         for i in 3:
             var expected := "Character Inventory" if camp.sheet.inventory_page else "Character Profile"
             check(camp._destination_title.text == expected, "Heading follows the current page")
+            check_build(camp.sheet)
             if i < 2:
                 camp.sheet.switch_page()
         camp.back_to_camp_button().pressed.emit()
@@ -168,6 +171,15 @@ func check_members(board) -> void:
         var sheet = board.sheet_panel.find_children("*","VBoxContainer",true,false).filter(
             func(node): return node.has_method("switch_page"))[0]
         check(sheet.inventory_page and sheet.member == id, "Inspect correct hero")
+        check_build(sheet)
+        check_badge(sheet.page.find_child("Item_moonAmulet",true,false),"MA")
+        check_badge(sheet.page.find_child("Item_healingPotion",true,false),"HP")
+        if id == "K":
+            check_badge(sheet.page.get_node("Slot_offHand"),"KS")
+            check_badge(sheet.page.get_node("Slot_armor"),"PA")
+            check(sheet.page.get_node("Slot_mainHand/Icon") is TextureRect,"Keep matching item art")
+        if id == "W":
+            check_badge(sheet.page.get_node("Slot_mainHand"),"AS")
         var slots := []
         for child in sheet.page.get_children():
             if str(child.name).begins_with("Slot_"):
@@ -203,6 +215,7 @@ func check_members(board) -> void:
                     previous = order
                 check(matches,"Category and order %s/%s" % [group,mode])
         sheet.switch_page()
+        check_build(sheet)
         check(not sheet.page.has_node("Preview") and sheet.page.has_node("Portrait"),"Profile only")
         check(state == [hero.hp,hero.ap,hero.cell,hero.initiative,hero.gear_ac,hero.gear_mr,hero.gear_attack,board.battle.active],
             "Cosmetics and inspection have no tactical effects")
@@ -230,3 +243,15 @@ func key(code: Key) -> void:
         root.push_input(event)
     await process_frame
     await process_frame
+
+
+func check_build(sheet) -> void:
+    var label: Label = sheet.stage.get_node("BuildLabel")
+    check(label.is_visible_in_tree() and label.text == State.build_label_text(), "Current build on both pages")
+    check(label.focus_mode == Control.FOCUS_NONE and not label.get_rect().intersects(sheet.hint.get_rect()),
+        "Build footer clears instructions without adding a focus stop")
+
+
+func check_badge(control: Button, initials: String) -> void:
+    var badge := control.get_node_or_null("ItemPlaceholder") as Label
+    check(badge != null and badge.text == initials and not control.has_node("Icon"),"Neutral badge "+initials)

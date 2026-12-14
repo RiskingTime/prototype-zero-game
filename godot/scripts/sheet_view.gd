@@ -59,7 +59,7 @@ func _build_frame() -> void:
     page.size = GRID
     stage.add_child(page)
     page.mouse_filter = MOUSE_FILTER_IGNORE
-    hint = _label("",28,770,1224,24,13,MUTED,false,stage)
+    hint = _label("",28,770,1030,24,13,MUTED,false,stage)
     _tip = PanelContainer.new()
     _tip.z_index = 10
     _tip.mouse_filter = MOUSE_FILTER_IGNORE

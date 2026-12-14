@@ -80,11 +80,16 @@ static func build_reference() -> String:
     # Same rule as the encounter's seed/build line: the commit from BUILD.txt, else "dev build".
     var path := OS.get_executable_path().get_base_dir().path_join("BUILD.txt")
     if FileAccess.file_exists(path):
-        for line in FileAccess.get_file_as_string(path).split("\n"):
-            if line.begins_with("Git commit:"):
-                var sha := line.trim_prefix("Git commit:").strip_edges()
-                if sha.length() >= 7:
-                    return sha.substr(0, 7)
+        return parse_build_reference(FileAccess.get_file_as_string(path))
+    return "dev build"
+
+
+static func parse_build_reference(contents: String) -> String:
+    for line in contents.split("\n"):
+        if line.begins_with("Git commit:"):
+            var sha := line.trim_prefix("Git commit:").strip_edges()
+            if sha.length() >= 7 and sha.is_valid_hex_number():
+                return sha.substr(0, 7)
     return "dev build"
 
 
