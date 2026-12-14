@@ -94,6 +94,17 @@ func run() -> void:
         check(not screen.confirm.disabled and State.inventory.bags[item] == before, "selection only")
         screen.back.pressed.emit()
         check(camp._trade == null and choice.has_focus() and State.inventory.bags[item] == before, "cancel")
+        if destination == "Blacksmith":
+            choice.pressed.emit()
+            var pending = camp._trade
+            pending.find_child("Buy_ironHelm", true, false).pressed.emit()
+            State.market.traders.Bera.dialogue_allows = false
+            pending.confirm.pressed.emit()
+            check(pending.confirm.disabled and State.inventory.bags.ironHelm == before
+                and State.market.gold == 40, "recheck willingness at confirmation")
+            pending.back.pressed.emit()
+            check(choice.disabled and camp.back_to_camp_button().has_focus(), "refusal returns to dialogue")
+            State.market.traders.Bera.dialogue_allows = true
         if destination == "Potions":
             choice.pressed.emit()
             camp._trade.find_child("Buy_healingPotion", true, false).pressed.emit()
@@ -102,6 +113,15 @@ func run() -> void:
         camp.close_destination()
         await process_frame
         check(camp.highlighted_name() == destination, "return to plaque")
+    camp.queue_free()
+    await process_frame
+    camp = Camp.instantiate()
+    root.add_child(camp)
+    camp.open_destination("Potions")
+    camp.find_child("Trade", true, false).pressed.emit()
+    check(camp._trade.balances[true].text == "25 gold", "reopening preserves trader funds")
+    camp._trade.back.pressed.emit()
+    camp.close_destination()
     camp.queue_free()
     await process_frame
     check(State.inventory.bags.healingPotion == 4 and State.market.traders.Iven.stock.healingPotion == 2
