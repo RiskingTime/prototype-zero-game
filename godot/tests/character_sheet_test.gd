@@ -180,6 +180,14 @@ func check_members(board) -> void:
             check(sheet.page.get_node("Slot_mainHand/Icon") is TextureRect,"Keep matching item art")
         if id == "W":
             check_badge(sheet.page.get_node("Slot_mainHand"),"AS")
+        if id == "W":
+            sheet.choose("fencerGloves")
+            await process_frame
+            await process_frame
+            var tip: Control = sheet._tip
+            check(tip.visible and tip.get_rect().end.x <= sheet.scroll.get_rect().end.x,
+                "Gloves tooltip clears the attack comparison")
+            check(tip.get_rect().end.y <= sheet.hint.position.y,"Tooltip clears the build footer")
         var slots := []
         for child in sheet.page.get_children():
             if str(child.name).begins_with("Slot_"):

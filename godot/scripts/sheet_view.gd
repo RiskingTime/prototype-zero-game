@@ -177,6 +177,9 @@ func _position_tip() -> void:
     _tip.reset_size()
     var at := stage.get_global_transform().affine_inverse() * _owner.global_position
     var y := at.y + _owner.size.y + 5
-    if y + _tip.size.y > GRID.y:
+    if y + _tip.size.y > hint.position.y:
         y = at.y - _tip.size.y - 5
-    _tip.position = Vector2(clampf(at.x,8,GRID.x - _tip.size.x - 8),maxf(8,y))
+    # Item descriptions must leave the live comparison and build footer readable.
+    var bag := _owner.find_parent("Items") as ScrollContainer
+    var right := GRID.x if bag == null else bag.position.x + bag.size.x
+    _tip.position = Vector2(clampf(at.x,8,right - _tip.size.x - 8),maxf(8,y))
