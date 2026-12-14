@@ -43,6 +43,13 @@ func run() -> void:
     camp.profile_button.pressed.emit()
     check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.for_record(State.character), "Camp portrait identity")
     check(not camp.sheet.page.has_node("Slot_armor"), "No Profile equipment")
+    var labels: Array = camp.sheet.page.find_children("*","Label",true,false).map(func(label): return label.text)
+    check("Class not yet determined." in labels and State.character.hair not in labels,
+        "Camp role line explains the unassigned class without showing a hairstyle")
+    check("Physical defense" in labels and "Health and physical defense" not in labels,
+        "Constitution describes its actual effect on defense")
+    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text.begins_with("Constitution • Physical defense.")),
+        "Constitution explanation matches the row")
     camp.sheet.switch_page()
     check(camp.sheet.page.get_node("RotateRight").disabled and not camp.sheet.page.has_node("Preview"), "No borrowed hero")
     check(not camp.sheet.page.has_node("ApplyItem"), "Camp starts unselected")

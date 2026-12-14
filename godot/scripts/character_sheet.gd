@@ -11,7 +11,7 @@ const SORTS := ["Name","Type","Slot"]
 const ATTRIBUTES := {
     "str":["Strength","Melee attacks"],
     "dex":["Dexterity","Ranged attacks and armor class"],
-    "con":["Constitution","Health and physical defense"],
+    "con":["Constitution","Physical defense"],
     "int":["Intelligence","Initiative and cleric spells"],
     "wis":["Wisdom","Magic resistance and wizard spells"]
 }
@@ -110,13 +110,14 @@ func render(focus_id := "") -> void:
 func _name() -> String:
     return State.character_name(State.character) if unit == null else job
 
-func protagonist_identity() -> String:
+func protagonist_identity(include_class := true) -> String:
     var parts := PackedStringArray()
     for key in ["ancestry","gender"]:
         if not str(State.character.get(key,"")).is_empty():
             parts.append(str(State.character[key]))
-    var role := State.character_class(State.character)
-    parts.append(role if not role.is_empty() else "No class yet")
+    if include_class:
+        var role := State.character_class(State.character)
+        parts.append(role if not role.is_empty() else "No class yet")
     return "  ·  ".join(parts)
 
 func _portrait() -> Texture2D:
@@ -171,13 +172,17 @@ func _profile() -> void:
         _layers("portrait",42,109,414,362)
     else:
         _label("Portrait unavailable",64,212,360,44,21,MUTED,true)
-    var caption := protagonist_identity() if unit == null else "PARTY MEMBER   /   BATTLEFIELD"
+    var caption := protagonist_identity(false) if unit == null else "PARTY MEMBER   /   BATTLEFIELD"
     _label(caption,48,476,402,23,14,GOLD)
     var who := _label(_name(),48,500,402,42,32,WHITE,true)
     who.tooltip_text = _name()
     who.mouse_filter = MOUSE_FILTER_STOP
     who.name = "MemberName"
-    var role := str(State.character.get("hair","")) if unit == null else str(ROLES.get(job,""))
+    var role := str(ROLES.get(job,""))
+    if unit == null:
+        role = State.character_class(State.character)
+        if role.is_empty():
+            role = "Class not yet determined."
     if unit != null and job == "Cleric" and not unit.weapon.is_empty():
         role = "Support   ·   " + str(unit.weapon.name)
     _label(role,48,542,402,28,14,MUTED).tooltip_text = role
