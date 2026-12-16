@@ -1,4 +1,4 @@
-"""Stage 26 / CG-0 independent acceptance tests (reviewer: Claude). Reissue 3, 16 Dec 2026.
+"""Stage 26 / CG-0 independent acceptance tests (reviewer: Claude). Reissue 4, 16 Dec 2026.
 
 Written against tools/character_generation/CONTRACT.md at commit
 4975429c776ecf00d8a17e4462b1a8ad61c350ce and the committed schemas (schema/character-1.json,
@@ -11,6 +11,11 @@ Run (contract discovery command, from the repository root):
 Most cases call cli.main(argv) in-process with socket.socket, socket.create_connection and
 socket.getaddrinfo patched to raise AssertionError (P1, C2). Exit-code cases also run
 `python3 -I tools/character_generation/cli.py ...` from the repository root as a subprocess.
+Reissue 4 changes only the reference-locator cases (Codex review conflict 2, head 9f6672b):
+a permission must match the manifest's exact locator, so a manifest-only locator change is
+REFERENCE_INELIGIBLE, and the stale-approval case now moves asset, permission and manifest
+together. Fixtures are unchanged from reissue 3.
+
 Negative cases assert the exact (code, severity, path) diagnostic set (C7). Readiness
 reasons are compared as (code, path) sets. Message text is never asserted.
 
@@ -860,10 +865,22 @@ class Readiness(Cg0Case):
         self.assertEqual(self.wren_reasons(bundle), {("STALE_APPROVAL", A + "/spec_sha256")})
 
     def test_reference_edit_after_approval_is_stale(self):
+        # r4: an approved, otherwise valid reference change (the asset, its permission and the
+        # manifest all move to the same new locator) made after the authorization digests were taken.
         bundle = load("valid_fixture_bundle.json")
-        bundle["characters"][0]["reference_manifest"][0]["source_uri"] = "fixture://asset.fixture.body/copy"
+        moved = "fixture://asset.fixture.body/copy"
+        bundle["catalogue"]["assets"][0]["source_uri"] = moved
+        bundle["catalogue"]["permissions"][0]["source_uri"] = moved
+        bundle["characters"][0]["reference_manifest"][0]["source_uri"] = moved
         self.assertEqual(self.wren_reasons(bundle), {("STALE_APPROVAL", A + "/spec_sha256"),
                                                      ("STALE_APPROVAL", A + "/reference_manifest_sha256")})
+
+    def test_unapproved_reference_locator_blocks_compilation(self):
+        # r4: CONTRACT.md requires an exact approved locator. Changing only the manifest's locator
+        # is an error, not a stale approval: compile fails with no briefs.
+        bundle = load("valid_fixture_bundle.json")
+        bundle["characters"][0]["reference_manifest"][0]["source_uri"] = "fixture://asset.fixture.body/copy"
+        self.assert_exact(bundle, {err("REFERENCE_INELIGIBLE", R)}, command="compile")
 
     def test_authorization_for_another_brief(self):
         bundle = load("valid_fixture_bundle.json")
@@ -960,7 +977,9 @@ class References(Cg0Case):
                  "permission for another version": lambda b: perms(b).__setitem__("version", "v2"),
                  "permission hash differs": lambda b: perms(b).__setitem__("sha256", "e" * 64),
                  "reference without hash": lambda b: ref(b).__setitem__("sha256", None),
-                 "unregistered version": lambda b: ref(b).__setitem__("version", "v2")}
+                 "unregistered version": lambda b: ref(b).__setitem__("version", "v2"),
+                 "reference locator differs": lambda b: ref(b).__setitem__("source_uri", "fixture://asset.fixture.body/copy"),
+                 "permission locator differs": lambda b: perms(b).__setitem__("source_uri", "fixture://asset.fixture.body/copy")}
         for label, mutate in cases.items():
             with self.subTest(case=label):
                 self.assert_exact(self.bundle(mutate), {err("REFERENCE_INELIGIBLE", R)})

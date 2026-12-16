@@ -16,6 +16,8 @@ extends SceneTree
 # State.build_reference() (headless runs read "dev build") in a readable footer.
 # Stage 26 amendment (Claude, 16 Dec 2026, James's amended scope): the initiative bonus is raw CON
 # + equipment, and the Holy Staff attacks with WIS. Nothing else changed; commit unchanged.
+# Reissue (Claude, 16 Dec 2026, Codex review conflict 1 at 9f6672b): the Arcane Staff text (M8) now
+# names Intelligence, matching the approved Wizard INT casting. Nothing else changed; commit unchanged.
 #
 # Not covered here: AC12 visual acceptance (see profile_inventory_visual.gd and the checklist),
 # over-capacity preparation (unreachable with the current catalogue: each class knows no more
@@ -397,7 +399,7 @@ func corrected_items() -> void:
     var staff := str(Gear.ITEMS.data.arcaneStaff.desc)
     check(not gloves.contains("equipped primary attack") and gloves.to_lower().contains("spell"),
         "M8: Fencer's Gloves text covers spell attacks: " + gloves)
-    check(not staff.contains("to its spell attack") and staff.to_lower().contains("spell") and (staff.contains("Wisdom") or staff.contains("WIS")),
+    check(not staff.contains("to its spell attack") and staff.to_lower().contains("spell") and (staff.contains("Intelligence") or staff.contains("INT")),
         "M8: Arcane Staff text matches its attack rules: " + staff)
     check(not Art.ITEM_CELLS.has("moonAmulet") or Art.ITEM_CELLS.moonAmulet != Art.ITEM_CELLS.get("sunAmulet"),
         "M9: the Moon Amulet no longer shows the Sun Amulet's picture")
