@@ -10,6 +10,16 @@ Prototype Zero is in the Godot phase. Active development happens in `godot/` on 
 
 Browser v0.13 (`index.html`, `history/`, `releases/`) is frozen as the rules reference and is no longer developed. The browser release process, browser-stage exit criteria and Godot transition notes below are kept as the record of the browser phase.
 
+## Battlefield animation and combat presentation programme
+
+The next new story battlefield is Wolves at the Ford. See [Return to the Oak](COMBAT_PRESENTATION.md#return-to-the-oak--approved-route-future-implementation) for approved future scope. Stage 26 retains the existing runtime routes; Wolves at the Ford and scroll ownership are future runtime requirements only. CG-0 remains offline authoring infrastructure; see [character generation](CHARACTER_GENERATION.md). The [CG-0 acceptance contract](tools/character_generation/CONTRACT.md) records the agreed writer/reviewer interface.
+
+The approved programme direction is documented in the Drive **Prototype Zero - Battlefield Animation & Combat Presentation Development Plan** and the version-controlled [combat presentation technical specification](COMBAT_PRESENTATION.md). The Single-Artist, Reusable-Engine and Living-World principles govern every relevant phase. Build for an immediate gameplay requirement, design for reuse, demonstrate reuse, and expand as necessary.
+
+After Stage 26 exact-head review, authorized merge and verified integration CI, proposal priority is the separate Causeway stability stage, then Phase A combat presentation. Preserve the approved tactical restoration and outside-combat loadout/1-AP potion dependencies. Dedicated NPC/creature rules, reference-permission resolution, first character pilot and expanded content follow the battlefield-first roadmap. No future implementation is authorized by this ordering alone.
+
+Use the [combat presentation acceptance and playtest checklist](godot/tests/combat_presentation_visual_checklist.md) for applicable approved stages. Programme phases 0 and A–H are planning labels, not authorized implementation stages. `AGENTS.md` remains canonical for scope, writer/reviewer assignment, exact-head review, final art approval, merge and release.
+
 ## itch.io browser build for every Godot release
 
 Ship Windows and Web from the same release commit. Download the **PrototypeZero-ItchIO** artifact from that commit’s Actions run. The downloaded ZIP is ready to upload as-is. Archive it alongside the Windows ZIP and include its link in the release handoff to James.

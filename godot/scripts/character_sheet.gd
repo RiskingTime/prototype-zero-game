@@ -11,9 +11,9 @@ const SORTS := ["Name","Type","Slot"]
 const ATTRIBUTES := {
     "str":["Strength","Melee attacks"],
     "dex":["Dexterity","Ranged attacks and armor class"],
-    "con":["Constitution","Physical defense"],
-    "int":["Intelligence","Initiative and cleric spells"],
-    "wis":["Wisdom","Magic resistance and wizard spells"]
+    "con":["Constitution","Physical defense and initiative"],
+    "int":["Intelligence","wizard spells"],
+    "wis":["Wisdom","Magic resistance and cleric spells"]
 }
 const ROLES := {"Cleric":"Heals allies and fights with mace and shield.",
     "Knight":"Holds the front line in heavy armor.", "Wizard":"Controls the field with magic.",
@@ -150,7 +150,7 @@ func _dice(action: Dictionary) -> String:
         return "Slow"
     var value := "%dd%d" % [action.dice.x,action.dice.y]
     if action.kind == "heal" and unit != null:
-        value += " %+d HP" % Rules.ability_mod(unit.stats.int)
+        value += " %+d HP" % Rules.ability_mod(unit.stats[action.stat])
     return value
 
 func _row(title: String,value: String,x,y,w,tip: String) -> void:
@@ -199,7 +199,7 @@ func _profile() -> void:
     var tips := {"AC":"CON modifier + half DEX modifier (toward zero) + equipment.",
         "MR":"WIS modifier + half INT modifier (toward zero) + equipment.",
         "Attack":"Primary action attribute modifier + proficiency (+2) + equipment.",
-        "Initiative":"Intelligence score + equipment. The existing roll stays fixed this round."}
+        "Initiative":"Constitution score + equipment. The existing roll stays fixed this round."}
     if unit != null:
         var primary: Dictionary = battle.action(unit,battle.actions_for(unit)[0])
         tips.AC += "  %+d + (%+d) + (%+d) = %+d" % [Rules.ability_mod(unit.stats.con),
@@ -208,7 +208,7 @@ func _profile() -> void:
             Rules.half_mod(Rules.ability_mod(unit.stats.int)),unit.gear_mr,stats.MR]
         tips.Attack += "  %s %+d + %d + (%+d) = %+d" % [primary.stat.to_upper(),
             Rules.ability_mod(unit.stats[primary.stat]),Rules.PROFICIENCY,unit.gear_attack,stats.Attack]
-        tips.Initiative += "  %d + (%+d) = %+d" % [unit.stats.int,unit.gear_initiative,stats.Initiative]
+        tips.Initiative += "  %d + (%+d) = %+d" % [unit.stats.con,unit.gear_initiative,stats.Initiative]
     for i in 4:
         var key: String = ["AC","MR","Attack","Initiative"][i]
         var x := 28+i*112
@@ -249,7 +249,7 @@ func _profile() -> void:
             var action: Dictionary = battle.action(unit,id)
             var tip := "%s • %d AP • Range %d • %s" % [action.name,action.ap,action.range,action.type]
             if action.kind == "heal":
-                tip += " • Healing adds the INT modifier."
+                tip += " • Healing adds the %s modifier." % action.stat.to_upper()
             else:
                 tip += " • Attack %+d (%s modifier + proficiency + equipment)" % [battle.attack_bonus(unit,id),action.stat.to_upper()]
             _row(action.name,_dice(action),509,y,335,tip)

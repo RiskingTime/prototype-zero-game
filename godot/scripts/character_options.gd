@@ -34,10 +34,10 @@ const CLASS_ATTRIBUTES := {
     "Sorcerer": ["INT", "WIS"],
 }
 
-# Provisional starting scores for each class, delegated by James on Nov 28, 2026. Columns
-# follow ATTRIBUTE_ORDER (STR, DEX, CON, INT, WIS); every row totals ATTRIBUTE_TOTAL. Ancestry
-# does not adjust them, and the battle rules do not read them yet. Since Stage 19 no character
-# receives them until the class unlock exists.
+# Approved starting scores for each class. Columns follow ATTRIBUTE_ORDER
+# (STR, DEX, CON, INT, WIS); every row totals ATTRIBUTE_TOTAL. Ancestry does not
+# adjust them. The regression battlefield heroes use these templates in Stage 26;
+# the story protagonist remains classless until the future explicit class unlock.
 const ATTRIBUTE_TOTAL := 25
 const STARTING_SCORES := {
     "Knight": [9, 4, 7, 3, 2],

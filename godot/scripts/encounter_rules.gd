@@ -5,6 +5,7 @@ extends RefCounted
 # Out of scope here: terrain, cover, line of sight, reactions, Fortify, Brace, Blur and
 # v0.13's tactical AI scorer.
 
+const Options = preload("res://scripts/character_options.gd")
 const MAX_AP := 3
 const PROFICIENCY := 2
 # Base order from v0.13: initiative ties and roll order follow it.
@@ -12,15 +13,15 @@ const UNIT_ORDER: Array[String] = ["K", "A", "W", "C", "S", "L", "B", "M"]
 
 const SPELLS := {
     "arcane_dart": {"name": "Arcane Dart", "kind": "damage", "ap": 1, "range": 6,
-        "stat": "wis", "type": "magic", "dice": Vector2i(1, 6)},
-    "arcane_bolt": {"name": "Arcane Bolt", "kind": "damage", "ap": 2, "range": 7,
-        "stat": "wis", "type": "magic", "dice": Vector2i(2, 6)},
-    "force_push": {"name": "Force Push", "kind": "push", "ap": 2, "range": 5,
-        "stat": "wis", "type": "magic", "dice": Vector2i(1, 6), "push": 5},
-    "slow": {"name": "Slow", "kind": "slow", "ap": 2, "range": 6,
-        "stat": "wis", "type": "magic", "dice": Vector2i(0, 0)},
-    "healing_light": {"name": "Healing Light", "kind": "heal", "ap": 1, "range": 5,
         "stat": "int", "type": "magic", "dice": Vector2i(1, 6)},
+    "arcane_bolt": {"name": "Arcane Bolt", "kind": "damage", "ap": 2, "range": 7,
+        "stat": "int", "type": "magic", "dice": Vector2i(2, 6)},
+    "force_push": {"name": "Force Push", "kind": "push", "ap": 2, "range": 5,
+        "stat": "int", "type": "magic", "dice": Vector2i(1, 6), "push": 5},
+    "slow": {"name": "Slow", "kind": "slow", "ap": 2, "range": 6,
+        "stat": "int", "type": "magic", "dice": Vector2i(0, 0)},
+    "healing_light": {"name": "Healing Light", "kind": "heal", "ap": 1, "range": 5,
+        "stat": "wis", "type": "magic", "dice": Vector2i(1, 6)},
 }
 
 
@@ -93,12 +94,12 @@ func start(battle_seed: int, inventory = null) -> void:
     # Fixed deployment, mirrored through the board centre so no unit stands directly behind
     # another on screen (Stage 3 correction, agreed with Codex).
     # id, name, team, cell, HP, STR DEX CON INT WIS, weapon, gear attack/AC/MR, first move
-    _add("K", "Knight", "hero", 24, [9, 4, 7, 3, 2],
+    _add("K", "Knight", "hero", 24, Options.starting_scores("Knight"),
         _weapon("Longsword", "str", "physical", 1, 1, Vector2i(1, 6)), 0, 4, 0, 3)
-    _add("A", "Archer", "hero", 18, [3, 9, 4, 6, 3],
+    _add("A", "Archer", "hero", 18, Options.starting_scores("Archer"),
         _weapon("Longbow", "dex", "physical", 2, 9, Vector2i(2, 6)), 0, 1, 0, 4)
-    _add("W", "Wizard", "hero", 16, [2, 4, 3, 7, 9], {}, 1, 0, 0, 3)
-    _add("C", "Cleric", "hero", 22, [4, 3, 6, 9, 3],
+    _add("W", "Wizard", "hero", 16, Options.starting_scores("Wizard"), {}, 1, 0, 0, 3)
+    _add("C", "Cleric", "hero", 22, Options.starting_scores("Cleric"),
         _weapon("Blessed Mace", "str", "physical", 2, 1, Vector2i(1, 8)), 0, 3, 1, 3)
     _add("S", "Sword Brute", "enemy", 22, [8, 4, 7, 4, 2],
         _weapon("Greatsword", "str", "physical", 2, 1, Vector2i(2, 8)), 0, 2, 0, 3)
@@ -126,7 +127,7 @@ func _weapon(weapon_name: String, stat: String, damage_type: String, cost: int, 
         "type": damage_type, "dice": dice}
 
 
-func _add(id: String, unit_name: String, team: String, hp: int, scores: Array,
+func _add(id: String, unit_name: String, team: String, hp: int, scores: Variant,
         weapon: Dictionary, gear_attack: int, gear_ac: int, gear_mr: int, first_move: int) -> void:
     var who := Unit.new()
     who.id = id
@@ -135,7 +136,12 @@ func _add(id: String, unit_name: String, team: String, hp: int, scores: Array,
     who.cell = layout.spawns[id]
     who.hp = hp
     who.max_hp = hp
-    who.stats = {"str": scores[0], "dex": scores[1], "con": scores[2], "int": scores[3], "wis": scores[4]}
+    # Approved class profiles come from CharacterOptions. Non-classed test enemies retain
+    # their explicit encounter vectors; no class or NPC HP inference.
+    if scores is Dictionary:
+        who.stats = {"str": scores["STR"], "dex": scores["DEX"], "con": scores["CON"], "int": scores["INT"], "wis": scores["WIS"]}
+    else:
+        who.stats = {"str": scores[0], "dex": scores[1], "con": scores[2], "int": scores[3], "wis": scores[4]}
     who.weapon = weapon
     who.gear_attack = gear_attack
     who.gear_ac = gear_ac
@@ -214,8 +220,13 @@ func magic_defense(who: Unit) -> int:
     return ability_mod(who.stats["wis"]) + half_mod(ability_mod(who.stats["int"])) + who.gear_mr
 
 
+# Initiative uses raw Constitution, not its ability modifier.
+static func initiative_from_constitution(con: int, equipment_bonus: int = 0) -> int:
+    return con + equipment_bonus
+
+
 func initiative_bonus(who: Unit) -> int:
-    return who.stats["int"] + who.gear_initiative
+    return initiative_from_constitution(who.stats["con"], who.gear_initiative)
 
 
 func defense_for(target: Unit, damage_type: String) -> int:
@@ -521,7 +532,7 @@ func use_action(id: String, target: Unit) -> bool:
 
 func _heal(chosen: Dictionary, target: Unit, record: Dictionary) -> void:
     var raw := _roll(6)
-    var bonus := ability_mod(active.stats["int"])
+    var bonus := ability_mod(active.stats[chosen["stat"]])
     var rolled := maxi(1, raw + bonus)
     var restored := mini(target.max_hp - target.hp, rolled)
     var before := target.hp
@@ -529,7 +540,7 @@ func _heal(chosen: Dictionary, target: Unit, record: Dictionary) -> void:
     active.heal_used_round = round_number
     record["result"] = "effect"
     record["effect"] = {"kind": "heal", "dice": [raw], "sides": 6, "modifier": bonus,
-        "modifier_stat": "INT", "rolled": rolled, "restored": restored,
+        "modifier_stat": str(chosen["stat"]).to_upper(), "rolled": rolled, "restored": restored,
         "hp_before": before, "hp_after": target.hp, "max_hp": target.max_hp}
     log.append("%s casts %s on %s: d6 %d %s, +%d HP (%d/%d)." % [
         active.name, chosen["name"], target.name, raw, _signed(bonus), restored, target.hp, target.max_hp])

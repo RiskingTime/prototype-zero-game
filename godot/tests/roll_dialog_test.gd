@@ -154,7 +154,7 @@ func ac2_outcomes() -> void:
     result = await act("W", func(r): r.unit("S").cell = Vector2i(5, 5), "arcane_dart", "S", [20, 5, 4])
     check_outcome("HIT", HIT, "hit", result)
     d = dialog()
-    check(text(d, "AttackFormula") == "WIS +4 + proficiency +2 + gear +1 = +7", "Wizard bonus with focus gear: " + text(d, "AttackFormula"))
+    check(text(d, "AttackFormula") == "INT +4 + proficiency +2 + gear +1 = +7", "Wizard bonus with focus gear: " + text(d, "AttackFormula"))
     check(text(d, "DefenseFormula") == "WIS -3 + 1/2 INT +0 + gear +0 = -3", "Sword Brute MR: " + text(d, "DefenseFormula"))
     check(text(d, "EffectMode") == "1d6" and text(d, "EffectFormula") == "4 = 4" and text(d, "EffectOutcome") == "4 DAMAGE",
         "Magic natural 20 deals ordinary damage")
@@ -444,10 +444,11 @@ func ac6_replay_parity() -> void:
             dialog().dismiss()
     var result: Dictionary = await Sequence.run(self, scene, settle)
     scene.auto_enemy = false
+    # Stage 26 baseline captured from the approved rules in CI run 49693550347.
     for key in ["seed", "steps", "snapshots", "log", "next_roll"]:
         var expected := JSON.stringify(baseline[key], "", true)
         var actual := JSON.stringify(JSON.parse_string(JSON.stringify(result[key])), "", true)
-        check(expected == actual, "Replay matches the base-commit baseline: " + key)
+        check(expected == actual, "Replay matches the Stage 26 rules baseline: " + key)
     var actions := 0
     for line in baseline["log"]:
         if " → " in line or " casts " in line:

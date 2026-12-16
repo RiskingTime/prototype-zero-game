@@ -206,7 +206,7 @@ func preview_for(cell: Vector2i) -> String:
     if chosen["kind"] == "heal":
         return "%s → %s · %d AP · heals 1d6 + %d (at least 1) · %s" % [
             chosen["name"], target.name, chosen["ap"],
-            EncounterRules.ability_mod(actor.stats["int"]), hp_text]
+            EncounterRules.ability_mod(actor.stats[chosen["stat"]]), hp_text]
     var modes: Dictionary = battle.roll_modes(actor, target, selected_action_id)
     var mode_text := "normal roll"
     if modes["attack"] != "normal":
