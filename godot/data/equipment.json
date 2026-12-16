@@ -151,7 +151,7 @@
     "allowed": [
       "Wizard"
     ],
-    "attackStat": "wis",
+    "attackStat": "int",
     "type": "magic",
     "range": 7,
     "cost": 2,
@@ -161,7 +161,7 @@
     ],
     "attackBonus": 1,
     "twoHanded": true,
-    "desc": "Two-handed. +1 to attack rolls, including spells. With no spells prepared, attack with the staff using Wisdom."
+    "desc": "Two-handed. +1 to attack rolls, including spells. With no spells prepared, attack with the staff using Intelligence."
   },
   "holyStaff": {
     "name": "Holy Staff",
@@ -170,7 +170,7 @@
     "allowed": [
       "Cleric"
     ],
-    "attackStat": "int",
+    "attackStat": "wis",
     "type": "magic",
     "range": 6,
     "cost": 2,
@@ -180,7 +180,7 @@
     ],
     "attackBonus": 1,
     "twoHanded": true,
-    "desc": "Two-handed clerical focus. Converts the primary attack into an INT-based ranged magical attack and grants +1 Attack Bonus."
+    "desc": "Two-handed clerical focus. Converts the primary attack into an WIS-based ranged magical attack and grants +1 Attack Bonus."
   },
   "blessedMace": {
     "name": "Blessed Mace",

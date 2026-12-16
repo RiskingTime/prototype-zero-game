@@ -1,5 +1,7 @@
 extends RefCounted
 
+const EncounterRules = preload("res://scripts/encounter_rules.gd")
+const Options = preload("res://scripts/character_options.gd")
 const MAX_AP := 3
 
 class Combatant:
@@ -36,9 +38,9 @@ func _init(grid_size: Vector2i) -> void:
 
 
 func restart() -> void:
-    # Starting loadouts and opposed roll bonuses from the frozen browser build.
-    hero = _fighter("Knight", "Longsword", Vector2i(3, 4), [24, 6, 6, 3, 1, 1, 6])
-    enemy = _fighter("Sword Brute", "Greatsword", Vector2i(7, 4), [22, 5, 4, 4, 2, 2, 8])
+    # Starting loadouts and opposed roll bonuses from the frozen browser build; raw Constitution initiative follows Stage 26.
+    hero = _fighter("Knight", "Longsword", Vector2i(3, 4), [24, 6, 6, int(Options.starting_scores("Knight")["CON"]), 1, 1, 6])
+    enemy = _fighter("Sword Brute", "Greatsword", Vector2i(7, 4), [22, 5, 4, 7, 2, 2, 8])
     outcome = ""
     round_number = 0
     log.clear()
@@ -54,7 +56,7 @@ func _fighter(title: String, weapon: String, cell: Vector2i, profile: Array[int]
     fighter.max_hp = profile[0]
     fighter.attack_bonus = profile[1]
     fighter.defense_bonus = profile[2]
-    fighter.initiative_bonus = profile[3]
+    fighter.initiative_bonus = EncounterRules.initiative_from_constitution(profile[3])
     fighter.attack_cost = profile[4]
     fighter.damage_dice = profile[5]
     fighter.damage_sides = profile[6]
