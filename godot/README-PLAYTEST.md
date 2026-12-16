@@ -25,6 +25,16 @@ Open either page at Camp or select a hero on the battlefield. The created charac
 
 On Inventory, turn the preview with the two arrows. Appearance preferences last until New Game. Equipment layers are pending, so the base art may stay the same. Try filtering by Weapons and selecting the Cleric’s Holy Staff. Compare the attack, range and AC before equipping. Check that both the shield and mace return to the party, then switch to Profile. Back, Esc or controller B returns to the same battle without spending a turn.
 
+### Compact cinematic playback checks (Stage 27)
+
+Run on matching Windows and itch.io engineering builds from the same commit (verify `BUILD.txt`). Compare the original cinematics to compact playback on the same display and audio device. Record pass/fail/not run; do not treat headless clock or checksum checks as visual/audio sign-off.
+
+1. Let each film play naturally once. Verify the picture stays 16:9, captions are readable without covering controls, speech aligns to captions and shot transitions, and fades and final audio are smooth. Confirm opening → creator and rescue → MG01 each occur exactly once.
+2. Start again. Pause mid-line for 30 seconds, resume, and verify image, caption and audio resume together without jumping or repeating narration. Try Pause/Resume and Skip by mouse, Space/P, Esc, and on a physical controller Start/B and focused A. Hold/release the initiating control; it must not instantly skip the next scene.
+3. Skip both films on a separate New Game. Confirm portrait/identity survives and MG01 plays only once. Leave MG01 for Camp, visit Settings then Begin, and verify the film returns to Camp without replaying MG01. Check scene music never overlaps the film soundtrack.
+4. On Windows and cold-cache Web, record launch-to-playable and film-open-to-first-advancing-frame times; use comparable hardware, settings and cache policy. Record memory before playback, while advancing, and after leaving. Report visible stalls, missed cues, audio dropout, clipping, scaling or control problems (include resolution, device/browser and SHA).
+5. Host-owned ambience looping and MG09 smoke are developer fixtures only, not new playable routes in Stage 27. Where a developer fixture is available, hold for at least one full cycle plus 30 seconds; listen for a seam and verify effect motion continues, host input remains usable and leaving stops sound. Record unavailable fixture/device checks as pending.
+
 ## 4-vs-4 encounter
 
 This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard and Cleric against a Sword Brute, Light Melee, Bowman and Enemy Mage. The units use candidate character art that is not yet approved. The panels keep the combat names, so the Ogre is the Sword Brute, the Rampart Sentry is the Light Melee and the Ash Examiner is the Enemy Mage. HTML v0.13 is the rules reference.

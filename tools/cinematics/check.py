@@ -6,6 +6,28 @@ import struct
 import sys
 
 
+# The original films are source masters, not runtime assets. Verify both before
+# measuring or packaging a build; they must remain excluded from exported PCKs.
+MASTER_PINS = {
+    "Between-Two-Silences-B.ogv": (56868509, "17c21d323148d971a156b02041aee2daba7f78732585e2f176b03f4b575735d9"),
+    "Where-They-Found-You.ogv": (37312466, "4312a49326463a4bb1c19b0636d3d31615d7bbbfaf412ef00e1213a6341d2b2a"),
+}
+
+
+def verify_masters(directory):
+    for name, (size, digest) in MASTER_PINS.items():
+        path = directory / name
+        if path.stat().st_size != size:
+            raise ValueError(f"Original cinematic master size mismatch: {name}")
+        sha = hashlib.sha256()
+        with path.open('rb') as source:
+            for block in iter(lambda: source.read(1024 * 1024), b''):
+                sha.update(block)
+        if sha.hexdigest() != digest:
+            raise ValueError(f"Original cinematic master SHA-256 mismatch: {name}")
+        print(f"Original cinematic master verified: {name} ({size} bytes, {digest})")
+
+
 def inspect(path, pins):
     with path.open('rb') as f:
         def read(fmt):
@@ -38,6 +60,7 @@ def verify(data, pin):
 
 def main():
     here = Path(__file__).resolve().parent
+    verify_masters(here.parents[1] / 'godot' / 'assets' / 'cinematics')
     rows = json.loads((here / 'manifest.json').read_text())
     if [row['id'] for row in rows] != ['opening', 'found']:
         raise ValueError('Unexpected pack IDs')

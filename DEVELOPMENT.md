@@ -10,13 +10,19 @@ Prototype Zero is in the Godot phase. Active development happens in `godot/` on 
 
 Browser v0.13 (`index.html`, `history/`, `releases/`) is frozen as the rules reference and is no longer developed. The browser release process, browser-stage exit criteria and Godot transition notes below are kept as the record of the browser phase.
 
+## Compact cinematic playback (Stage 27)
+
+Stage 27 introduces the reusable compact timeline player for the existing opening and rescue films. See [cinematic tooling, pinned masters and measurement procedure](tools/cinematics/README.md) and the [playtest checklist](godot/README-PLAYTEST.md#compact-cinematic-playback-checks-stage-27). Preserve the original OGV masters in Git, verify source checksums and exclude OGVs from exported PCKs. Treat isolated media savings, matched build sizes, startup and memory measurements as separate evidence. The existing route and portrait/MG01 persistence are unchanged; loop and MG09 support do not add story progression. Do not claim target-platform visual/audio sign-off before manual evidence is recorded.
+
+Stage 27 must complete independent exact-head review, owner-authorized merge and passing post-merge CI before Stage 28 (Causeway stability). Stage 29 (Phase A battlefield presentation) starts only after the same Stage 28 gates. James approved implementation of both sequential stages on 15 December 2026; no concurrent implementation, release or promotion is authorized.
+
 ## Battlefield animation and combat presentation programme
 
 The next new story battlefield is Wolves at the Ford. See [Return to the Oak](COMBAT_PRESENTATION.md#return-to-the-oak--approved-route-future-implementation) for approved future scope. Stage 26 retains the existing runtime routes; Wolves at the Ford and scroll ownership are future runtime requirements only. CG-0 remains offline authoring infrastructure; see [character generation](CHARACTER_GENERATION.md). The [CG-0 acceptance contract](tools/character_generation/CONTRACT.md) records the agreed writer/reviewer interface.
 
 The approved programme direction is documented in the Drive **Prototype Zero - Battlefield Animation & Combat Presentation Development Plan** and the version-controlled [combat presentation technical specification](COMBAT_PRESENTATION.md). The Single-Artist, Reusable-Engine and Living-World principles govern every relevant phase. Build for an immediate gameplay requirement, design for reuse, demonstrate reuse, and expand as necessary.
 
-After Stage 26 exact-head review, authorized merge and verified integration CI, proposal priority is the separate Causeway stability stage, then Phase A combat presentation. Preserve the approved tactical restoration and outside-combat loadout/1-AP potion dependencies. Dedicated NPC/creature rules, reference-permission resolution, first character pilot and expanded content follow the battlefield-first roadmap. No future implementation is authorized by this ordering alone.
+Stage 26 is merged; after Stage 27 exact-head review, authorized merge and verified integration CI, the approved priority is Stage 28, the separate Causeway stability stage, then Stage 29, Phase A combat presentation. Preserve the approved tactical restoration and outside-combat loadout/1-AP potion dependencies. Dedicated NPC/creature rules, reference-permission resolution, first character pilot and expanded content follow the battlefield-first roadmap. No future implementation is authorized by this ordering alone.
 
 Use the [combat presentation acceptance and playtest checklist](godot/tests/combat_presentation_visual_checklist.md) for applicable approved stages. Programme phases 0 and A–H are planning labels, not authorized implementation stages. `AGENTS.md` remains canonical for scope, writer/reviewer assignment, exact-head review, final art approval, merge and release.
 

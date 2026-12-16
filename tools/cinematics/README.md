@@ -1,6 +1,6 @@
 # Compact cinematic playback · Stage 27
 
-The two v1 runtime files are pinned in manifest.json. The original OGVs stay in source control for archival comparison. Both export presets exclude OGV files. Run python3 tools/cinematics/check.py from the repository root with optional PCK paths to check the source pins and list and verify each exported archive.
+The two v1 runtime files are pinned in manifest.json. The original OGVs stay in source control for archival comparison. Both export presets exclude OGV files. Run python3 tools/cinematics/check.py from the repository root with optional PCK paths to check the source master and runtime pins, and list and verify each exported archive.
 
 ## Rebuild
 
@@ -10,6 +10,10 @@ Use Python 3.12, Pillow 13.0.0 and FFmpeg/ffprobe 7.1.6. The input archives are 
 * Where-They-Found-You.zip — 3a6d8aa5e63f19b0b7091001c084ca1ead801928a5ae104aa5349c8fe8d96936
 * Where-They-Found-You.ogv — 4312a49326463a4bb1c19b0636d3d31615d7bbbfaf412ef00e1213a6341d2b2a
 * Between-Two-Silences-B.ogv — 17c21d323148d971a156b02041aee2daba7f78732585e2f176b03f4b575735d9
+
+### Original master archive
+
+The two OGV masters remain byte-for-byte in Git under `godot/assets/cinematics/`. The existing owner-saved `Stage20-Cinematics.zip` is a separate archival copy, not an engineering build or release. Verified 15 December 2026: 94,189,493 bytes, SHA-256 `bbbc948799b6a58890f3c39fec8ac103a28538526881e1adbced19b567b7f1ed`; ZIP integrity check passed. The archived OGV members are 56,868,509 and 37,312,466 bytes respectively and match both master hashes above. The manifest checker verifies these same size and hash pins against the Git checkout; the PCK checker rejects exported OGV entries. No separate Drive archive is claimed.
 
 From the repository root, set STUDY and ORIGINAL to the two extracted folders and WORK to a fresh temporary directory.
 
