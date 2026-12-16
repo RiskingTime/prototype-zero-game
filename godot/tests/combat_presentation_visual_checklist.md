@@ -27,6 +27,12 @@ Before Phase A, independently review and complete the separate Causeway stabilit
 
 - Verify victory advances toward the oak, with no early tally or duplicate reward. Keep Road and Causeway regression checks.
 
+- Test all seven approved ford decisions from the technical specification. Before implementation resolve the Grey Wolf 24-vs-25-point discrepancy; check the approved final ordinary creature scores and the 28-point large wolf, HP, 3 AP, deployment, paths, sight, cover, companion control, flight and victory. Confirm shield proficiency before applying its bonus.
+
+- Test skipping or accepting the gift, failed and valid potion use, trade and gear restrictions, protagonist incapacitation, total defeat, all three exits, fresh retry rolls and deterministic replay. Check no double grants, loot or immediate level gain.
+
+- Test victory recovery, Camp rest, all-class discovery and transfer, sale and loss of the reusable Arcane Dart scroll. Report first-attempt wins, round counts, sample size, class and potion use. Balance targets are observational.
+
 ## Evidence record (copy per test run)
 
 - Programme phase / official stage / test ID:

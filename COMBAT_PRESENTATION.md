@@ -14,6 +14,60 @@ This is a future runtime milestone. Stage 26 supplies offline CG-0 authoring inf
 
 The approved Stage 26 rules use raw Constitution for initiative. Roll once per living actor each round. Gear affects future rolls only. Re-establish seeded expectations after the class and casting corrections. The ford has no casting opportunities. Keep existing spell-enabled fixtures for Wizard INT, Cleric WIS and spell presentation coverage.
 
+### Ford playtest decisions
+
+Wolves at the Ford • Approved 15 December 2026, subject to playtesting. These are future story rules. Stage 26 records the design and keeps existing runtime encounters unchanged. Aim for 3–5 rounds and 80–90% first-attempt wins among new players. Measure results by class and potion availability before tuning.
+
+1. Pack • Scores below use STR / DEX / CON / INT / WIS. All actors have 3 AP. The listed encounter HP values are fixed playtest values, not a general NPC/creature HP formula. Movement triplets are cumulative allowances for 1 / 2 / 3 AP. Two grey wolves each have 6/7/3/2/6, 16 HP and a 1 AP bite for 1d6. One large grey wolf has 8/7/5/2/6, 20 HP and a 1 AP bite for 1d8. All move 4/6/8. The proposed ordinary creature budget is 25 points. The supplied Grey Wolf vector totals 24, not 25; retain the owner-supplied values as design pending owner resolution before implementation. The approved large wolf totals 28, a stronger variant for this test. Do not silently alter scores.
+
+AI favours isolated targets, then injured targets when access is equal. Approach from different directions and avoid needless travel through threatened areas. Severely injured wolves may flee, as may the final remaining wolf. Victory requires every wolf defeated or fled. No special attacks, poison or bleeding. Flight thresholds and exit handling need testing.
+
+2. Companions • Mara, Archer, 3/9/4/6/3, 18 HP, longbow, leather armour and Fortify Position. Tovan, ogre Ranger, 7/7/4/3/4, 18 HP, longsword, leather armour and shield (+1 AC subject to proficiency). No special ability. Check Ranger shield eligibility before implementation. Bracken, Hound, 5/8/4/2/6, 18 HP, moves 4/6/8 and bites for 1 AP and 1d6. Allow movement, attack, Disengage and end turn. No armour, inventory or special ability. Hound is a creature profile outside the ten class replies. Companions total 54 HP; pack totals 52 HP. Protagonist HP and general NPC health formula remain to be decided in the dedicated rules stage.
+
+3. Map • 15 × 15 isometric woodland at overcast dawn with rain approaching. Use the existing adjustable camera. A diagonal stream has a broad shallow ford and alternate routes. Forest floor and trail cost 1, mud and shallows cost 2. Impassable low rocks and fallen logs give cover. Mature trees block passage and sight. Deep water blocks passage. No fog of war, reinforcements or deployment screen.
+
+Fixed starts for testing • Protagonist D12, Mara C13, Tovan E11, Bracken F10, grey wolves J7 and L9, large wolf K5. Verify legal cells, reachability, initial wolf visibility and time to reposition before contact across initiative orders.
+
+4. Defeat and recovery • At 0 HP, an ally is incapacitated and leaves initiative until restored. The party can continue without the protagonist. No permanent deaths. After victory, restore incapacitated allies to 1 HP. Others retain remaining HP. Spent items stay spent. Rest at Camp restores full HP.
+
+Full party incapacitation offers Retry Battle, Return to Camp or Main Menu. Retry restores the checkpoint immediately before combat, including class, scores, health, inventory, equipment, roster, story choices, dagger and deployment. Skip replaying MG09 and class dialogue. Refresh normal rolls, allow fixed seeds for tests and prevent duplicate grants, advancement or rewards.
+
+5. First scroll • After victory at the ford, Bracken uncovers a leather case beneath the fallen oak. Preserve the bell and brass tally clues. Any class can discover the reusable Scroll of Arcane Dart. Record ownership explicitly; inventory and preparation mechanics are future implementation details. Require possession, eligibility and preparation for casting. No consumption on cast. Transfer, sale or loss removes access from the former holder. Permit trading once any introductory story requirement is met. Healing Light through Alden is a possible later introduction, not an approved runtime change.
+
+6. Starting resources • The protagonist begins with simple clothing, zero gold and no weapons, armour, potions or scrolls. Leave browsing, conversations and normal trading available. At the potions tent Iven may give one free healing potion once, with no debt or mandatory visit. Only the active living actor can drink it for 1 AP, restoring up to 6 HP capped at maximum. Invalid use spends nothing. Tovan gives the dagger at the stream. It is the protagonist’s only weapon at the ford, regardless of class. Companion equipment stays personal throughout the introductory expedition. Prevent trade or transfer from bypassing this restriction without silently deleting purchases.
+
+7. Results • Record the encounter outcome, participants and relevant events for future progression. Show concise results, then continue toward the oak. No wolf gold, equipment drops, compulsory harvesting or immediate level gain. Defer levelling. The scroll is a discovery at the oak, never a combat drop.
+
+### Future dialogue and narrative cues (from the approved documentation patch; review during implementation)
+
+Optional scene at Iven’s tent
+
+Iven — “You’re the one they dragged out of the woods, aren’t you?”
+
+Player — “Apparently.”
+
+Iven — “Well, you look better than you did yesterday. Here. Take this with you.”
+
+Player — “I haven’t any money.”
+
+Iven — “Then try not to die before you can pay me.”
+
+[Receive Healing Potion] • One gift, no debt.
+
+At the fallen oak, after the ford
+
+Bracken begins scratching at the damp earth beneath one of the exposed roots.
+
+Tovan — “What’s he got there?”
+
+Mara kneels and brushes aside the leaves. Beneath them lies a narrow leather case, darkened by the rain.
+
+Mara — “This wasn’t here when we found you. Or perhaps we were too busy keeping you alive to notice.”
+
+Inside is a tightly rolled piece of parchment. You recognize the writing. You have no idea how.
+
+[Examine the scroll] • Scroll of Arcane Dart.
+
 ## 1. Foundational principles
 
 1. **Single-Artist Principle.** All game states must look as though the same artist made them. Mossgate Style B and approved cross-state references govern cinematics, dialogue, creation, camp, towns, inventory, battlefield sprites, animation, environments and effects. Different compositions/resolutions are acceptable; character identity, visible pixel treatment, silhouette, anatomy, materials, lighting and colour logic remain coherent. A technical pass does not waive visual approval. Final art requires both designated art approvers under AGENTS.md.
