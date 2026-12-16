@@ -2,20 +2,24 @@ extends SceneTree
 
 # Stage 3 reviewer contract. Visual appearance, the exported BUILD.txt path,
 # frozen Git paths and the three sibling test scripts are verified separately.
+# Stage 26 amendment (reviewer Claude, 16 Dec 2026, James's amended scope): initiative is
+# 1d10 + raw CON + equipment, and the Wizard (INT 9, WIS 7) and Cleric (INT 3, WIS 9) use the
+# approved class table. Only the initiative and MR columns, the tie dice and the reroll order
+# changed; Codex commits this amendment unchanged.
 const RULES_PATH := "res://scripts/encounter_rules.gd"
 const SCENE_PATH := "res://scenes/encounter.tscn"
 const BOARD := Vector2i(10, 8)
 const IDS := ["K", "A", "W", "C", "S", "L", "B", "M"]
 # id: name, start cell, HP, initiative bonus, attack bonus, AC, MR
 const ROSTER := {
-    "K": ["Knight", Vector2i(2,3), 24, 3, 6, 6, -4],
-    "A": ["Archer", Vector2i(0,2), 18, 6, 6, 2, -2],
-    "W": ["Wizard", Vector2i(0,6), 16, 7, 7, -2, 5],
-    "C": ["Cleric", Vector2i(1,5), 22, 9, 1, 3, 1],
-    "S": ["Sword Brute", Vector2i(7,4), 22, 4, 5, 4, -3],
-    "L": ["Light Melee", Vector2i(8,2), 16, 6, 4, 1, -2],
-    "B": ["Bowman", Vector2i(9,5), 16, 5, 4, 1, 0],
-    "M": ["Enemy Mage", Vector2i(9,1), 15, 8, 5, -2, 4],
+    "K": ["Knight", Vector2i(2,3), 24, 7, 6, 6, -4],
+    "A": ["Archer", Vector2i(0,2), 18, 4, 6, 2, -2],
+    "W": ["Wizard", Vector2i(0,6), 16, 3, 7, -2, 4],
+    "C": ["Cleric", Vector2i(1,5), 22, 6, 1, 3, 4],
+    "S": ["Sword Brute", Vector2i(7,4), 22, 7, 5, 4, -3],
+    "L": ["Light Melee", Vector2i(8,2), 16, 4, 4, 1, -2],
+    "B": ["Bowman", Vector2i(9,5), 16, 4, 4, 1, 0],
+    "M": ["Enemy Mage", Vector2i(9,1), 15, 3, 5, -2, 4],
 }
 # id, action, display name, AP, Chebyshev range, damage dice, damage type
 const ATTACKS := [
@@ -115,8 +119,8 @@ func roster_and_turns() -> void:
             and r.attack_bonus(u,row[1]) == ROSTER[row[0]][4], "Attack profile: " + row[2])
     for i in range(7):
         r.end_turn()
-    # All eight totals equal 12. This checks raw INT bonuses, die order, and tie ordering.
-    queue(r,[9,6,5,3,8,6,7,4])
+    # All eight totals equal 12. This checks raw CON bonuses, die order, and tie ordering.
+    queue(r,[5,8,9,6,5,8,8,9])
     r.end_turn()
     check(r.round_number == 2 and ids(r.order) == IDS, "Tied initiative uses roster order")
     r.unit("A").hp = 0
@@ -125,7 +129,8 @@ func roster_and_turns() -> void:
         if id == "M":
             queue(r,[1,2,3,4,5,6,7])
         r.end_turn()
-    check(r.round_number == 3 and ids(r.order) == ["M","C","L","B","W","S","K"],
+    # K8 W5 C9 S11 L9 B10 M10: B and M tie, then C and L, in roster order.
+    check(r.round_number == 3 and ids(r.order) == ["S","B","M","C","L","K","W"],
         "Reroll for living units only")
 
     completed += 1
