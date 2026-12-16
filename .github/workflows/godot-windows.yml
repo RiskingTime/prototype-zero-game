@@ -83,7 +83,7 @@ jobs:
         if: github.ref_name == 'godot-stage-27-compact-cinematic-playback'
         uses: actions/checkout@v4
         with:
-          ref: 6b0e76b4311da63b93182fb7a225d119d506beaa
+          ref: 09a0771fe8534354f52c1697d207a39471d6a7e7
           path: comparison
           persist-credentials: false
 
@@ -97,7 +97,7 @@ jobs:
           godot --headless --path comparison/godot --export-release "Windows Desktop" "$PWD/comparison/build/windows/PrototypeZero.exe"
           godot --headless --path comparison/godot --export-release Web "$PWD/comparison/build/itch/index.html"
           cp comparison/godot/README-PLAYTEST.md comparison/build/windows/
-          sed "s/$GITHUB_SHA/6b0e76b4311da63b93182fb7a225d119d506beaa/" build/windows/BUILD.txt > comparison/build/windows/BUILD.txt
+          sed "s/$GITHUB_SHA/09a0771fe8534354f52c1697d207a39471d6a7e7/" build/windows/BUILD.txt > comparison/build/windows/BUILD.txt
           cp comparison/build/windows/BUILD.txt comparison/build/itch/
           for target in windows itch; do
             (cd comparison/build/$target && zip -q -9 -r "../$target.zip" .)
