@@ -1,5 +1,11 @@
 # Prototype Zero — Godot playtest
 
+## Future battlefield animation stages
+
+Once the ford route ships, test the ten dialogue choices and the scroll-free encounter using the linked checklist.
+
+When a build includes an approved combat presentation stage, use the applicable checks in [Combat presentation — acceptance and human playtest checklist](tests/combat_presentation_visual_checklist.md). These are future acceptance requirements, not features claimed in this build. Report the exact build SHA and pass/fail/not run for each applicable check.
+
 ## This build: character creation, the first evening at camp and the first mission
 
 1. Extract the Windows build ZIP and keep `PrototypeZero.exe`, `PrototypeZero.pck` and `BUILD.txt` together.
