@@ -48,14 +48,14 @@ func _check_stats() -> void:
     var battle = _fresh()
     # id: [cell, HP, initiative, attack, AC, MR, actions]
     var expected := {
-        "K": [Vector2i(2, 3), 24, 3, 6, 6, -4, ["basic"]],
-        "A": [Vector2i(0, 2), 18, 6, 6, 2, -2, ["basic"]],
-        "W": [Vector2i(0, 6), 16, 7, 7, -2, 5, ["arcane_dart", "arcane_bolt", "force_push", "slow"]],
-        "C": [Vector2i(1, 5), 22, 9, 1, 3, 1, ["basic", "healing_light"]],
-        "S": [Vector2i(7, 4), 22, 4, 5, 4, -3, ["basic"]],
-        "L": [Vector2i(8, 2), 16, 6, 4, 1, -2, ["basic"]],
-        "B": [Vector2i(9, 5), 16, 5, 4, 1, 0, ["basic"]],
-        "M": [Vector2i(9, 1), 15, 8, 5, -2, 4, ["basic"]],
+        "K": [Vector2i(2, 3), 24, 7, 6, 6, -4, ["basic"]],
+        "A": [Vector2i(0, 2), 18, 4, 6, 2, -2, ["basic"]],
+        "W": [Vector2i(0, 6), 16, 3, 7, -2, 4, ["arcane_dart", "arcane_bolt", "force_push", "slow"]],
+        "C": [Vector2i(1, 5), 22, 6, 1, 3, 4, ["basic", "healing_light"]],
+        "S": [Vector2i(7, 4), 22, 7, 5, 4, -3, ["basic"]],
+        "L": [Vector2i(8, 2), 16, 4, 4, 1, -2, ["basic"]],
+        "B": [Vector2i(9, 5), 16, 4, 4, 1, 0, ["basic"]],
+        "M": [Vector2i(9, 1), 15, 3, 5, -2, 4, ["basic"]],
     }
     for id in expected:
         var who = battle.unit(id)
@@ -85,14 +85,14 @@ func _check_chances() -> void:
 
 func _check_initiative() -> void:
     var battle = Rules.new(Vector2i(10, 8))
-    # All d10s roll 1: totals K 4, A 7, W 8, C 10, S 5, L 7, B 6, M 9. A and L tie; A keeps base order.
+    # All d10s roll 1: totals K 8, A 5, W 4, C 7, S 8, L 5, B 5, M 4. Stable roster ties.
     battle.queue_rolls([1, 1, 1, 1, 1, 1, 1, 1])
     battle.start(3)
     var ids: Array[String] = []
     for who in battle.order:
         ids.append(who.id)
-    _check(ids == ["C", "M", "W", "A", "L", "B", "S", "K"], "Initiative order with ties: %s." % [ids])
-    _check(battle.active.id == "C" and battle.active.ap == 3, "Highest initiative acts first with 3 AP.")
+    _check(ids == ["K", "S", "C", "A", "L", "B", "W", "M"], "Initiative order with ties: %s." % [ids])
+    _check(battle.active.id == "K" and battle.active.ap == 3, "Highest initiative acts first with 3 AP.")
     # Defeated units drop out of the next round's order.
     battle.unit("S").hp = 0
     for _turn in range(8):

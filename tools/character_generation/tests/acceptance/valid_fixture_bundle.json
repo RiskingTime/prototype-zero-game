@@ -1,0 +1,703 @@
+{
+  "schema_version": "cg-bundle-1",
+  "mode": "fixture",
+  "characters": [
+    {
+      "schema_version": "character-1",
+      "character_id": "fixture_wren",
+      "aliases": [],
+      "revision": 1,
+      "original_description": "A grey-braided knight who guards the synthetic test gate.",
+      "identity": {
+        "name": "Wren Tallow",
+        "ancestry": "Human",
+        "gender": "Female",
+        "life_stage": "adult",
+        "occupation": "gate guard",
+        "narrative_role": "companion",
+        "traits": [
+          "steady"
+        ],
+        "motivations": null,
+        "relationships": null,
+        "beliefs": null,
+        "voice_direction": null
+      },
+      "gameplay": {
+        "class_id": "class.knight",
+        "battle_role": "companion",
+        "level": 1,
+        "loadout_id": "loadout.fixture.knight",
+        "trade_profile_id": "trade.fixture.none",
+        "holdings": [
+          {
+            "item_id": "item.fixture.sword",
+            "quantity": 1
+          }
+        ],
+        "spell_ids": [],
+        "quest_ids": [],
+        "individual_scores": null
+      },
+      "appearance": {
+        "revision": 1,
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": "tmpl.fixture.anatomy_human_female",
+        "sprite_template_id": "tmpl.fixture.sprite_human_female",
+        "portrait_style_profile_id": "tmpl.fixture.portrait_style",
+        "clothing_profile_id": "tmpl.fixture.clothing_plain",
+        "fitting_method": "fixed",
+        "build": "wiry",
+        "skin_tone": "weathered olive",
+        "hair": "short grey braid",
+        "facial_hair": null,
+        "eyes": "pale green",
+        "distinctive_features": [
+          "notched left ear"
+        ],
+        "clothing": [
+          "padded gambeson"
+        ],
+        "accessories": null,
+        "expression": null,
+        "pose": null,
+        "silhouette": "upright, broad shoulders",
+        "anchors": {
+          "foot": [
+            64,
+            120
+          ],
+          "hand": [
+            80,
+            70
+          ],
+          "equipment": {}
+        },
+        "sprite_metadata": null
+      },
+      "field_provenance": {
+        "/identity/name": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/ancestry": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/gender": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/life_stage": {
+          "classification": "PROPOSED",
+          "source": null,
+          "reason": "adult by default"
+        },
+        "/identity/occupation": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/narrative_role": {
+          "classification": "ESTABLISHED",
+          "source": "fixture:continuity-row-1",
+          "reason": null
+        },
+        "/identity/voice_direction": {
+          "classification": "UNRESOLVED",
+          "source": null,
+          "reason": "not yet chosen"
+        },
+        "/gameplay/class_id": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/gameplay/loadout_id": {
+          "classification": "ESTABLISHED",
+          "source": "fixture:continuity-row-1",
+          "reason": null
+        },
+        "/gameplay/trade_profile_id": {
+          "classification": "ESTABLISHED",
+          "source": "fixture:continuity-row-1",
+          "reason": null
+        },
+        "/appearance/sprite_template_id": {
+          "classification": "DERIVED",
+          "source": "catalogue:templates/tmpl.fixture.sprite_human_female",
+          "reason": null
+        },
+        "/appearance/expression": {
+          "classification": "UNRESOLVED",
+          "source": null,
+          "reason": "incidental aesthetic choice"
+        }
+      },
+      "reference_manifest": [
+        {
+          "asset_id": "asset.fixture.body",
+          "version": "v1",
+          "sha256": "1f99039f5ecd97c68f9a05b15b076ee3f37dd3c7e39fb661db39a75d8fb1e106",
+          "path": null,
+          "source_uri": "fixture://asset.fixture.body",
+          "purpose": "anatomy",
+          "subject_id": null,
+          "approval_id": "approval.fixture.body",
+          "is_composite": false
+        }
+      ],
+      "asset_associations": [
+        {
+          "asset_id": "asset.fixture.wren.portrait",
+          "version": "v1",
+          "character_id": "fixture_wren",
+          "appearance_revision": 1,
+          "role": "portrait",
+          "state": "planned",
+          "path": null,
+          "sha256": null,
+          "parent_asset_id": null,
+          "parent_asset_version": null,
+          "sprite_metadata": null
+        },
+        {
+          "asset_id": "asset.fixture.wren.sprite",
+          "version": "v1",
+          "character_id": "fixture_wren",
+          "appearance_revision": 1,
+          "role": "sprite",
+          "state": "planned",
+          "path": null,
+          "sha256": null,
+          "parent_asset_id": null,
+          "parent_asset_version": null,
+          "sprite_metadata": null
+        }
+      ],
+      "generation": {
+        "brief_id": "brief.fixture.wren",
+        "requested_outputs": [
+          "portrait",
+          "sprite"
+        ],
+        "authorization": {
+          "tool": "fixture-tool",
+          "unit": "fixture-credit",
+          "amount": 10,
+          "brief_id": "brief.fixture.wren",
+          "approver": "fixture:reviewer",
+          "approver_kind": "fixture",
+          "approval_evidence": "fixture://approval/brief.fixture.wren",
+          "spec_sha256": "99e003663cf786efc753ef2552b7503f3d17c90f3b198a3a9a5512b78dd46c95",
+          "reference_manifest_sha256": "289906b63060f7348b6e7660d91185306b2d67c9e5eff3ffc096798cc1c718b6"
+        },
+        "attempts": [],
+        "lineage_ids": []
+      }
+    },
+    {
+      "schema_version": "character-1",
+      "character_id": "fixture_ida",
+      "aliases": [
+        "the baker"
+      ],
+      "revision": 1,
+      "original_description": "A café baker with flour on her sleeves; not a fighter.",
+      "identity": {
+        "name": "Ida Fenn",
+        "ancestry": "Human",
+        "gender": "Female",
+        "life_stage": "adult",
+        "occupation": "baker",
+        "narrative_role": "merchant",
+        "traits": [
+          "patient"
+        ],
+        "motivations": null,
+        "relationships": null,
+        "beliefs": null,
+        "voice_direction": null
+      },
+      "gameplay": {
+        "class_id": null,
+        "battle_role": "none",
+        "level": null,
+        "loadout_id": null,
+        "trade_profile_id": "trade.fixture.baker",
+        "holdings": [
+          {
+            "item_id": "item.fixture.bread",
+            "quantity": 3
+          }
+        ],
+        "spell_ids": [],
+        "quest_ids": [],
+        "individual_scores": null
+      },
+      "appearance": {
+        "revision": 1,
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": "tmpl.fixture.anatomy_human_female",
+        "sprite_template_id": null,
+        "portrait_style_profile_id": "tmpl.fixture.portrait_style",
+        "clothing_profile_id": "tmpl.fixture.clothing_plain",
+        "fitting_method": "fixed",
+        "build": "wiry",
+        "skin_tone": "weathered olive",
+        "hair": "short grey braid",
+        "facial_hair": null,
+        "eyes": "pale green",
+        "distinctive_features": [
+          "notched left ear"
+        ],
+        "clothing": [
+          "padded gambeson"
+        ],
+        "accessories": null,
+        "expression": null,
+        "pose": null,
+        "silhouette": "upright, broad shoulders",
+        "anchors": {
+          "foot": [
+            64,
+            120
+          ],
+          "hand": [
+            80,
+            70
+          ],
+          "equipment": {}
+        },
+        "sprite_metadata": null
+      },
+      "field_provenance": {
+        "/identity/name": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/ancestry": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/identity/gender": {
+          "classification": "EXPLICIT",
+          "source": "fixture:owner-description",
+          "reason": null
+        },
+        "/gameplay/trade_profile_id": {
+          "classification": "ESTABLISHED",
+          "source": "fixture:continuity-row-1",
+          "reason": null
+        }
+      },
+      "reference_manifest": [],
+      "asset_associations": [
+        {
+          "asset_id": "asset.fixture.ida.portrait",
+          "version": "v1",
+          "character_id": "fixture_ida",
+          "appearance_revision": 1,
+          "role": "portrait",
+          "state": "planned",
+          "path": null,
+          "sha256": null,
+          "parent_asset_id": null,
+          "parent_asset_version": null,
+          "sprite_metadata": null
+        }
+      ],
+      "generation": {
+        "brief_id": "brief.fixture.ida",
+        "requested_outputs": [
+          "portrait"
+        ],
+        "authorization": null,
+        "attempts": [],
+        "lineage_ids": []
+      }
+    }
+  ],
+  "catalogue": {
+    "schema_version": "cg-catalogue-1",
+    "attribute_order": [
+      "STR",
+      "DEX",
+      "CON",
+      "INT",
+      "WIS"
+    ],
+    "classes": [
+      {
+        "class_id": "class.knight",
+        "display_name": "Knight",
+        "key_attributes": [
+          "STR"
+        ],
+        "starting_scores": {
+          "STR": 9,
+          "DEX": 4,
+          "CON": 7,
+          "INT": 3,
+          "WIS": 2
+        }
+      },
+      {
+        "class_id": "class.archer",
+        "display_name": "Archer",
+        "key_attributes": [
+          "DEX"
+        ],
+        "starting_scores": {
+          "STR": 3,
+          "DEX": 9,
+          "CON": 4,
+          "INT": 6,
+          "WIS": 3
+        }
+      },
+      {
+        "class_id": "class.cleric",
+        "display_name": "Cleric",
+        "key_attributes": [
+          "WIS"
+        ],
+        "starting_scores": {
+          "STR": 4,
+          "DEX": 3,
+          "CON": 6,
+          "INT": 3,
+          "WIS": 9
+        }
+      },
+      {
+        "class_id": "class.wizard",
+        "display_name": "Wizard",
+        "key_attributes": [
+          "INT"
+        ],
+        "starting_scores": {
+          "STR": 2,
+          "DEX": 4,
+          "CON": 3,
+          "INT": 9,
+          "WIS": 7
+        }
+      },
+      {
+        "class_id": "class.paladin",
+        "display_name": "Paladin",
+        "key_attributes": [
+          "STR",
+          "WIS"
+        ],
+        "starting_scores": {
+          "STR": 7,
+          "DEX": 3,
+          "CON": 6,
+          "INT": 2,
+          "WIS": 7
+        }
+      },
+      {
+        "class_id": "class.ranger",
+        "display_name": "Ranger",
+        "key_attributes": [
+          "STR",
+          "DEX"
+        ],
+        "starting_scores": {
+          "STR": 7,
+          "DEX": 7,
+          "CON": 4,
+          "INT": 3,
+          "WIS": 4
+        }
+      },
+      {
+        "class_id": "class.bard",
+        "display_name": "Bard",
+        "key_attributes": [
+          "DEX",
+          "WIS"
+        ],
+        "starting_scores": {
+          "STR": 3,
+          "DEX": 7,
+          "CON": 4,
+          "INT": 4,
+          "WIS": 7
+        }
+      },
+      {
+        "class_id": "class.scout",
+        "display_name": "Scout",
+        "key_attributes": [
+          "DEX",
+          "INT"
+        ],
+        "starting_scores": {
+          "STR": 3,
+          "DEX": 7,
+          "CON": 4,
+          "INT": 7,
+          "WIS": 4
+        }
+      },
+      {
+        "class_id": "class.mage",
+        "display_name": "Mage",
+        "key_attributes": [
+          "INT",
+          "STR"
+        ],
+        "starting_scores": {
+          "STR": 7,
+          "DEX": 3,
+          "CON": 5,
+          "INT": 7,
+          "WIS": 3
+        }
+      },
+      {
+        "class_id": "class.sorcerer",
+        "display_name": "Sorcerer",
+        "key_attributes": [
+          "INT",
+          "WIS"
+        ],
+        "starting_scores": {
+          "STR": 2,
+          "DEX": 5,
+          "CON": 4,
+          "INT": 7,
+          "WIS": 7
+        }
+      }
+    ],
+    "templates": [
+      {
+        "profile_id": "tmpl.fixture.sprite_human_female",
+        "type": "sprite_master",
+        "status": "Approved",
+        "compatible_ancestries": [
+          "Human"
+        ],
+        "compatible_genders": [
+          "Female"
+        ],
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": "tmpl.fixture.anatomy_human_female",
+        "fitting_methods": [
+          "fixed"
+        ],
+        "approved_input_assets": [
+          {
+            "asset_id": "asset.fixture.body",
+            "version": "v1"
+          }
+        ],
+        "anchors": {
+          "foot": [
+            64,
+            120
+          ],
+          "hand": [
+            80,
+            70
+          ],
+          "equipment": {}
+        }
+      },
+      {
+        "profile_id": "tmpl.fixture.anatomy_human_female",
+        "type": "anatomy",
+        "status": "Approved",
+        "compatible_ancestries": [
+          "Human"
+        ],
+        "compatible_genders": [
+          "Female"
+        ],
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": null,
+        "fitting_methods": [
+          "fixed",
+          "modular"
+        ],
+        "approved_input_assets": [],
+        "anchors": null
+      },
+      {
+        "profile_id": "tmpl.fixture.portrait_style",
+        "type": "portrait_style",
+        "status": "Approved",
+        "compatible_ancestries": null,
+        "compatible_genders": null,
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": null,
+        "fitting_methods": [
+          "fixed",
+          "modular"
+        ],
+        "approved_input_assets": [],
+        "anchors": null
+      },
+      {
+        "profile_id": "tmpl.fixture.clothing_plain",
+        "type": "clothing",
+        "status": "Approved",
+        "compatible_ancestries": null,
+        "compatible_genders": null,
+        "art_family_id": "tmpl.fixture.art_family",
+        "anatomy_profile_id": null,
+        "fitting_methods": [
+          "fixed",
+          "modular"
+        ],
+        "approved_input_assets": [],
+        "anchors": null
+      },
+      {
+        "profile_id": "tmpl.fixture.art_family",
+        "type": "art_family",
+        "status": "Approved",
+        "compatible_ancestries": null,
+        "compatible_genders": null,
+        "art_family_id": null,
+        "anatomy_profile_id": null,
+        "fitting_methods": [
+          "fixed",
+          "modular"
+        ],
+        "approved_input_assets": [],
+        "anchors": null
+      }
+    ],
+    "assets": [
+      {
+        "asset_id": "asset.fixture.body",
+        "version": "v1",
+        "production_status": "approved_reference",
+        "role": "sprite",
+        "character_id": null,
+        "appearance_revision": null,
+        "path": null,
+        "source_uri": "fixture://asset.fixture.body",
+        "sha256": "1f99039f5ecd97c68f9a05b15b076ee3f37dd3c7e39fb661db39a75d8fb1e106",
+        "is_composite": false,
+        "parent_asset_id": null,
+        "parent_asset_version": null,
+        "sprite_metadata": null
+      },
+      {
+        "asset_id": "asset.fixture.wren.portrait",
+        "version": "v1",
+        "production_status": "planned",
+        "role": "portrait",
+        "character_id": "fixture_wren",
+        "appearance_revision": 1,
+        "path": null,
+        "source_uri": "fixture://asset.fixture.wren.portrait",
+        "sha256": null,
+        "is_composite": false,
+        "parent_asset_id": null,
+        "parent_asset_version": null,
+        "sprite_metadata": null
+      },
+      {
+        "asset_id": "asset.fixture.wren.sprite",
+        "version": "v1",
+        "production_status": "planned",
+        "role": "sprite",
+        "character_id": "fixture_wren",
+        "appearance_revision": 1,
+        "path": null,
+        "source_uri": "fixture://asset.fixture.wren.sprite",
+        "sha256": null,
+        "is_composite": false,
+        "parent_asset_id": null,
+        "parent_asset_version": null,
+        "sprite_metadata": null
+      },
+      {
+        "asset_id": "asset.fixture.ida.portrait",
+        "version": "v1",
+        "production_status": "planned",
+        "role": "portrait",
+        "character_id": "fixture_ida",
+        "appearance_revision": 1,
+        "path": null,
+        "source_uri": "fixture://asset.fixture.ida.portrait",
+        "sha256": null,
+        "is_composite": false,
+        "parent_asset_id": null,
+        "parent_asset_version": null,
+        "sprite_metadata": null
+      }
+    ],
+    "permissions": [
+      {
+        "asset_id": "asset.fixture.body",
+        "version": "v1",
+        "sha256": "1f99039f5ecd97c68f9a05b15b076ee3f37dd3c7e39fb661db39a75d8fb1e106",
+        "status": "Approved",
+        "source_uri": "fixture://asset.fixture.body",
+        "approval_id": "approval.fixture.body",
+        "scopes": [
+          {
+            "purpose": "anatomy",
+            "subject_id": null
+          }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "item_id": "item.fixture.sword"
+      },
+      {
+        "item_id": "item.fixture.bread"
+      }
+    ],
+    "loadouts": [
+      {
+        "loadout_id": "loadout.fixture.knight",
+        "class_id": "class.knight",
+        "holdings": [
+          {
+            "item_id": "item.fixture.sword",
+            "quantity": 1
+          }
+        ],
+        "spell_ids": [],
+        "equipment_eligibility_ids": [
+          "item.fixture.sword"
+        ],
+        "spell_definitions_complete": true
+      }
+    ],
+    "trade_profiles": [
+      {
+        "trade_profile_id": "trade.fixture.none",
+        "can_trade": false
+      },
+      {
+        "trade_profile_id": "trade.fixture.baker",
+        "can_trade": true
+      }
+    ],
+    "spells": [
+      {
+        "spell_id": "spell.fixture.spark"
+      }
+    ],
+    "lineage": []
+  },
+  "source_manifest": []
+}

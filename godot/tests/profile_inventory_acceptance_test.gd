@@ -14,6 +14,10 @@ extends SceneTree
 # sheet_appearance.gd layers(gear, prefs, combat, available, facing) for the cosmetic fallback.
 # Where the contract fixes no wording, checks look for values, not phrasing. M13: each page shows
 # State.build_reference() (headless runs read "dev build") in a readable footer.
+# Stage 26 amendment (Claude, 16 Dec 2026, James's amended scope): the initiative bonus is raw CON
+# + equipment, and the Holy Staff attacks with WIS. Nothing else changed; commit unchanged.
+# Reissue (Claude, 16 Dec 2026, Codex review conflict 1 at 9f6672b): the Arcane Staff text (M8) now
+# names Intelligence, matching the approved Wizard INT casting. Nothing else changed; commit unchanged.
 #
 # Not covered here: AC12 visual acceptance (see profile_inventory_visual.gd and the checklist),
 # over-capacity preparation (unreachable with the current catalogue: each class knows no more
@@ -395,7 +399,7 @@ func corrected_items() -> void:
     var staff := str(Gear.ITEMS.data.arcaneStaff.desc)
     check(not gloves.contains("equipped primary attack") and gloves.to_lower().contains("spell"),
         "M8: Fencer's Gloves text covers spell attacks: " + gloves)
-    check(not staff.contains("to its spell attack") and staff.to_lower().contains("spell") and (staff.contains("Wisdom") or staff.contains("WIS")),
+    check(not staff.contains("to its spell attack") and staff.to_lower().contains("spell") and (staff.contains("Intelligence") or staff.contains("INT")),
         "M8: Arcane Staff text matches its attack rules: " + staff)
     check(not Art.ITEM_CELLS.has("moonAmulet") or Art.ITEM_CELLS.moonAmulet != Art.ITEM_CELLS.get("sunAmulet"),
         "M9: the Moon Amulet no longer shows the Sun Amulet's picture")
@@ -645,7 +649,7 @@ func hero_statistics(board, sheet, unit, id: String) -> void:
     var attack: int = mod.call(unit.stats[primary.stat]) + Rules.PROFICIENCY + unit.gear_attack
     var ac: int = mod.call(unit.stats.con) + half.call(mod.call(unit.stats.dex)) + unit.gear_ac
     var mr: int = mod.call(unit.stats.wis) + half.call(mod.call(unit.stats.int)) + unit.gear_mr
-    var initiative: int = int(unit.stats.int) + unit.gear_initiative
+    var initiative: int = int(unit.stats.con) + unit.gear_initiative
     check(attack == b.attack_bonus(unit, b.actions_for(unit)[0]) and ac == b.physical_defense(unit) and mr == b.magic_defense(unit),
         "%s expected values agree with the encounter rules" % id)
     for pair in [["AC", "%+d" % ac], ["MR", "%+d" % mr], ["Attack", "%+d" % attack], ["Initiative roll", str(unit.initiative)]]:
@@ -893,8 +897,8 @@ func holy_staff(board, sheet, cleric) -> void:
     var gear: Dictionary = State.inventory.equipment["C"]
     check(gear.get("mainHand", "") == "holyStaff" and gear.get("offHand", "") == "", "Holy Staff in Main Hand, Off Hand empty")
     var weapon: Dictionary = cleric.weapon
-    check(weapon.get("name") == "Holy Staff" and weapon.get("range") == 6 and weapon.get("ap") == 2 and weapon.get("stat") == "int"
-        and weapon.get("type") == "magic" and weapon.get("dice") == Vector2i(1, 8), "Staff: range 6, 2 AP, INT magic, 1d8: " + str(weapon))
+    check(weapon.get("name") == "Holy Staff" and weapon.get("range") == 6 and weapon.get("ap") == 2 and weapon.get("stat") == "wis"
+        and weapon.get("type") == "magic" and weapon.get("dice") == Vector2i(1, 8), "Staff: range 6, 2 AP, WIS magic, 1d8: " + str(weapon))
     check(battle.attack_bonus(cleric, "basic") == 7 and battle.physical_defense(cleric) == 2, "Staff attack +7 and AC +2")
     check(subtree_text(slot_named(sheet, "Main Hand")).contains("Holy Staff") and slot_named(sheet, "Off Hand").disabled,
         "Inventory slots update immediately")
