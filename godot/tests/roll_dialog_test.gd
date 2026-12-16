@@ -444,16 +444,11 @@ func ac6_replay_parity() -> void:
             dialog().dismiss()
     var result: Dictionary = await Sequence.run(self, scene, settle)
     scene.auto_enemy = false
-    # Emit a reviewed capture candidate if the approved rules change seeded results.
-    # The existing parity assertions remain mandatory.
-    var mismatch := false
+    # Stage 26 baseline captured from the approved rules in CI run 49693550347.
     for key in ["seed", "steps", "snapshots", "log", "next_roll"]:
         var expected := JSON.stringify(baseline[key], "", true)
         var actual := JSON.stringify(JSON.parse_string(JSON.stringify(result[key])), "", true)
-        mismatch = mismatch or expected != actual
         check(expected == actual, "Replay matches the Stage 26 rules baseline: " + key)
-    if mismatch:
-        print("STAGE26_REPLAY_CAPTURE ", JSON.stringify(result, "", true))
     var actions := 0
     for line in baseline["log"]:
         if " → " in line or " casts " in line:

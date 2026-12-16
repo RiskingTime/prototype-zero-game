@@ -12,7 +12,7 @@ Browser v0.13 (`index.html`, `history/`, `releases/`) is frozen as the rules ref
 
 ## Battlefield animation and combat presentation programme
 
-The next new story battlefield is Wolves at the Ford. See [Return to the Oak](COMBAT_PRESENTATION.md#return-to-the-oak--approved-route-future-implementation) for approved future scope. Stage 26 retains the existing runtime routes; Wolves at the Ford and scroll ownership are future runtime requirements only. CG-0 remains offline authoring infrastructure; the [CG-0 acceptance contract](tools/character_generation/CONTRACT.md) records the agreed writer/reviewer interface.
+The next new story battlefield is Wolves at the Ford. See [Return to the Oak](COMBAT_PRESENTATION.md#return-to-the-oak--approved-route-future-implementation) for approved future scope. Stage 26 retains the existing runtime routes; Wolves at the Ford and scroll ownership are future runtime requirements only. CG-0 remains offline authoring infrastructure; see [character generation](CHARACTER_GENERATION.md). The [CG-0 acceptance contract](tools/character_generation/CONTRACT.md) records the agreed writer/reviewer interface.
 
 The approved programme direction is documented in the Drive **Prototype Zero - Battlefield Animation & Combat Presentation Development Plan** and the version-controlled [combat presentation technical specification](COMBAT_PRESENTATION.md). The Single-Artist, Reusable-Engine and Living-World principles govern every relevant phase. Build for an immediate gameplay requirement, design for reuse, demonstrate reuse, and expand as necessary.
 
