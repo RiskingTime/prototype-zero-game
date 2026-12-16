@@ -1,0 +1,11 @@
+Class template ID,Class,Key attributes,STR,DEX,CON,INT,WIS,Total,Status,Runtime source,Notes
+class.knight,Knight,STR,9,4,7,3,2,25,Approved standard,fixture,synthetic copy
+class.archer,Archer,DEX,3,9,4,6,3,25,Approved standard,fixture,synthetic copy
+class.cleric,Cleric,WIS,4,3,6,3,9,25,Approved standard,fixture,synthetic copy
+class.wizard,Wizard,INT,2,4,3,9,7,25,Approved standard,fixture,synthetic copy
+class.paladin,Paladin,STR WIS,7,3,6,2,7,25,Approved standard,fixture,synthetic copy
+class.ranger,Ranger,STR DEX,7,7,4,3,4,25,Approved standard,fixture,synthetic copy
+class.bard,Bard,DEX WIS,3,7,4,4,7,25,Approved standard,fixture,synthetic copy
+class.scout,Scout,DEX INT,3,7,4,7,4,25,Approved standard,fixture,synthetic copy
+class.mage,Mage,INT STR,7,3,5,7,3,25,Approved standard,fixture,synthetic copy
+class.sorcerer,Sorcerer,INT WIS,2,5,4,7,7,25,Approved standard,fixture,synthetic copy
