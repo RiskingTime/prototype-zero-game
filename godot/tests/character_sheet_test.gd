@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 const State = preload("res://scripts/game_state.gd")
 const Gear = preload("res://scripts/party_inventory.gd")
 const Look = preload("res://scripts/sheet_appearance.gd")
@@ -20,6 +22,7 @@ func run() -> void:
     check(State.parse_build_reference("Git commit: unknown") == "dev build","Missing build fallback")
     legacy_and_layers()
     State.start_new_game()
+    Supplies.stock_bag()
     State.character = {"ancestry":"Human","gender":"Female","hair_slot":3,"hair":"Braid"}
     var camp = load("res://scenes/camp.tscn").instantiate()
     root.add_child(camp)
@@ -140,8 +143,8 @@ func run() -> void:
     State.start_new_game()
     board.restart_same_seed()
     check(State.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
-    check(board.battle.unit("C").weapon.name == "Blessed Mace" and State.inventory.bags.healingPotion == 3,
-        "fresh game restores inventory")
+    check(board.battle.unit("C").weapon.name == "Blessed Mace" and State.inventory.bags.is_empty(),
+        "New Game clears supplies and restores the Cleric loadout")
     if failures == 0:
         print("CHARACTER SHEET PASSED: ",checks," checks")
     quit(1 if failures else 0)
