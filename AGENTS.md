@@ -86,7 +86,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - Test scripts live in `godot/tests/`. They extend `SceneTree`, print a `... PASSED` line and call `quit(0)` on success, and `printerr` a `... FAILED: <reason>` line and call `quit(1)` on failure.
 - Name a new test script with the `_test.gd` suffix to include it in CI automatically.
 - Always run tests with a timeout. On Godot 4.7.2 a script runtime error or a missing `quit()` leaves Godot running instead of exiting.
-- CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` and `godot-*` **only when `godot/**` or the workflow file changes**, and on manual `workflow_dispatch`. It does not run on pull requests, so docs-only pushes get no CI run.
+- Godot CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` or `godot-*` when a changed path matches `godot/**`, `tools/cinematics/**` or `.github/workflows/godot-windows.yml`. This includes documentation under either watched directory. Manual `workflow_dispatch` remains available. There is no `pull_request` trigger. Checks visible on a PR can come from a push to its head branch.
 - CI imports the project, automatically runs every `godot/tests/*_test.gd` script, exports Windows, and uploads an artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). Every release includes an itch.io upload ZIP from the same commit, with index.html at its root. Give James the ZIP to upload and archive it alongside the Windows package. CI artifacts expire after 30 days.
 
 ## Builds and releases

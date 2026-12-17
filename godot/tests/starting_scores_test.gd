@@ -8,6 +8,7 @@ extends SceneTree
 # Scout scores" checks are replaced by checks that the creator, the record and Camp show no
 # class or scores. UI steps use real clicks pushed through the viewport.
 # Stage 20: New Game and Begin play a film first; the UI steps click its Skip control.
+# Stage 27 (independent reviewer replacement, Claude): the films are compact timeline packs.
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
@@ -111,7 +112,7 @@ func creator_offers_no_scores() -> void:
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     check(await wait_for_scene(OPENING), "Opening screen")
     await click(current_scene.find_child("NewGame", true, false))
-    await skip_film("Between-Two-Silences-B.ogv")
+    await skip_film("opening.pzpack")
     check(await wait_for_scene(CREATOR), "New Game opens the creator after the film")
     var shown := visible_text(current_scene)
     for class_id in EXPECTED:
@@ -128,7 +129,7 @@ func record_and_camp_without_scores() -> void:
     await click(c.option_button("ancestry", "Dwarf"))
     await click(c.option_button("gender", "Male"))
     await click(c.begin_button())
-    await skip_film("Where-They-Found-You.ogv")
+    await skip_film("found.pzpack")
     await rest_by_fire()
     check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
@@ -170,9 +171,12 @@ func rest_by_fire() -> void:
 # Stage 20: New Game and Begin play a film first. Check the real film, then click Skip.
 func skip_film(film: String) -> void:
     check(await wait_for_scene(CINEMATIC), "The film scene opens: " + film)
-    var player = current_scene.find_child("Film", true, false)
-    check(player != null and player.stream != null and player.stream.resource_path.ends_with(film)
-        and player.is_playing(), "Playing " + film)
+    var movie = current_scene
+    var picture := movie.find_child("Film", true, false) as TextureRect
+    var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
+    check(movie.film_path == "res://assets/cinematics/" + film and movie.failure.is_empty()
+        and picture != null and picture.texture != null and audio != null
+        and audio.stream is AudioStreamOggVorbis and audio.playing, "Playing " + film)
     for i in 120:
         if current_scene.accepts_input():
             break
