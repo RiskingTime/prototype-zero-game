@@ -19,7 +19,9 @@ func _verify() -> void:
     scene.auto_enemy = false
     root.add_child(scene)
     await process_frame
-    scene.new_battle(1)
+    # Picking, washout and drag exercise real Knight input. Start with K naturally
+    # first so exhausting AP advances to a different unit, even after restart.
+    scene.new_battle(4)
     check_landscape(scene)
     var rules = scene.battle
     check_obscured_tile(scene)
@@ -105,7 +107,8 @@ func left_button(point: Vector2, down: bool, exact_tile := false) -> void:
 func check_left_drag(scene) -> void:
     var rules = scene.battle
     var knight = rules.unit("K")
-    rules.active = knight
+    check(rules.active == knight and rules.order[rules._turn_index] == knight,
+        "Knight owns the current initiative slot")
     scene._turn_changed()
     var camera: Camera3D = scene.get_camera()
     var dest := Vector2i(4, 3)
@@ -136,7 +139,8 @@ func check_obscured_tile(scene) -> void:
     var rear = rules.unit("L")
     ogre.cell = Vector2i(5, 5)
     var dest := Vector2i(4, 4)
-    rules.active = knight
+    check(rules.active == knight and rules.order[rules._turn_index] == knight,
+        "Knight owns the current initiative slot")
     scene._turn_changed()
     var screen: Vector2 = scene.get_camera().unproject_position(scene.cell_to_world(dest))
     check(scene._cell_under(screen) == ogre.cell, "Ogre intercepts the ordinary torso click")
@@ -175,7 +179,8 @@ func check_landscape(scene) -> void:
 func check_washout_route(scene) -> void:
     var rules = scene.battle
     var knight = rules.unit("K")
-    rules.active = knight
+    check(rules.active == knight and rules.order[rules._turn_index] == knight,
+        "Knight owns the current initiative slot")
     knight.cell = Vector2i(7, 7)
     scene._turn_changed()
     var dest := Vector2i(11, 7)
@@ -190,14 +195,16 @@ func check_washout_route(scene) -> void:
     var cost: int = rules.movement_cost(knight,dest)
     check(scene._route_cost.text == "%d AP" % cost, "Destination shows quoted AP")
     var ap: int = knight.ap
-    print("DIAG seed=", rules.seed, " cursor=", rules._turn_index, " rank=", rules.order.find(knight), " round=", rules.round_number, " ap=", ap, " route=", route, " cost=", cost)
-    var accepted: bool = scene.play_cell(dest)
-    print("DIAG accepted=", accepted, " cursor=", rules._turn_index, " active=", rules.active.id, " K.ap=", knight.ap, " turns=", knight.turn_count, " log=", rules.log)
-    scene.new_battle(1)
-    rules.active = rules.unit("K")
-    rules.active.cell = Vector2i(7,7)
-    var moved: bool = rules.move(dest)
-    print("DIAG direct move=", moved, " ap=", rules.active.ap, " spent=", rules.active.move_ap_spent)
-    rules.end_turn()
-    print("DIAG after end_turn=", rules.active.id, " ap=", rules.active.ap)
-    check(accepted and knight.ap == ap - cost, "Executed move charges the quoted amount")
+    check(ap == 3 and cost == 3, "Washout consumes a full turn")
+    var successor = rules.order[1]
+    check(rules._turn_index == 0 and successor != knight and successor.alive(),
+        "Knight acts first with a distinct living successor")
+    var turns: int = knight.turn_count
+    var entries: int = rules.log.size()
+    check(scene.play_cell(dest), "Scene accepts the washout move")
+    check(knight.cell == dest, "Knight reaches the quoted destination")
+    check(knight.ap == ap - cost, "Executed move charges the quoted amount")
+    check(knight.move_ap_spent == cost, "Movement spend matches the preview")
+    check(rules.log.size() == entries + 1, "Move recorded exactly once")
+    check(knight.turn_count == turns + 1 and rules._turn_index == 1 and rules.active == successor,
+        "Exhaustion advances exactly once to the next initiative slot")
