@@ -19,6 +19,7 @@ func _verify() -> void:
     scene.auto_enemy = false
     root.add_child(scene)
     await process_frame
+    scene.new_battle(1)
     check_landscape(scene)
     var rules = scene.battle
     check_obscured_tile(scene)
@@ -189,4 +190,14 @@ func check_washout_route(scene) -> void:
     var cost: int = rules.movement_cost(knight,dest)
     check(scene._route_cost.text == "%d AP" % cost, "Destination shows quoted AP")
     var ap: int = knight.ap
-    check(scene.play_cell(dest) and knight.ap == ap - cost, "Executed move charges the quoted amount")
+    print("DIAG seed=", rules.seed, " cursor=", rules._turn_index, " rank=", rules.order.find(knight), " round=", rules.round_number, " ap=", ap, " route=", route, " cost=", cost)
+    var accepted: bool = scene.play_cell(dest)
+    print("DIAG accepted=", accepted, " cursor=", rules._turn_index, " active=", rules.active.id, " K.ap=", knight.ap, " turns=", knight.turn_count, " log=", rules.log)
+    scene.new_battle(1)
+    rules.active = rules.unit("K")
+    rules.active.cell = Vector2i(7,7)
+    var moved: bool = rules.move(dest)
+    print("DIAG direct move=", moved, " ap=", rules.active.ap, " spent=", rules.active.move_ap_spent)
+    rules.end_turn()
+    print("DIAG after end_turn=", rules.active.id, " ap=", rules.active.ap)
+    check(accepted and knight.ap == ap - cost, "Executed move charges the quoted amount")
