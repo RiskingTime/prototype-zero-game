@@ -1,0 +1,299 @@
+{
+  "scene": "MG01",
+  "title": "A Bowl by the Fire",
+  "version": "Draft 2.5",
+  "entry": "arrival",
+  "background": "camp_twilight",
+  "music": "Embers-Between-Strangers.ogg",
+  "ambience": "",
+  "trigger": "First arrival after Where They Found You",
+  "schema": "dialogue-2",
+  "cast": {
+    "You": {
+      "portrait": "selected_player",
+      "nameplate": "You"
+    },
+    "Narrator": {
+      "portrait": "",
+      "nameplate": ""
+    },
+    "Brother Alden": {
+      "portrait": "Alden-Cleric",
+      "nameplate": "Alden"
+    },
+    "Tovan": {
+      "portrait": "Tovan-Ranger",
+      "nameplate": "Tovan"
+    },
+    "Mara": {
+      "portrait": "Mara-Archer",
+      "nameplate": "Mara"
+    }
+  },
+  "lines": {
+    "MG01_arrival_fire": {
+      "speaker": "Narrator",
+      "text": "You edge towards the fire, one hand trailing along the fence. Three strangers sit eating stew. For a while, the only sound is the scrape of spoons against wood.",
+      "presentation": "narration"
+    },
+    "MG01_arrival_dog": {
+      "speaker": "Narrator",
+      "text": "“Bracken, leave it,” the big man murmurs. A hound lifts his head, his tail knocking twice against the bench. The woman in blue slides over to make room.",
+      "presentation": "narration"
+    },
+    "MG01_arrival_welcome": {
+      "speaker": "Mara",
+      "text": "There you are. We were starting to worry. Come sit by me. How’s your head?",
+      "presentation": "speech"
+    },
+    "MG01_name_choice": {
+      "speaker": "You",
+      "text": "My head hurts. Do you know my name?",
+      "presentation": "speech"
+    },
+    "MG01_name_care": {
+      "speaker": "Brother Alden",
+      "text": "Here.",
+      "presentation": "speech"
+    },
+    "MG01_name_bowl": {
+      "speaker": "Narrator",
+      "text": "Both hands round the bowl.",
+      "presentation": "narration"
+    },
+    "MG01_name_steady": {
+      "speaker": "Brother Alden",
+      "text": "I’ll hold it till you’ve got it.",
+      "presentation": "speech"
+    },
+    "MG01_name_reply": {
+      "speaker": "Mara",
+      "text": "I was hoping you could tell us. I asked you once on the way back. You gave me the name of every bird we passed.",
+      "presentation": "speech"
+    },
+    "MG01_name_pause": {
+      "speaker": "Mara",
+      "text": "Then I asked what to call you, and you went quiet.",
+      "presentation": "speech"
+    },
+    "MG01_rescue_choice": {
+      "speaker": "You",
+      "text": "How did I get here?",
+      "presentation": "speech"
+    },
+    "MG01_rescue_oak": {
+      "speaker": "Mara",
+      "text": "Bracken found you under a fallen oak. Alden got you breathing steadily again. We took turns carrying you down.",
+      "presentation": "speech"
+    },
+    "MG01_rescue_dog": {
+      "speaker": "Tovan",
+      "text": "That dog will follow a fox down a hole he can barely fit his nose into. Mara says he wouldn’t go near those roots.",
+      "presentation": "speech"
+    },
+    "MG01_rescue_hint": {
+      "speaker": "Narrator",
+      "text": "At the word “roots”, you feel cold earth beneath your nails.",
+      "presentation": "narration"
+    },
+    "MG01_place_choice": {
+      "speaker": "You",
+      "text": "Where am I? Who are you three?",
+      "presentation": "speech"
+    },
+    "MG01_place_camp": {
+      "speaker": "Mara",
+      "text": "I’m Mara. That’s Brother Alden, and the big fellow slipping meat to the dog is Tovan. See those lights on the hill? That’s Mossgate.",
+      "presentation": "speech"
+    },
+    "MG01_place_home": {
+      "speaker": "Tovan",
+      "text": "This is where you stay while the town decides whether to let you in. I’ve been here nine years.",
+      "presentation": "speech"
+    },
+    "MG01_place_grin": {
+      "speaker": "Tovan",
+      "text": "Any day now.",
+      "presentation": "speech"
+    },
+    "MG01_memory_choice": {
+      "speaker": "You",
+      "text": "Try to recall the last thing you heard.",
+      "presentation": "action"
+    },
+    "MG01_heard_sound": {
+      "speaker": "Narrator",
+      "text": "A bell sounds once. You remember feeling it through your cheek, pressed against the ground.",
+      "presentation": "narration"
+    },
+    "MG01_heard_react": {
+      "speaker": "Brother Alden",
+      "text": "What is it? You’ve gone quite pale.",
+      "presentation": "speech"
+    },
+    "MG01_lost_smoke": {
+      "speaker": "Narrator",
+      "text": "For a moment you can almost hear it. A wet log spits in the fire and the sound is gone.",
+      "presentation": "narration"
+    },
+    "MG01_lost_help": {
+      "speaker": "Tovan",
+      "text": "Leave it be for tonight. I can show you where Bracken stopped. Sometimes it helps to stand where you stood.",
+      "presentation": "speech"
+    },
+    "MG01_bell_choice": {
+      "speaker": "You",
+      "text": "Is there a bell somewhere beneath the ground?",
+      "presentation": "speech"
+    },
+    "MG01_bell_spoon": {
+      "speaker": "Narrator",
+      "text": "The older man sets his spoon down very carefully.",
+      "presentation": "narration"
+    },
+    "MG01_bell_secret": {
+      "speaker": "Brother Alden",
+      "text": "Who told you about that?",
+      "presentation": "speech"
+    },
+    "MG01_bell_look": {
+      "speaker": "Mara",
+      "text": "Alden. We haven’t told them a thing.",
+      "presentation": "speech"
+    },
+    "MG01_hound_choice": {
+      "speaker": "You",
+      "text": "Will Bracken take us back there?",
+      "presentation": "speech"
+    },
+    "MG01_hound_trail": {
+      "speaker": "Tovan",
+      "text": "As far as the stream. After that he’ll wait for us. He’s got more sense than I have.",
+      "presentation": "speech"
+    },
+    "MG01_rest_choice": {
+      "speaker": "You",
+      "text": "I need a moment. Let me sit by the fire.",
+      "presentation": "speech"
+    },
+    "MG01_rest_stay": {
+      "speaker": "Brother Alden",
+      "text": "Take your time. There’s more in the pot.",
+      "presentation": "speech"
+    },
+    "MG01_rest_end": {
+      "speaker": "Narrator",
+      "text": "The hound settles against your boots. For the first time since waking, you feel warm.",
+      "presentation": "narration"
+    }
+  },
+  "nodes": {
+    "arrival": {
+      "lines": [
+        "MG01_arrival_fire",
+        "MG01_arrival_dog",
+        "MG01_arrival_welcome"
+      ],
+      "next": "questions"
+    },
+    "questions": {
+      "choices": [
+        "name",
+        "rescue",
+        "place",
+        "memory",
+        "bell",
+        "hound",
+        "rest"
+      ],
+      "answered": "hide"
+    },
+    "name": {
+      "lines": [
+        "MG01_name_care",
+        "MG01_name_bowl",
+        "MG01_name_steady",
+        "MG01_name_reply",
+        "MG01_name_pause"
+      ],
+      "choice": "MG01_name_choice",
+      "next": "questions"
+    },
+    "rescue": {
+      "lines": [
+        "MG01_rescue_oak",
+        "MG01_rescue_dog",
+        "MG01_rescue_hint"
+      ],
+      "choice": "MG01_rescue_choice",
+      "next": "questions"
+    },
+    "place": {
+      "lines": [
+        "MG01_place_camp",
+        "MG01_place_home",
+        "MG01_place_grin"
+      ],
+      "choice": "MG01_place_choice",
+      "next": "questions"
+    },
+    "memory": {
+      "lines": [],
+      "choice": "MG01_memory_choice",
+      "check": {
+        "attribute": "Wisdom",
+        "die": 20,
+        "bonus": 0,
+        "dc": 12,
+        "success": "heard",
+        "successText": "You remember a bell. You can ask Alden about the sound.",
+        "failure": "lost",
+        "failureText": "The memory slips away. You can still ask Tovan if Bracken will lead you back.",
+        "once": true
+      }
+    },
+    "heard": {
+      "lines": [
+        "MG01_heard_sound",
+        "MG01_heard_react"
+      ],
+      "next": "questions"
+    },
+    "lost": {
+      "lines": [
+        "MG01_lost_smoke",
+        "MG01_lost_help"
+      ],
+      "next": "questions"
+    },
+    "bell": {
+      "lines": [
+        "MG01_bell_spoon",
+        "MG01_bell_secret",
+        "MG01_bell_look"
+      ],
+      "choice": "MG01_bell_choice",
+      "requires": "heard",
+      "next": "questions"
+    },
+    "hound": {
+      "lines": [
+        "MG01_hound_trail"
+      ],
+      "choice": "MG01_hound_choice",
+      "requires": "lost",
+      "next": "questions"
+    },
+    "rest": {
+      "lines": [
+        "MG01_rest_stay",
+        "MG01_rest_end"
+      ],
+      "choice": "MG01_rest_choice",
+      "next": "end"
+    },
+    "end": {
+      "exit": "camp"
+    }
+  }
+}

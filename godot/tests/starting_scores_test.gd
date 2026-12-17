@@ -1,12 +1,19 @@
 extends SceneTree
 
 # Stage 6b: provisional class starting scores, delegated by James and relayed by Codex on
-# Nov 28, 2026. Checks the preset table, modifiers (score - 5), the Class step display, that
-# ancestry does not change the scores, the finished record and Camp. UI steps use real
-# clicks and typing pushed through the viewport.
+# Nov 28, 2026. Checks the preset table and modifiers (score - 5).
+# Stage 19: the creator no longer has a Class step. The protagonist begins without a class,
+# and class selection will unlock later as a mission reward, so the presets stay in the data
+# but no character receives them at creation. The Class-step display and "Camp carries the
+# Scout scores" checks are replaced by checks that the creator, the record and Camp show no
+# class or scores. UI steps use real clicks pushed through the viewport.
+# Stage 20: New Game and Begin play a film first; the UI steps click its Skip control.
+# Stage 27 (independent reviewer replacement, Claude): the films are compact timeline packs.
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
+const CINEMATIC := "res://scenes/cinematic.tscn"
+const DIALOGUE := "res://scenes/dialogue.tscn"
 const Options = preload("res://scripts/character_options.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const ORDER := ["STR", "DEX", "CON", "INT", "WIS"]
@@ -24,7 +31,6 @@ const EXPECTED := {
     "Sorcerer": [2, 5, 4, 7, 7],
 }
 const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
-const HERO_NAME := "Brannoc Ashby"
 
 var failures := 0
 var completed := 0
@@ -43,13 +49,13 @@ func check(ok: bool, reason: String) -> void:
 func _run() -> void:
     preset_table()
     modifiers()
-    await class_step_display()
-    await finished_record_and_camp()
+    await creator_offers_no_scores()
+    await record_and_camp_without_scores()
     check(completed == 4, "All four groups reached their final assertion (%d)" % completed)
     if failures == 0:
         print("STARTING SCORES TEST PASSED: 10 class presets totalling 25, key attributes highest, "
-            + "modifier = score - 5, Class step and summary show the selected class's scores, "
-            + "ancestry leaves them unchanged, record and Camp carry them.")
+            + "modifier = score - 5, kept for the later class unlock; the creator, the new record "
+            + "and Camp show no class or scores.")
     quit(0 if failures == 0 else 1)
 
 
@@ -58,13 +64,6 @@ func expected_scores(class_id: String) -> Dictionary:
     for i in ORDER.size():
         result[ORDER[i]] = EXPECTED[class_id][i]
     return result
-
-
-func expected_text(class_id: String) -> String:
-    var bits := PackedStringArray()
-    for i in ORDER.size():
-        bits.append("%s %d" % [ORDER[i], EXPECTED[class_id][i]])
-    return " · ".join(bits)
 
 
 # --- Data --------------------------------------------------------------------------------------
@@ -107,81 +106,44 @@ func modifiers() -> void:
     completed += 1
 
 
-# --- Class step --------------------------------------------------------------------------------
+# --- Stage 19: no class or scores at creation ----------------------------------------------
 
-func class_step_display() -> void:
+func creator_offers_no_scores() -> void:
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     check(await wait_for_scene(OPENING), "Opening screen")
-    await click(current_scene.get_node("Artwork/NewGame"))
-    check(await wait_for_scene(CREATOR), "New Game opens the creator")
-    var c = current_scene
-    for i in 3:
-        await click(c.next_button())
-    check(c.current_step() == 3, "Class step reached")
-    for code in ORDER:
-        check(score_label(c, code).text == "—" and modifier_label(c, code).text == "",
-            "No score for %s before a class is chosen" % code)
-    check(line_with(c.summary_text(), "Scores:") == "Scores: —", "Summary has no scores yet")
-
+    await click(current_scene.find_child("NewGame", true, false))
+    await skip_film("opening.pzpack")
+    check(await wait_for_scene(CREATOR), "New Game opens the creator after the film")
+    var shown := visible_text(current_scene)
     for class_id in EXPECTED:
-        await click(c.option_button("class", class_id))
-        for i in ORDER.size():
-            var code: String = ORDER[i]
-            var score: int = EXPECTED[class_id][i]
-            check(score_label(c, code).is_visible_in_tree() and score_label(c, code).text == str(score),
-                "%s shows %s %d" % [class_id, code, score])
-            check(modifier_label(c, code).text.ends_with("%+d" % (score - 5)),
-                "%s shows %s modifier %+d: '%s'" % [class_id, code, score - 5, modifier_label(c, code).text])
-        check(line_with(c.summary_text(), "Scores:") == "Scores: " + expected_text(class_id),
-            "Summary shows %s scores: %s" % [class_id, line_with(c.summary_text(), "Scores:")])
-
-    # Ancestry does not adjust the scores: pick Scout, then click every ancestry.
-    await click(c.option_button("class", "Scout"))
-    for i in 3:
-        await click(c.back_button())
-    for ancestry in ANCESTRIES:
-        await click(c.option_button("ancestry", ancestry))
-        check(line_with(c.summary_text(), "Scores:") == "Scores: " + expected_text("Scout"),
-            "%s Scout keeps the Scout preset" % ancestry)
+        check(not class_id in shown, "The creator offers no class: " + class_id)
+    for code in ORDER:
+        check(not code in shown and not Options.ATTRIBUTE_NAMES[code] in shown,
+            "The creator shows no %s score" % code)
+    check(not "Score" in shown and not "Key attributes" in shown, "No scores or key attributes")
     completed += 1
 
 
-# --- Record and Camp ---------------------------------------------------------------------------
-
-func finished_record_and_camp() -> void:
+func record_and_camp_without_scores() -> void:
     var c = current_scene
     await click(c.option_button("ancestry", "Dwarf"))
     await click(c.option_button("gender", "Male"))
-    await click(c.name_field())
-    await type_text(HERO_NAME)
-    for i in 3:
-        await click(c.next_button())
-    # Change class once more so the record must follow the final choice.
-    await click(c.option_button("class", "Knight"))
-    await click(c.option_button("class", "Scout"))
-    await click(c.next_button())
-    check(await wait_for_scene(CAMP), "Finish opens Camp")
+    await click(c.begin_button())
+    await skip_film("found.pzpack")
+    await rest_by_fire()
+    check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
-    check(record.get("name") == HERO_NAME and record.get("ancestry") == "Dwarf"
-        and record.get("class") == "Scout", "Record is the named Dwarf Scout")
-    check(record.get("attributes") == expected_scores("Scout"),
-        "Record carries the Scout scores: %s" % str(record.get("attributes")))
+    for field in ["class", "attributes", "key_attributes"]:
+        check(not record.has(field), "The new record has no " + field)
+    check(record.get("ancestry") == "Dwarf", "The record keeps the chosen ancestry")
     var shown := visible_text(current_scene)
-    check(("Scores: " + expected_text("Scout")) in shown, "Camp shows the Scout scores")
-    record["attributes"]["STR"] = 99
-    check(Options.starting_scores("Scout")["STR"] == 3, "Editing the record leaves the preset intact")
+    check(not "Scores" in shown and "No class yet" in shown, "Camp shows no class or scores")
+    check(Options.starting_scores("Scout") == expected_scores("Scout"),
+        "The Scout preset is unchanged for the later class unlock")
     completed += 1
 
 
 # --- Helpers -----------------------------------------------------------------------------------
-
-func score_label(c, code: String) -> Label:
-    return c.find_child("AttributeScores", true, false).get_node(code + "/Score")
-
-
-func modifier_label(c, code: String) -> Label:
-    return c.find_child("AttributeScores", true, false).get_node(code + "/Modifier")
-
 
 func wait_for_scene(path: String) -> bool:
     for i in 120:
@@ -191,6 +153,35 @@ func wait_for_scene(path: String) -> bool:
             await process_frame
             return true
     return false
+
+
+# Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
+# fire (MG01) before Camp. Finish the opening exchange, rest by the fire, finish the last one.
+func rest_by_fire() -> void:
+    check(await wait_for_scene(DIALOGUE), "The evening by the fire follows the film")
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        var control := current_scene.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+        if control:
+            control.pressed.emit()
+        for i in 3:
+            await process_frame
+
+
+# Stage 20: New Game and Begin play a film first. Check the real film, then click Skip.
+func skip_film(film: String) -> void:
+    check(await wait_for_scene(CINEMATIC), "The film scene opens: " + film)
+    var movie = current_scene
+    var picture := movie.find_child("Film", true, false) as TextureRect
+    var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
+    check(movie.film_path == "res://assets/cinematics/" + film and movie.failure.is_empty()
+        and picture != null and picture.texture != null and audio != null
+        and audio.stream is AudioStreamOggVorbis and audio.playing, "Playing " + film)
+    for i in 120:
+        if current_scene.accepts_input():
+            break
+        await process_frame
+    await click(current_scene.find_child("Skip", true, false))
 
 
 func click(control: Control) -> void:
@@ -214,28 +205,9 @@ func click(control: Control) -> void:
     await process_frame
 
 
-func type_text(text: String) -> void:
-    for i in text.length():
-        var event := InputEventKey.new()
-        event.unicode = text.unicode_at(i)
-        event.pressed = true
-        root.push_input(event)
-        var release := event.duplicate() as InputEventKey
-        release.pressed = false
-        root.push_input(release)
-    await process_frame
-
-
 func visible_text(node: Node) -> String:
     var bits := PackedStringArray()
     for n in node.find_children("*", "Control", true, false):
         if n.is_visible_in_tree() and (n is Label or n is Button or n is LineEdit):
             bits.append(n.text)
     return "\n".join(bits)
-
-
-func line_with(text: String, prefix: String) -> String:
-    for line in text.split("\n"):
-        if line.begins_with(prefix):
-            return line
-    return ""

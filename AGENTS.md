@@ -7,11 +7,11 @@ This is the canonical workflow for every coding agent on this repository (Claude
 - **Owner and approver:** James.
 - **Source of truth:** this repository. Check the repo at a specific commit before drawing conclusions; don't rely on memory or chat history for code state.
 - **Integration branch:** `godot-alpha-0.1`. Stage branches open PRs into it.
-- **`main`** holds the browser prototype. Draft PR #1 (`godot-alpha-0.1` → `main`) stays unmerged until James approves the merge.
+- **`main`** contains the playtested Godot game and frozen browser reference. Promotions from `godot-alpha-0.1` require James’s explicit merge approval.
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
 - **Engine:** Godot 4.7.2 stable, GDScript. The project lives in `godot/`.
 - **Exports:** Windows and Linux builds must come from the same commit. CI exports Windows and a single-threaded Web build for itch.io. Linux export is a later stage.
-- **Current goal:** a small playable battle that Jeremy can launch on Windows, without developer tools, at the Nov 28, 2026 playtest. Work outside that goal needs its own approved stage.
+- **Current phase:** Godot Alpha 0.1 vertical slice. New Game leads through the opening film, character creation, the second film and the MG01 campfire conversation to Camp. Town Square offers two encounters that return to Camp. Each implementation stage needs James’s approval.
 
 ## Roles
 
@@ -25,7 +25,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 James's explicit approval is required for:
 
 1. Each stage, before implementation starts.
-2. Each merge, including draft PR #1 into `main`.
+2. Each merge, including promotions from `godot-alpha-0.1` into `main`.
 3. Each official release (tag, GitHub release, Drive archive, release-completion email).
 4. Each GitHub issue, with its exact title and text approved before it is created.
 5. Final artwork, which needs James **and** Jeremy.
@@ -51,6 +51,14 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 - The reviewer checks the change against the approved scope and acceptance criteria, runs the checks independently where possible, and states which checks were run and which weren't.
 - Docs-only stages are reviewed against a written checklist.
 - Code stages: the reviewer drafts acceptance tests from the approved acceptance criteria and hands them to the writer. The writer commits them unmodified, and the reviewer confirms that at review.
+
+## Continuity review
+
+Writers and reviewers independently check continuity during proposals, implementation, content exports and reviews. Trace every reachable path for player and speaker knowledge. Check setups and payoffs, observable consequences, identity, environment and assets against established canon.
+
+Consult the Character and Story Continuity Register, Art Asset Register and Content Production Procedure Manual. The writer updates **Threads and issues** with new findings and records resolutions with supporting evidence. Read-only reviewers report proposed updates to the writer. Verify runtime persistence with a named commit and test. Identify design intent separately.
+
+Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James.
 
 ## Reports and handoffs
 
@@ -78,7 +86,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - Test scripts live in `godot/tests/`. They extend `SceneTree`, print a `... PASSED` line and call `quit(0)` on success, and `printerr` a `... FAILED: <reason>` line and call `quit(1)` on failure.
 - Name a new test script with the `_test.gd` suffix to include it in CI automatically.
 - Always run tests with a timeout. On Godot 4.7.2 a script runtime error or a missing `quit()` leaves Godot running instead of exiting.
-- CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` and `godot-*` **only when `godot/**` or the workflow file changes**, and on manual `workflow_dispatch`. It does not run on pull requests, so docs-only pushes get no CI run.
+- Godot CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` or `godot-*` when a changed path matches `godot/**`, `tools/cinematics/**` or `.github/workflows/godot-windows.yml`. This includes documentation under either watched directory. Manual `workflow_dispatch` remains available. There is no `pull_request` trigger. Checks visible on a PR can come from a push to its head branch.
 - CI imports the project, automatically runs every `godot/tests/*_test.gd` script, exports Windows, and uploads an artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). Every release includes an itch.io upload ZIP from the same commit, with index.html at its root. Give James the ZIP to upload and archive it alongside the Windows package. CI artifacts expire after 30 days.
 
 ## Builds and releases
@@ -86,7 +94,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - **Engineering builds** are GitHub Actions artifacts. They are not releases.
 - **Official releases** need James's approval and follow the release definition of done in `GODOT_MIGRATION.md`. Google Drive archives approved official releases only.
 - **Playtest email:** when a Windows build passes export and is ready to test, email James and Jeremy as described in `DEVELOPMENT.md` ("Godot playtest build email"). It announces an engineering test, can be sent before official release approval, and is not a release-completion email.
-- **Human Windows check** for a build under test: extract the whole ZIP, launch `PrototypeZero.exe`, click three different tiles and confirm that the pawn moves and the coordinates update each time, then press Esc to exit. Record the result together with the SHA from `BUILD.txt`.
+- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game. Watch or skip *Between Two Silences* and confirm the creator opens. Choose an ancestry, gender and hairstyle, then select Begin. Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens. Ask a question, try the Wisdom check and verify the result unlocks a follow-up. Choose *I need a moment* and confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits. Record the result together with the SHA from `BUILD.txt`.
 
 ## Hard rules
 

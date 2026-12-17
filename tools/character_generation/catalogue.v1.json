@@ -1,0 +1,166 @@
+{
+  "schema_version": "cg-catalogue-1",
+  "attribute_order": [
+    "STR",
+    "DEX",
+    "CON",
+    "INT",
+    "WIS"
+  ],
+  "classes": [
+    {
+      "class_id": "class.knight",
+      "display_name": "Knight",
+      "key_attributes": [
+        "STR"
+      ],
+      "starting_scores": {
+        "STR": 9,
+        "DEX": 4,
+        "CON": 7,
+        "INT": 3,
+        "WIS": 2
+      }
+    },
+    {
+      "class_id": "class.archer",
+      "display_name": "Archer",
+      "key_attributes": [
+        "DEX"
+      ],
+      "starting_scores": {
+        "STR": 3,
+        "DEX": 9,
+        "CON": 4,
+        "INT": 6,
+        "WIS": 3
+      }
+    },
+    {
+      "class_id": "class.cleric",
+      "display_name": "Cleric",
+      "key_attributes": [
+        "WIS"
+      ],
+      "starting_scores": {
+        "STR": 4,
+        "DEX": 3,
+        "CON": 6,
+        "INT": 3,
+        "WIS": 9
+      }
+    },
+    {
+      "class_id": "class.wizard",
+      "display_name": "Wizard",
+      "key_attributes": [
+        "INT"
+      ],
+      "starting_scores": {
+        "STR": 2,
+        "DEX": 4,
+        "CON": 3,
+        "INT": 9,
+        "WIS": 7
+      }
+    },
+    {
+      "class_id": "class.paladin",
+      "display_name": "Paladin",
+      "key_attributes": [
+        "STR",
+        "WIS"
+      ],
+      "starting_scores": {
+        "STR": 7,
+        "DEX": 3,
+        "CON": 6,
+        "INT": 2,
+        "WIS": 7
+      }
+    },
+    {
+      "class_id": "class.ranger",
+      "display_name": "Ranger",
+      "key_attributes": [
+        "STR",
+        "DEX"
+      ],
+      "starting_scores": {
+        "STR": 7,
+        "DEX": 7,
+        "CON": 4,
+        "INT": 3,
+        "WIS": 4
+      }
+    },
+    {
+      "class_id": "class.bard",
+      "display_name": "Bard",
+      "key_attributes": [
+        "DEX",
+        "WIS"
+      ],
+      "starting_scores": {
+        "STR": 3,
+        "DEX": 7,
+        "CON": 4,
+        "INT": 4,
+        "WIS": 7
+      }
+    },
+    {
+      "class_id": "class.scout",
+      "display_name": "Scout",
+      "key_attributes": [
+        "DEX",
+        "INT"
+      ],
+      "starting_scores": {
+        "STR": 3,
+        "DEX": 7,
+        "CON": 4,
+        "INT": 7,
+        "WIS": 4
+      }
+    },
+    {
+      "class_id": "class.mage",
+      "display_name": "Mage",
+      "key_attributes": [
+        "INT",
+        "STR"
+      ],
+      "starting_scores": {
+        "STR": 7,
+        "DEX": 3,
+        "CON": 5,
+        "INT": 7,
+        "WIS": 3
+      }
+    },
+    {
+      "class_id": "class.sorcerer",
+      "display_name": "Sorcerer",
+      "key_attributes": [
+        "INT",
+        "WIS"
+      ],
+      "starting_scores": {
+        "STR": 2,
+        "DEX": 5,
+        "CON": 4,
+        "INT": 7,
+        "WIS": 7
+      }
+    }
+  ],
+  "templates": [],
+  "assets": [],
+  "permissions": [],
+  "items": [],
+  "loadouts": [],
+  "trade_profiles": [],
+  "spells": [],
+  "lineage": []
+}

@@ -21,6 +21,7 @@ const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 const Sheet = preload("res://scripts/character_sheet.gd")
 const State = preload("res://scripts/game_state.gd")
 var sheet_panel: PanelContainer
+var _inspected_id := ""
 
 var battle := EncounterRules.new(layout.size, layout)
 var selected_action_id := ""
@@ -205,7 +206,7 @@ func preview_for(cell: Vector2i) -> String:
     if chosen["kind"] == "heal":
         return "%s → %s · %d AP · heals 1d6 + %d (at least 1) · %s" % [
             chosen["name"], target.name, chosen["ap"],
-            EncounterRules.ability_mod(actor.stats["int"]), hp_text]
+            EncounterRules.ability_mod(actor.stats[chosen["stat"]]), hp_text]
     var modes: Dictionary = battle.roll_modes(actor, target, selected_action_id)
     var mode_text := "normal roll"
     if modes["attack"] != "normal":
@@ -251,12 +252,12 @@ func _turn_changed() -> void:
 
 
 func _schedule_enemy() -> void:
-    if auto_enemy and battle.outcome.is_empty() and battle.active.team == "enemy":
+    if not is_instance_valid(sheet_panel) and auto_enemy and battle.outcome.is_empty() and battle.active.team == "enemy":
         _enemy_timer.start(ENEMY_STEP_SECONDS)
 
 
 func _enemy_step() -> void:
-    if not auto_enemy or not battle.outcome.is_empty() or battle.active.team != "enemy" \
+    if is_instance_valid(sheet_panel) or not auto_enemy or not battle.outcome.is_empty() or battle.active.team != "enemy" \
             or is_roll_dialog_open():
         return
     var serial := _resolution_serial()
@@ -653,6 +654,8 @@ func _refresh_hud() -> void:
         var caption := "%s%s  %s  %s" % [marker, who.id, who.name, status]
         if who.team == "hero":
             var inspect := _button(rows, caption, open_character.bind(who))
+            inspect.set_meta("member", who.id)
+            inspect.focus_mode = Control.FOCUS_ALL
             inspect.add_theme_font_size_override("font_size", 14)
             inspect.add_theme_color_override("font_color", colour)
             inspect.tooltip_text = "Open character profile and inventory"
@@ -777,7 +780,7 @@ func _read_build_reference() -> String:
     return "dev build"
 
 
-func open_character(who) -> void:
+func open_character(who, inventory_first := false) -> void:
     if is_roll_dialog_open() or is_instance_valid(sheet_panel):
         return
     _route_border.hide()
@@ -788,7 +791,8 @@ func open_character(who) -> void:
             control.set_meta("sheet_hidden", true)
             control.hide()
     sheet_panel = PanelContainer.new()
-    sheet_panel.theme = preload("res://scripts/menu_theme.gd").build()
+    _inspected_id = who.id
+    sheet_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
     $HUD.add_child(sheet_panel)
     sheet_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     var column := VBoxContainer.new()
@@ -796,9 +800,11 @@ func open_character(who) -> void:
     var sheet := Sheet.new()
     sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
     column.add_child(sheet)
-    sheet.configure(false, battle, who)
+    sheet.configure(inventory_first, battle, who)
     var back := _button(column, "Back to battlefield", close_character)
     back.focus_mode = Control.FOCUS_ALL
+    back.theme = null
+    sheet.attach_back(back)
     back.grab_focus()
 
 func close_character() -> void:
@@ -813,4 +819,8 @@ func close_character() -> void:
         selected_action_id = battle.actions_for(battle.active)[0]
     _action_bar_key = ""
     _refresh()
+    for row in _hero_rows.get_children():
+        if row.get_meta("member", "") == _inspected_id:
+            row.grab_focus()
+            break
     _schedule_enemy()

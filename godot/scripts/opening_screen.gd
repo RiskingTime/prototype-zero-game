@@ -1,20 +1,116 @@
-extends AspectRatioContainer
+extends Control
+
+# Stage 19: the Road of Lanterns opening screen. The title and the four menu items are live
+# Controls over the clean background art, positioned on the 1280x800 reference canvas; the
+# project's canvas_items/keep stretch scales them with the window. New Game starts a fresh
+# session. Settings still opens the creator without wiping the session (a known shortcut
+# until a real settings menu exists). Load Game and Options stay unavailable.
+# Stage 20: New Game resets the session once, then plays Between Two Silences before the
+# creator. Settings still goes straight to the creator, with no film.
 
 const GameState = preload("res://scripts/game_state.gd")
+const Ornate = preload("res://scripts/ornate.gd")
+const GOLD_TEXT = preload("res://shaders/gold_text.gdshader")
+const OrnateButton = preload("res://scripts/ornate_button.gd")
+const Cinematic = preload("res://scripts/cinematic.gd")
 const CHARACTER_CREATION := "res://scenes/character_creation.tscn"
+const TITLE_OUTLINE := Color("#2a1608")
+
+@onready var new_game: Button = $Menu/NewGame
+@onready var load_game: Button = $Menu/LoadGame
+@onready var settings: Button = $Menu/Settings
+@onready var options: Button = $Menu/Options
+var _leaving := false
 
 
 func _ready() -> void:
-	$Artwork/NewGame.pressed.connect(_start_game)
-	$Artwork/Settings.pressed.connect(_open_character_creation)
+    _style_title($Title/TitleTop, 46)
+    _style_title($Title/TitleBottom, 103)
+    $Flourish.draw.connect(_draw_flourish)
+    for button in [new_game, load_game, settings, options]:
+        _style_menu_item(button)
+    new_game.pressed.connect(_start_game)
+    settings.pressed.connect(_open_character_creation)
+    var build: Label = $BuildLabel
+    build.text = GameState.build_label_text()
+    build.add_theme_font_override("font", Ornate.BODY_FONT)
+    build.add_theme_font_size_override("font_size", 14)
+    build.add_theme_color_override("font_color", Color(Ornate.CREAM, 0.6))
+    new_game.grab_focus()
 
 
-# Stage 6: New Game starts a fresh draft and opens character creation. The battle
-# (encounter.tscn) is reached from Town Square in Camp.
+func menu_buttons() -> Array:
+    return [new_game, load_game, settings, options]
+
+
 func _start_game() -> void:
-	GameState.start_new_game()
-	get_tree().change_scene_to_file(CHARACTER_CREATION)
+    if _leaving:
+        return
+    _leaving = true
+    GameState.start_new_game()
+    Cinematic.play(get_tree(), Cinematic.INTRO, CHARACTER_CREATION, "Between Two Silences")
 
 
 func _open_character_creation() -> void:
-	get_tree().change_scene_to_file(CHARACTER_CREATION)
+    if _leaving:
+        return
+    _leaving = true
+    get_tree().change_scene_to_file(CHARACTER_CREATION)
+
+
+func _style_title(title: Label, size: int) -> void:
+    title.add_theme_font_override("font", Ornate.TITLE_FONT)
+    title.add_theme_font_size_override("font_size", size)
+    title.add_theme_color_override("font_color", Color.WHITE)
+    title.add_theme_color_override("font_outline_color", TITLE_OUTLINE)
+    title.add_theme_constant_override("outline_size", maxi(6, size / 9))
+    title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+    title.add_theme_constant_override("shadow_offset_y", 3)
+    var gold := ShaderMaterial.new()
+    gold.shader = GOLD_TEXT
+    var font: Font = Ornate.TITLE_FONT
+    # Grade over the capitals only: from the cap top to the baseline.
+    var baseline := font.get_ascent(size)
+    gold.set_shader_parameter("top", baseline - size * 0.72)
+    gold.set_shader_parameter("height", size * 0.72)
+    title.material = gold
+
+
+func _style_menu_item(button: Button) -> void:
+    button.look = OrnateButton.Look.MENU
+    button.cut = 10
+    Ornate.set_font(button, Ornate.DISPLAY_FONT, 38)
+    button.add_theme_color_override("font_color", Ornate.MENU_TEXT)
+    for state in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+        button.add_theme_color_override(state, Ornate.CREAM)
+    button.add_theme_color_override("font_disabled_color", Ornate.MENU_DISABLED)
+    button.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03, 0.85))
+    button.add_theme_constant_override("outline_size", 5)
+    var empty := StyleBoxEmpty.new()
+    var frame := Ornate.chamfer(Ornate.MENU_FILL, Ornate.GOLD, 2, 10)
+    Ornate.set_styles(button, {"normal": empty, "hover": frame, "pressed": frame,
+        "hover_pressed": frame, "focus": empty, "disabled": empty})
+    # Keyboard and controller focus shows the same frame as the mouse.
+    button.focus_entered.connect(func(): button.add_theme_stylebox_override("normal", frame))
+    button.focus_exited.connect(func(): button.add_theme_stylebox_override("normal", empty))
+    if button.disabled:
+        button.accessibility_description = "Not available yet"
+
+
+func _draw_flourish() -> void:
+    var canvas: Control = $Flourish
+    var middle := canvas.size / 2.0
+    var gold := Color("#d9a55a")
+    for side in [-1.0, 1.0]:
+        canvas.draw_line(middle + Vector2(side * 22, 0), middle + Vector2(side * 128, 0), gold, 2.0)
+        canvas.draw_line(middle + Vector2(side * 40, 4), middle + Vector2(side * 100, 4), Color(gold, 0.55), 1.0)
+        var tip := middle + Vector2(side * 128, 0)
+        canvas.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, 0), tip + Vector2(0, -4),
+            tip + Vector2(4, 0), tip + Vector2(0, 4)]), gold)
+    # A small three-leaf sprig at the centre.
+    for angle in [-0.55, 0.0, 0.55]:
+        var dir := Vector2(sin(angle), -cos(angle))
+        var base := middle + Vector2(0, 6)
+        var tip := base + dir * 16
+        var side := dir.orthogonal() * 4
+        canvas.draw_colored_polygon(PackedVector2Array([base, base + dir * 8 + side, tip, base + dir * 8 - side]), gold)

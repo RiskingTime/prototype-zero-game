@@ -1,44 +1,41 @@
 extends SceneTree
 
-# Stage 6 acceptance tests. Codex supplied these criteria in prose in James's Stage 6 brief;
-# Claude translated them into this script (AC1-AC6 below follow Codex's order). Clicks and
-# typing are sent as real input events through the viewport, so a hidden, covered or
-# off-screen control fails the test. Visual appearance needs a human check (see the PR).
+# Stage 19 rewrite of the Stage 6 character creation acceptance test. The four-page creator
+# (name, random name, frame and build, face and hair, marks, class and scores, Back/Next/Finish,
+# random character) was replaced by the single "Who are you?" page, so its contracts are
+# replaced here; Codex's reviewer contract for the new page is opening_identity_test.gd.
+# Kept from Stage 6: the real opening scene opens the creator, Camp's eight controls open
+# and return, both missions launch and return to Camp after victory and defeat with the record
+# unchanged, a later New Game starts clean, and no control is clipped at 1280x800.
+# Added for Stage 19: live opening controls, every ancestry and gender with portraits,
+# keyboard and controller navigation, Begin once, no name, class or
+# scores anywhere, the Settings shortcut keeps the session, and clicks land at three window
+# sizes. Clicks, keys and controller buttons are real input events pushed through the viewport.
+# Stage 20: New Game and Begin now play a film first. Each such step asserts the real film and
+# skips it with real input (mouse, Esc, controller B or a window-coordinate click).
+# Stage 27 (independent reviewer replacement, Claude): the films are compact timeline packs.
+# Each step asserts the pinned pack is drawing a shot with its soundtrack playing, then skips.
+
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
+const CINEMATIC := "res://scenes/cinematic.tscn"
+const DIALOGUE := "res://scenes/dialogue.tscn"
+const INTRO := "res://assets/cinematics/opening.pzpack"
+const FOUND := "res://assets/cinematics/found.pzpack"
 const GameState = preload("res://scripts/game_state.gd")
+const Portraits = preload("res://scripts/portrait_registry.gd")
 const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
-const CLASS_ATTRIBUTES := {
-    "Knight": ["Strength"], "Archer": ["Dexterity"], "Cleric": ["Wisdom"],
-    "Wizard": ["Intelligence"], "Paladin": ["Strength", "Wisdom"],
-    "Ranger": ["Strength", "Dexterity"], "Bard": ["Dexterity", "Wisdom"],
-    "Scout": ["Dexterity", "Intelligence"], "Mage": ["Intelligence", "Strength"],
-    "Sorcerer": ["Intelligence", "Wisdom"],
-}
-const ALL_ATTRIBUTES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom"]
-const DESTINATIONS := ["Potions", "Equipment", "Weapons", "Merchant", "Character Inventory",
-    "Town Square"]
-const HERO_NAME := "Hilda Stonebrook"
-# The full character built in AC3 and finished in AC4.
-const CHOSEN := {
-    "name": HERO_NAME, "ancestry": "Dwarf", "gender": "Female", "frame": "Broad",
-    "build": "Stocky", "complexion": "Brown", "hair": "Side braid", "beard": "Full braided",
-    "marking": "War paint", "class": "Scout",
-}
-# Which creator step holds each choice.
-const STEP_OF := {
-    "name": 0, "ancestry": 0, "gender": 0, "frame": 0, "build": 0,
-    "complexion": 1, "hair": 1, "beard": 1, "marking": 2, "class": 3,
-}
-# Appearance a fresh draft starts with, and the unfinished character abandoned in AC5.
-const DEFAULT_APPEARANCE := {
-    "frame": "Medium", "build": "Average", "complexion": "Olive", "hair": "Cropped",
-    "beard": "None", "marking": "None",
-}
-const ABANDONED_NAME := "Unfinished Wren"
-# Opening-screen button rectangle (anchors) that lines up with the painted New Game label.
-const NEW_GAME_ANCHORS := [0.028, 0.454167, 0.224, 0.522917]
+const GENDERS := ["Male", "Female"]
+const MENU := ["NewGame", "LoadGame", "Settings", "Options"]
+const MENU_TEXT := {"NewGame": "New Game", "LoadGame": "Load Game", "Settings": "Settings", "Options": "Options"}
+const DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
+    "Town Square", "Character Profile", "Character Inventory"]
+# Words from the removed pages. None may appear on the new creator.
+const REMOVED := ["Name", "Random", "Frame", "Build", "Complexion", "Skin", "Beard", "Marking",
+    "Class", "Knight", "Archer", "Cleric", "Wizard", "Scout", "Strength", "Dexterity", "Score",
+    "Next", "Finish", "Back"]
+const WINDOW_SIZES := [Vector2i(1920, 1080), Vector2i(960, 600), Vector2i(1280, 800)]
 
 var failures := 0
 var completed := 0
@@ -61,193 +58,223 @@ func _run() -> void:
             quit(1)
             return
     check(root.get_visible_rect().size == Vector2(1280, 800), "Reference viewport is 1280x800")
-    if await ac1_new_game_opens_creator():
-        await ac2_single_select_ancestry_and_class()
-        await ac3_choices_survive_navigation()
-        if await ac4_finish_as_dwarf_scout():
-            await ac5_destinations_and_fresh_game()
-        await ac6_layout_at_1280x800()
-        await check_random_start()
-    check(completed == 6, "All six acceptance groups reached their final assertion (%d)" % completed)
+    if await ac1_opening_screen():
+        await ac2_every_identity()
+        await ac3_keyboard_and_controller()
+        await ac4_record_and_camp()
+        await ac5_destinations_battles_and_fresh_game()
+        await ac6_settings_shortcut_and_cancel()
+        await ac7_layout_and_window_sizes()
+    check(completed == 7, "All seven acceptance groups reached their final assertion (%d)" % completed)
     if failures == 0:
-        print("CHARACTER CREATION ACCEPTANCE PASSED: New Game route, 6 ancestries and 10 classes "
-            + "single-select, choices survive Back/Next, Dwarf Scout reaches Camp, 6 destinations "
-            + "return to Camp, fresh New Game after a finished and an abandoned character, "
-            + "layout at 1280x800.")
+        print("CHARACTER CREATION ACCEPTANCE PASSED: live opening menu, 6 ancestries x 2 genders "
+            + "with 10 available portraits, keyboard and controller navigation, Begin "
+            + "once to Camp without name, class or scores, 8 controls and both missions return "
+            + "to Camp, Settings keeps the session, fresh New Game, layout at 1280x800 and clicks "
+            + "at 3 window sizes.")
     quit(0 if failures == 0 else 1)
 
 
-# --- AC1: from the real opening scene, activating New Game opens the creator ---------------
+# --- AC1: the real main scene shows live controls; New Game opens a fresh creator -----------
 
-func ac1_new_game_opens_creator() -> bool:
+func ac1_opening_screen() -> bool:
+    GameState.character = {"ancestry": "Elf", "gender": "Female", "hair": "Side braid", "hair_slot": 3}
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     check(await wait_for_scene(OPENING), "Main scene is the opening screen")
-    var new_game := current_scene.get_node_or_null("Artwork/NewGame") as Button
-    check(new_game != null, "New Game button on the opening screen")
-    if new_game == null:
-        return false
-    var anchors := [new_game.anchor_left, new_game.anchor_top, new_game.anchor_right,
-        new_game.anchor_bottom]
-    for i in anchors.size():
-        check(is_equal_approx(anchors[i], NEW_GAME_ANCHORS[i]),
-            "New Game stays aligned with the painted label (anchor %d)" % i)
-    await click(new_game)
+    var opening = current_scene
+    var top: Label = opening.find_child("TitleTop", true, false)
+    var bottom: Label = opening.find_child("TitleBottom", true, false)
+    check(top != null and bottom != null and top.text == "PROTOTYPE" and bottom.text == "ZERO"
+        and top.is_visible_in_tree() and bottom.is_visible_in_tree(), "Live title reads Prototype Zero")
+    var background: TextureRect = opening.find_child("Background", true, false)
+    check(background != null and background.texture.resource_path.ends_with("road_of_lanterns.webp"),
+        "Clean Road of Lanterns background")
+    for id in MENU:
+        var button := opening.find_child(id, true, false) as Button
+        check(button != null and button.is_visible_in_tree() and button.text == MENU_TEXT[id],
+            "Live menu button " + id)
+    var load_game: Button = opening.find_child("LoadGame", true, false)
+    var options: Button = opening.find_child("Options", true, false)
+    check(load_game.disabled and options.disabled and load_game.focus_mode == Control.FOCUS_NONE
+        and options.focus_mode == Control.FOCUS_NONE, "Load Game and Options stay unavailable")
+    check(focus() == opening.find_child("NewGame", true, false), "New Game has focus on arrival")
+    await key(KEY_DOWN)
+    check(focus() == opening.find_child("Settings", true, false), "Down skips Load Game to Settings")
+    await joy(JOY_BUTTON_DPAD_UP)
+    check(focus() == opening.find_child("NewGame", true, false), "Controller up returns to New Game")
+    await click(opening.find_child("NewGame", true, false))
+    await skip_film(INTRO, "click")
     var opened := await wait_for_scene(CREATOR)
-    check(opened, "Activating New Game opens character_creation.tscn")
+    check(opened, "Clicking New Game opens the creator after the film")
     if opened:
+        check(GameState.character.is_empty(), "New Game clears the previous character")
         var c = current_scene
-        check(c.current_step() == 0 and c.step_count() == 4, "Creator opens on step 1 of 4")
-        check_fresh(c, "First New Game")
+        check(c.draft() == {"ancestry": "Human", "gender": "Male", "hair_slot": 1},
+            "Fresh draft: Human, Male, hairstyle 01 (%s)" % c.draft())
+        check(focus() == c.option_button("gender", "Male"), "The chosen gender has focus")
         completed += 1
     return opened
 
 
-# --- AC2: all six ancestries and ten classes reachable; one of each selected -------------
+# Stage 21D: all ten slots are selectable. Check the fallback with a slot outside the registry.
+# --- AC2: every ancestry and gender, ten selectable portraits each ---------------
 
-func ac2_single_select_ancestry_and_class() -> void:
+func ac2_every_identity() -> void:
     var c = current_scene
-    var values: Array = c.option_values("ancestry")
-    check(values == ANCESTRIES, "Exactly the six ancestries, in order: " + str(values))
-    for ancestry in ANCESTRIES:
-        await click(c.option_button("ancestry", ancestry))
-        check(pressed_values(c, "ancestry") == [ancestry], "Only %s selected" % ancestry)
-        check(c.draft()["ancestry"] == ancestry and ("Ancestry: " + ancestry) in c.summary_text(),
-            "Summary shows ancestry " + ancestry)
-    # Clicking the selected ancestry again keeps it selected rather than clearing it.
-    await click(c.option_button("ancestry", ANCESTRIES[-1]))
-    check(pressed_values(c, "ancestry") == [ANCESTRIES[-1]] and c.draft()["ancestry"] == ANCESTRIES[-1],
-        "Re-clicking the selected ancestry keeps it selected")
-
-    for gender in ["Male", "Female"]:
-        var button: Button = c.option_button("gender", gender)
-        check(button != null and button.text == "" and button.icon != null,
-            "Gender button is icon-only: " + gender)
-        check(button != null and button.accessibility_name == gender,
-            "Gender button has accessible name " + gender)
-        await click(button)
-        check(pressed_values(c, "gender") == [gender], "Only %s selected" % gender)
-
-    for i in 3:
-        await click(c.next_button())
-    check(c.current_step() == 3 and c.step_title() == "Class", "Next three times reaches Class")
-    check(not c.option_button("ancestry", "Human").is_visible_in_tree(),
-        "Earlier steps are hidden on the Class step")
-    var classes: Array = c.option_values("class")
-    check(classes == CLASS_ATTRIBUTES.keys(), "Exactly the ten classes, in order: " + str(classes))
-    for class_id in CLASS_ATTRIBUTES:
-        await click(c.option_button("class", class_id))
-        check(pressed_values(c, "class") == [class_id], "Only %s selected" % class_id)
-        var detail := visible_text(c.get_node("Margin"))
-        var key_line := line_with(detail, "Key attributes:")
-        for attribute in ALL_ATTRIBUTES:
-            var expected: bool = attribute in CLASS_ATTRIBUTES[class_id]
-            check((attribute in key_line) == expected,
-                "%s key attributes %s %s: '%s'" % [class_id,
-                    "include" if expected else "exclude", attribute, key_line])
-        var summary_line := line_with(c.summary_text(), "Key attributes:")
-        for attribute in CLASS_ATTRIBUTES[class_id]:
-            check(attribute in summary_line, "Summary key attributes for %s: %s" % [class_id, attribute])
-    # Name is still blank, so Finish must wait and say why.
-    check(c.next_button().text == "Finish" and c.next_button().disabled,
-        "Finish disabled while the name is blank")
-    check("name" in visible_text(c.get_node("Margin")).to_lower(),
-        "Hint names the missing choice")
+    check(c.find_children("*", "LineEdit", true, false).is_empty(), "No text entry on the creator")
+    var shown := visible_text(c).replace(c.find_child("BuildLabel", true, false).text, "")
+    for word in REMOVED:
+        check(not word.to_lower() in shown.to_lower(), "Removed choice is gone: " + word)
+    var seen := {}
+    for gender in GENDERS:
+        await click(c.option_button("gender", gender))
+        for ancestry in ANCESTRIES:
+            await click(c.option_button("ancestry", ancestry))
+            check(pressed(c, "gender") == [gender] and pressed(c, "ancestry") == [ancestry],
+                "Single selection %s %s" % [gender, ancestry])
+            for slot in range(1, 11):
+                var button: Button = c.hair_button(slot)
+                check(button.is_visible_in_tree() and not button.disabled
+                    and button.focus_mode == Control.FOCUS_ALL,
+                    "%s %s slot %02d is selectable" % [gender, ancestry, slot])
+                await click(button)
+                var art: Texture2D = c.portrait().texture
+                var file := "%s_%s_%02d" % [ancestry.to_lower(), gender.to_lower(), slot]
+                check(art != null and file in art.resource_path,
+                    "Portrait updates to %s (%s)" % [file, art.resource_path if art else "none"])
+                check(not seen.has(art), "Each portrait is its own art: " + file)
+                seen[art] = true
+                check(c.draft()["hair_slot"] == slot and button.button_pressed
+                    and c.hair_label().text == Portraits.label(ancestry, gender, slot)
+                    and not c.hair_label().text.is_empty(), "Hairstyle %s is chosen and named" % file)
+    check(seen.size() == 120, "120 distinct portraits (%d)" % seen.size())
+    # Changing ancestry keeps the hairstyle slot.
+    await click(c.hair_button(4))
+    await click(c.option_button("ancestry", "Gnome"))
+    check(c.draft()["hair_slot"] == 4 and "gnome_female_04" in c.portrait().texture.resource_path,
+        "Changing ancestry keeps hairstyle 04")
+    check(Portraits.texture("Human", "Female", 11) == Portraits.placeholder()
+        and Portraits.texture("Nowhere", "Female", 1) == Portraits.placeholder(),
+        "Unregistered art falls back to the neutral placeholder, not another ancestry")
     completed += 1
 
 
-# --- AC3: set every choice, navigate backward and forward, values survive -------------------
+# --- AC3: keyboard and controller move focus and choose; disabled slots never take focus ----
 
-func ac3_choices_survive_navigation() -> void:
+func ac3_keyboard_and_controller() -> void:
     var c = current_scene
-    for i in 3:
-        await click(c.back_button())
-    check(c.current_step() == 0, "Back three times returns to step 1")
-
-    c.name_rng.seed = 6
-    await click(c.get_node("Margin").find_child("RandomName", true, false))
-    var random_name: String = c.name_field().text
-    check(random_name.strip_edges() != "" and c.draft()["name"] == random_name
-        and random_name in c.summary_text(), "Random name fills the field and summary")
-    await click(c.get_node("Margin").find_child("RandomName", true, false))
-    check(c.name_field().text != random_name, "Random name changes the name each time")
-
-    await click(c.name_field())
-    await key(KEY_A, true)
-    await key(KEY_BACKSPACE)
-    check(c.name_field().text == "" and c.draft()["name"] == "", "Name field clears by keyboard")
-    await type_text(HERO_NAME)
-    check(c.name_field().text == HERO_NAME and c.draft()["name"] == HERO_NAME,
-        "Typed name stored: '%s'" % c.name_field().text)
-
-    for field in CHOSEN:
-        if field == "name":
-            continue
-        while c.current_step() < STEP_OF[field]:
-            await click(c.next_button())
-        await click(c.option_button(field, CHOSEN[field]))
-    check(c.current_step() == 3, "All choices made by the Class step")
-    check_chosen(c, "after choosing")
-
-    for step in [2, 1, 0]:
-        await click(c.back_button())
-        check(c.current_step() == step, "Back to step %d" % (step + 1))
-        check_chosen(c, "going back to step %d" % (step + 1))
-    for step in [1, 2, 3]:
-        await click(c.next_button())
-        check(c.current_step() == step, "Next to step %d" % (step + 1))
-        check_chosen(c, "going forward to step %d" % (step + 1))
+    await click(c.option_button("gender", "Male"))
+    c.option_button("gender", "Male").grab_focus()
+    await key(KEY_RIGHT)
+    check(focus() == c.option_button("gender", "Female"), "Right moves focus to Female")
+    await key(KEY_ENTER)
+    check(c.draft()["gender"] == "Female", "Enter chooses Female")
+    await joy(JOY_BUTTON_DPAD_DOWN)
+    var ancestry: Control = focus()
+    check(ancestry != null and ancestry.name in ANCESTRIES, "Controller down reaches the ancestries")
+    await joy(JOY_BUTTON_A)
+    check(ancestry != null and c.draft()["ancestry"] == ancestry.name, "Controller A chooses an ancestry")
+    var reached_hair: Control = null
+    var reached_begin := false
+    for i in 8:
+        await joy(JOY_BUTTON_DPAD_DOWN)
+        var now: Control = focus()
+        check(now != null and not (now is BaseButton and now.disabled), "Focus never lands on a disabled slot")
+        if now != null and now.name.begins_with("Hair") and reached_hair == null:
+            reached_hair = now
+            await key(KEY_RIGHT)
+            reached_hair = focus()
+            await joy(JOY_BUTTON_A)
+            check(c.draft()["hair_slot"] == int(reached_hair.name.trim_prefix("Hair")),
+                "Controller A chooses the focused hairstyle")
+        if now == c.begin_button():
+            reached_begin = true
+            break
+    check(reached_hair != null, "Controller down reaches the hairstyles")
+    check(reached_begin, "Controller down reaches Begin")
     completed += 1
 
 
-# --- AC4: finish as a named Dwarf Scout; Camp shows name, Dwarf and Scout -------------------
+# --- AC4: Begin once; the record has an identity only; Camp and the sheet cope ---------------
 
-func ac4_finish_as_dwarf_scout() -> bool:
+func ac4_record_and_camp() -> void:
     var c = current_scene
-    check(not c.next_button().disabled, "Finish enabled once name, ancestry, gender and class are set")
-    await click(c.next_button())
-    var opened := await wait_for_scene(CAMP)
-    check(opened, "Finish opens camp.tscn")
-    if not opened:
-        return false
+    var expected: Dictionary = c.draft().duplicate()
+    var begin: Button = c.begin_button()
+    check(focus() == begin and not begin.disabled, "Begin has focus and is ready")
+    # A double activation in one frame must leave the creator once. (Enter on Begin is in AC6.)
+    begin.pressed.emit()
+    begin.pressed.emit()
+    check(begin.disabled, "Begin works once")
+    await skip_film(FOUND, "joy_b")
+    await rest_by_fire()
+    check(await wait_for_scene(CAMP), "Begin opens Camp after the film")
     var record: Dictionary = GameState.character
-    for field in CHOSEN:
-        check(record.get(field) == CHOSEN[field], "Record %s = %s" % [field, record.get(field)])
-    check(record.get("key_attributes") == ["DEX", "INT"], "Record keeps Scout key attributes")
-    var shown := visible_text(current_scene)
-    for expected in [HERO_NAME, "Dwarf", "Scout"]:
-        check(expected in shown, "Camp displays " + expected)
+    check(record.get("ancestry") == expected["ancestry"] and record.get("gender") == expected["gender"]
+        and record.get("hair_slot") == expected["hair_slot"]
+        and record.get("hair") == Portraits.label(expected["ancestry"], expected["gender"], expected["hair_slot"]),
+        "Record keeps the chosen identity: %s" % record)
+    for key_name in ["name", "class", "attributes", "key_attributes", "frame", "build", "complexion",
+            "beard", "marking"]:
+        check(not record.has(key_name), "Record has no " + key_name)
+    check(GameState.draft.is_empty(), "The draft is used up")
+    var camp = current_scene
+    var shown := visible_text(camp)
+    check("Unknown" in shown and record["ancestry"] in shown and "No class yet" in shown
+        and not "Scores" in shown, "Camp shows an unnamed, classless protagonist")
+    camp.open_destination("Character Inventory")
+    await process_frame
+    camp.sheet.switch_page()
+    await process_frame
+    shown = visible_text(camp)
+    check("No attributes until a class is chosen." in shown and "No class yet" in shown
+        and not "Traveller" in shown, "Character profile shows no class or scores")
+    camp.sheet.switch_page()
+    await process_frame
+    var bags_before: int = GameState.inventory.bags.get("swiftBoots", 0)
+    camp.sheet.choose("swiftBoots")
+    camp.sheet.equip_selected()
+    check(GameState.inventory.equipment["created"].get("boots") == "swiftBoots"
+        and GameState.inventory.bags.get("swiftBoots", 0) == bags_before - 1,
+        "The classless protagonist can equip gear any class may use")
+    camp.close_destination()
     completed += 1
-    return true
 
 
-# --- AC5: open a destination and return; record survives; fresh New Game has no leaks -------
-# Checked twice: after a finished character, and after an unfinished one left by Back to title.
+# --- AC5: destinations and both missions return to Camp; a later New Game starts clean -------
 
-func ac5_destinations_and_fresh_game() -> void:
+func ac5_destinations_battles_and_fresh_game() -> void:
     var camp = current_scene
     var before: Dictionary = GameState.character.duplicate(true)
-    check(camp.destination_names() == DESTINATIONS, "Six destinations in order")
+    check(camp.destination_names() == DESTINATIONS + ["Weapons", "Equipment"], "Stage 22: five plaques, noticeboard and two character actions")
     for destination in DESTINATIONS:
         var button: Button = camp.destination_button(destination)
-        check(button != null and button.text == destination and button.is_visible_in_tree(),
+        var caption: String = destination.trim_prefix("Character ")
+        # Town Square uses the painted noticeboard with a focus/hover caption.
+        check(button != null and button.is_visible_in_tree() and
+            (button.accessibility_name == caption if destination == "Town Square" else button.text == caption),
             "Destination button labelled " + destination)
         if button == null:
             continue
         await click(button)
-        check(camp.open_destination_name() == destination, "Opened " + destination)
-        var title: Label = camp.find_child("DestinationTitle", true, false)
-        check(title != null and title.is_visible_in_tree() and title.text == destination,
-            "Panel titled " + destination)
+        var route := "Character Inventory" if destination == "Character Profile" else str(destination)
+        check(camp.open_destination_name() == route, "Opened " + destination)
+        if destination == "Character Profile":
+            check(not camp.sheet.inventory_page, "Profile opens on the character page")
+        if destination == "Blacksmith":
+            for category in ["Weapons", "Equipment"]:
+                if category == "Equipment":
+                    await click(camp.back_to_camp_button())
+                    await click(button)
+                await click(camp.destination_button(category))
+                check(camp.open_destination_name() == category, "Opened " + category)
+                check(category in camp.find_child("DestinationBody", true, false).text, category)
         var back: Button = camp.back_to_camp_button()
         check(back.is_visible_in_tree() and back.text == "Back to Camp", "Back to Camp shown")
-        check(not button.is_visible_in_tree(), "Destination grid hidden while a panel is open")
         await click(back)
-        check(camp.open_destination_name() == "" and not back.is_visible_in_tree()
-            and button.is_visible_in_tree(), "Back to Camp returns from " + destination)
+        check(camp.open_destination_name() == "" and button.is_visible_in_tree(),
+            "Back to Camp returns from " + destination)
         check(GameState.character == before, "Character record unchanged after " + destination)
-        check(HERO_NAME in visible_text(camp), "Camp still shows the character after " + destination)
-
-    # Exercise both outcomes on the gate, then launch and return from the causeway.
     for run in [["Mossgate", "enemy"], ["Mossgate", "hero"], ["Causeway", "enemy"]]:
         var defeated_team: String = run[1]
         camp = current_scene
@@ -256,12 +283,11 @@ func ac5_destinations_and_fresh_game() -> void:
         var launch: Button = board.get_node("StartMission")
         check(launch.disabled, "Select a mission before starting")
         await click(board.get_node(run[0]))
-        check(not launch.disabled and "Defeat the raiders" in visible_text(camp),
-            "Selecting %s displays the objective and enables Start mission" % run[0])
+        check(not launch.disabled, "Selecting %s enables Start mission" % run[0])
         await click(launch)
         var mission := "causeway" if run[0] == "Causeway" else "encounter"
         check(await wait_for_scene("res://scenes/%s.tscn" % mission), "Start opens " + mission)
-        check(GameState.character == before, "Entering battle preserves the created character")
+        check(GameState.character == before, "Entering battle preserves the identity")
         var encounter = current_scene
         var return_button: Button = encounter.find_child("ReturnToCamp", true, false)
         check(not return_button.is_visible_in_tree(), "Camp action hidden during combat")
@@ -274,81 +300,89 @@ func ac5_destinations_and_fresh_game() -> void:
         check(encounter.battle.outcome == outcome, "Battle resolved as " + outcome)
         await click(return_button)
         check(await wait_for_scene(CAMP), outcome + " returns to Camp")
-        check(GameState.character == before and HERO_NAME in visible_text(current_scene),
-            "Camp retains the same character after " + outcome)
-
-
+        check(GameState.character == before and "Unknown" in visible_text(current_scene),
+            "Camp keeps the same protagonist after " + outcome)
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
-    await click(current_scene.get_node("Artwork/NewGame"))
-    check(await wait_for_scene(CREATOR), "Second New Game opens the creator")
-    var c = current_scene
-    check_fresh(c, "Second New Game")
-    check(GameState.character.is_empty(), "New Game clears the previous character record")
-    var all_steps := ""
-    for i in 4:
-        all_steps += visible_text(c) + "\n"
-        if i < 3:
-            await click(c.next_button())
-    var summary: String = c.summary_text()
-    for caption in ["Ancestry", "Gender", "Class", "Key attributes"]:
-        check(line_with(summary, caption + ":") == caption + ": —",
-            "No leaked %s in the new summary: %s" % [caption, line_with(summary, caption + ":")])
-    check(not HERO_NAME in all_steps, "Previous name does not appear in the new draft")
-
-    # Start a character, change its name, ancestry and hair, abandon it through Back to title,
-    # then start again with New Game. Nothing from the unfinished character may carry over.
-    while c.current_step() > 0:
-        await click(c.back_button())
-    await click(c.name_field())
-    await type_text(ABANDONED_NAME)
-    await click(c.option_button("ancestry", "Elf"))
-    await click(c.next_button())
-    await click(c.option_button("hair", "Topknot"))
-    check(c.draft()["name"] == ABANDONED_NAME and c.draft()["ancestry"] == "Elf"
-        and c.draft()["hair"] == "Topknot" and ABANDONED_NAME in c.summary_text(),
-        "Unfinished character has the typed name, Elf and Topknot")
-    await click(c.back_button())
-    check(c.current_step() == 0 and c.back_button().text == "Back to title",
-        "Step 1 offers Back to title")
-    await click(c.back_button())
-    check(await wait_for_scene(OPENING), "Back to title leaves the unfinished character")
-    await click(current_scene.get_node("Artwork/NewGame"))
-    check(await wait_for_scene(CREATOR), "New Game after abandoning opens the creator")
-    c = current_scene
-    check_fresh(c, "New Game after abandoning")
-    check(c.draft()["hair"] == DEFAULT_APPEARANCE["hair"]
-        and pressed_values(c, "hair") == [DEFAULT_APPEARANCE["hair"]],
-        "Hair is back to the default, not Topknot")
-    check(pressed_values(c, "ancestry").is_empty() and not ABANDONED_NAME in visible_text(c),
-        "Abandoned name and Elf do not carry over")
+    await click(current_scene.find_child("NewGame", true, false))
+    await skip_film(INTRO, "click")
+    check(await wait_for_scene(CREATOR), "Second New Game opens the creator after the film")
+    check(GameState.character.is_empty() and current_scene.draft() == {"ancestry": "Human", "gender": "Male",
+        "hair_slot": 1} and GameState.inventory.equipment.is_empty(),
+        "New Game clears the identity, the draft and the equipped gear")
     completed += 1
 
 
-# --- AC6: no clipped controls at 1280x800 ---------------------------------------------------
+# --- AC6: Settings keeps the session; Esc returns to the title with the choices intact ------
 
-func ac6_layout_at_1280x800() -> void:
+func ac6_settings_shortcut_and_cancel() -> void:
+    var c = current_scene
+    await click(c.option_button("ancestry", "Ogre"))
+    await click(c.option_button("gender", "Female"))
+    await click(c.hair_button(2))
+    c.begin_button().grab_focus()
+    await key(KEY_ENTER)
+    await skip_film(FOUND, "escape")
+    await rest_by_fire()
+    check(await wait_for_scene(CAMP), "Begin as an Ogre")
+    var record: Dictionary = GameState.character.duplicate(true)
     change_scene_to_file(OPENING)
     await wait_for_scene(OPENING)
-    await click(current_scene.get_node("Artwork/NewGame"))
-    await wait_for_scene(CREATOR)
+    await click(current_scene.find_child("Settings", true, false))
+    check(await wait_for_scene(CREATOR), "Settings opens the creator")
+    check(GameState.character == record, "Settings does not wipe the session")
+    c = current_scene
+    await click(c.option_button("ancestry", "Elf"))
+    await key(KEY_ESCAPE)
+    check(await wait_for_scene(OPENING), "Esc returns to the opening screen")
+    check(GameState.character == record and GameState.draft.get("ancestry") == "Elf",
+        "Esc keeps the record and the unfinished choice")
+    await click(current_scene.find_child("Settings", true, false))
+    check(await wait_for_scene(CREATOR), "Settings reopens the creator")
+    check(current_scene.draft().get("ancestry") == "Elf"
+        and pressed(current_scene, "ancestry") == ["Elf"], "The unfinished choice is still selected")
+    completed += 1
+
+
+# --- AC7: nothing clipped at 1280x800; clicks land at other window sizes ---------------------
+
+func ac7_layout_and_window_sizes() -> void:
     var c = current_scene
-    # Empty draft on every step, then a filled draft with the longest values on every step.
-    for pass_index in 2:
-        if pass_index == 1:
-            c.set_character_name("Wwwwwwwwwwwwwwwwwwwwwwww")
-            for field in ["ancestry", "gender", "frame", "build", "complexion", "hair",
-                    "beard", "marking", "class"]:
-                c.select(field, longest(c.option_values(field)))
-        while c.current_step() > 0:
-            c.go_back()
-        for step in 4:
-            await process_frame
-            check_layout(c, "creator step %d pass %d" % [step + 1, pass_index + 1])
-            if step < 3:
-                c.go_next()
-    c.go_next()
-    check(await wait_for_scene(CAMP), "Long-value character reaches Camp")
+    for ancestry in ["Dwarf", "Goblin"]:
+        for gender in GENDERS:
+            c.select("ancestry", ancestry)
+            c.select("gender", gender)
+            for slot in range(1, 11):
+                c.select("hair_slot", slot)
+                await process_frame
+                check_layout(c, "creator %s %s %02d" % [ancestry, gender, slot])
+    change_scene_to_file(OPENING)
+    await wait_for_scene(OPENING)
+    check_layout(current_scene, "opening")
+    for window in WINDOW_SIZES:
+        root.size = window
+        await settle()
+        check(root.get_visible_rect().size == Vector2(1280, 800),
+            "Canvas stays 1280x800 in a %s window" % window)
+        change_scene_to_file(OPENING)
+        await wait_for_scene(OPENING)
+        await click(current_scene.find_child("Settings", true, false), true)
+        check(await wait_for_scene(CREATOR), "Settings clicked at %s" % window)
+        var creator = current_scene
+        var portrait: Control = creator.portrait().get_parent()
+        check(portrait.get_global_rect() == Rect2(129, 97, 430, 425), "Portrait frame keeps its place")
+        for ancestry in ["Goblin", "Human"]:
+            await click(creator.option_button("ancestry", ancestry), true)
+            check(creator.draft()["ancestry"] == ancestry, "Click chooses %s at %s" % [ancestry, window])
+        await click(creator.hair_button(5), true)
+        check(creator.draft()["hair_slot"] == 5, "Click chooses hairstyle 05 at %s" % window)
+        await click(creator.hair_button(10), true)
+        check(creator.draft()["hair_slot"] == 10, "Click chooses hairstyle 10 at %s" % window)
+    var begin: Button = current_scene.begin_button()
+    await click(begin, true)
+    await skip_film(FOUND, "window_click")
+    # Stage 21A: this session finished the evening by the fire in AC6, so it is not repeated.
+    check(await wait_for_scene(CAMP), "Begin clicked at the reference size")
     var camp = current_scene
     await process_frame
     check_layout(camp, "camp")
@@ -362,6 +396,11 @@ func ac6_layout_at_1280x800() -> void:
 
 # --- Helpers ---------------------------------------------------------------------------------
 
+func settle(frames := 3) -> void:
+    for i in frames:
+        await process_frame
+
+
 func wait_for_scene(path: String) -> bool:
     for i in 120:
         await process_frame
@@ -372,16 +411,67 @@ func wait_for_scene(path: String) -> bool:
     return false
 
 
-func click(control: Control) -> void:
+# Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
+# fire (MG01) before Camp. Finish the opening exchange, rest by the fire, finish the last one.
+func rest_by_fire() -> void:
+    check(await wait_for_scene(DIALOGUE), "The evening by the fire follows the film")
+    for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
+        var control := current_scene.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+        if control:
+            control.pressed.emit()
+        for i in 3:
+            await process_frame
+
+
+# Stage 20: assert the real film is playing with live Pause and Skip, wait until the player
+# accepts input (it ignores the press that opened it), then skip with the given real input.
+func skip_film(film: String, how: String) -> void:
+    check(await wait_for_scene(CINEMATIC), "Film scene opens for " + film)
+    var movie = current_scene
+    var picture := movie.find_child("Film", true, false) as TextureRect
+    var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
+    check(movie.film_path == film and movie.failure.is_empty() and picture != null
+        and picture.texture != null and picture.is_visible_in_tree() and audio != null
+        and audio.stream is AudioStreamOggVorbis and audio.playing and not audio.stream_paused
+        and not movie.paused, "Playing " + film)
+    for id in ["Pause", "Skip"]:
+        var control := movie.find_child(id, true, false) as BaseButton
+        check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
+    for i in 120:
+        if movie.accepts_input():
+            break
+        await process_frame
+    match how:
+        "click":
+            await click(movie.find_child("Skip", true, false))
+        "window_click":
+            await click(movie.find_child("Skip", true, false), true)
+        "escape":
+            await key(KEY_ESCAPE)
+        "joy_b":
+            await joy(JOY_BUTTON_B)
+    check(movie.is_leaving(), "Skip by %s leaves %s" % [how, film])
+
+
+func focus() -> Control:
+    return root.gui_get_focus_owner()
+
+
+# A left click at the control's centre. By default the point is in the 1280x800 canvas; with
+# in_window it is converted to window coordinates, as the OS would deliver it.
+func click(control: Control, in_window := false) -> void:
     if control == null:
         check(false, "Click target missing")
         return
     check(control.is_visible_in_tree(), "Click target visible: " + str(control.name))
-    var point := control.get_global_rect().get_center()
+    var point: Vector2 = control.get_global_rect().get_center()
+    if in_window:
+        point = root.get_final_transform() * point
     var motion := InputEventMouseMotion.new()
     motion.position = point
     motion.global_position = point
-    root.push_input(motion, true)
+    root.push_input(motion, not in_window)
     for down in [true, false]:
         var event := InputEventMouseButton.new()
         event.position = point
@@ -389,62 +479,37 @@ func click(control: Control) -> void:
         event.button_index = MOUSE_BUTTON_LEFT
         event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
         event.pressed = down
-        root.push_input(event, true)
-    await process_frame
+        root.push_input(event, not in_window)
+    await settle(2)
 
 
-func key(keycode: Key, ctrl := false) -> void:
+func key(keycode: Key) -> void:
     for down in [true, false]:
         var event := InputEventKey.new()
         event.keycode = keycode
         event.physical_keycode = keycode
-        event.ctrl_pressed = ctrl
         event.pressed = down
         root.push_input(event)
-    await process_frame
+    await settle(2)
 
 
-func type_text(text: String) -> void:
-    for i in text.length():
-        var event := InputEventKey.new()
-        event.unicode = text.unicode_at(i)
-        event.pressed = true
+func joy(button: JoyButton) -> void:
+    for down in [true, false]:
+        var event := InputEventJoypadButton.new()
+        event.device = 0
+        event.button_index = button
+        event.pressed = down
+        event.pressure = 1.0 if down else 0.0
         root.push_input(event)
-        var release := event.duplicate() as InputEventKey
-        release.pressed = false
-        root.push_input(release)
-    await process_frame
+    await settle(2)
 
 
-func pressed_values(c, field: String) -> Array:
+func pressed(c, field: String) -> Array:
     var result := []
-    for value in c.option_values(field):
+    for value in (GENDERS if field == "gender" else ANCESTRIES):
         if c.option_button(field, value).button_pressed:
             result.append(value)
     return result
-
-
-func check_fresh(c, label: String) -> void:
-    var d: Dictionary = c.draft()
-    check(d["name"] == "" and c.name_field().text == "", label + ": name is blank")
-    for field in ["ancestry", "gender", "class"]:
-        check(d[field] == "" and pressed_values(c, field).is_empty(), label + ": no " + field)
-    for field in DEFAULT_APPEARANCE:
-        check(d[field] == DEFAULT_APPEARANCE[field]
-            and pressed_values(c, field) == [DEFAULT_APPEARANCE[field]],
-            "%s: %s is the default %s" % [label, field, DEFAULT_APPEARANCE[field]])
-    check(c.summary_text().begins_with("Unnamed"), label + ": summary starts unnamed")
-
-
-func check_chosen(c, when: String) -> void:
-    var d: Dictionary = c.draft()
-    var summary: String = c.summary_text()
-    check(c.name_field().text == HERO_NAME, "Name field kept " + when)
-    for field in CHOSEN:
-        check(d[field] == CHOSEN[field], "Draft %s kept %s" % [field, when])
-        check(CHOSEN[field] in summary, "Summary shows %s %s" % [field, when])
-        if field != "name":
-            check(pressed_values(c, field) == [CHOSEN[field]], "Button for %s kept %s" % [field, when])
 
 
 func visible_text(node: Node) -> String:
@@ -455,27 +520,11 @@ func visible_text(node: Node) -> String:
     return "\n".join(bits)
 
 
-func line_with(text: String, prefix: String) -> String:
-    for line in text.split("\n"):
-        if line.begins_with(prefix):
-            return line
-    return ""
-
-
-func longest(values: Array) -> String:
-    var result := ""
-    for value in values:
-        if value.length() > result.length():
-            result = value
-    return result
-
-
 func check_layout(scene: Control, where: String) -> void:
     var view := root.get_visible_rect()
     var buttons := []
     for widget in scene.find_children("*", "Control", true, false):
-        if not widget.is_visible_in_tree() or not (widget is Label or widget is Button
-                or widget is LineEdit):
+        if not widget.is_visible_in_tree() or not (widget is Label or widget is Button):
             continue
         var rect: Rect2 = widget.get_global_rect()
         var path := "%s %s" % [where, widget.name]
@@ -483,7 +532,7 @@ func check_layout(scene: Control, where: String) -> void:
         var minimum: Vector2 = widget.get_combined_minimum_size()
         check(rect.size.x + 0.5 >= minimum.x and rect.size.y + 0.5 >= minimum.y,
             "Not squeezed below its minimum size: " + path)
-        if widget is Label and widget.autowrap_mode == TextServer.AUTOWRAP_OFF:
+        if widget is Label and widget.autowrap_mode == TextServer.AUTOWRAP_OFF and widget.text != "":
             var font: Font = widget.get_theme_font("font")
             var width := font.get_string_size(widget.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
                 widget.get_theme_font_size("font_size")).x
@@ -504,23 +553,3 @@ func check_layout(scene: Control, where: String) -> void:
                 check(not other.get_global_rect().intersects(rect),
                     "Buttons do not overlap: %s and %s" % [path, other.name])
             buttons.append(widget)
-
-func check_random_start() -> void:
-    var records := []
-    for rng_seed in [15, 42]:
-        change_scene_to_file(OPENING)
-        await wait_for_scene(OPENING)
-        await click(current_scene.get_node("Artwork/NewGame"))
-        await wait_for_scene(CREATOR)
-        current_scene.name_rng.seed = rng_seed
-        await click(current_scene.find_child("RandomCharacter", true, false))
-        check(await wait_for_scene(CAMP), "Random character reaches Camp in one click")
-        var record := GameState.character
-        check(not str(record.get("name", "")).strip_edges().is_empty(), "Generated name")
-        for field in GameState.Options.CHOICES:
-            check(GameState.Options.is_valid_choice(field, record.get(field, "")), "Valid generated " + field)
-        check(record.get("attributes") == GameState.Options.starting_scores(record.get("class", "")),
-            "Generated character receives normal class scores")
-        check(GameState.draft.is_empty(), "Generated draft was finalized")
-        records.append(record.duplicate(true))
-    check(records[0] != records[1], "Different seeds can generate different characters")

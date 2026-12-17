@@ -1,0 +1,729 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:prototype-zero:cg-bundle-1",
+  "title": "Prototype Zero CG-0 bundle",
+  "description": "Local authoring snapshot or synthetic fixture. No provider calls; relative paths resolve from the bundle directory.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "cg-bundle-1"
+    },
+    "mode": {
+      "enum": [
+        "fixture",
+        "local_snapshot"
+      ]
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:prototype-zero:character-1"
+      }
+    },
+    "catalogue": {
+      "$ref": "#/$defs/catalogue"
+    },
+    "source_manifest": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "json",
+              "csv"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expected_header": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "path",
+          "format",
+          "sha256",
+          "expected_header"
+        ],
+        "description": "Path relative to bundle directory. CSV header must equal the pinned expected_header; JSON has null expected_header. Local file hash is computed from actual bytes."
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "mode",
+    "characters",
+    "catalogue",
+    "source_manifest"
+  ],
+  "$defs": {
+    "catalogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "cg-catalogue-1"
+        },
+        "attribute_order": {
+          "const": [
+            "STR",
+            "DEX",
+            "CON",
+            "INT",
+            "WIS"
+          ]
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "class_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "display_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key_attributes": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "STR",
+                    "DEX",
+                    "CON",
+                    "INT",
+                    "WIS"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "starting_scores": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "STR": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "DEX": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "CON": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "INT": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "WIS": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "required": [
+                  "STR",
+                  "DEX",
+                  "CON",
+                  "INT",
+                  "WIS"
+                ]
+              }
+            },
+            "required": [
+              "class_id",
+              "display_name",
+              "key_attributes",
+              "starting_scores"
+            ]
+          }
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "profile_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "enum": [
+                  "sprite_master",
+                  "anatomy",
+                  "portrait_style",
+                  "clothing",
+                  "art_family",
+                  "stature"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "compatible_ancestries": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "compatible_genders": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "art_family_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "anatomy_profile_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "fitting_methods": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "fixed",
+                    "modular"
+                  ]
+                },
+                "uniqueItems": true
+              },
+              "approved_input_assets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "asset_id",
+                    "version"
+                  ]
+                }
+              },
+              "anchors": {
+                "anyOf": [
+                  {
+                    "$ref": "urn:prototype-zero:character-1#/$defs/anchors"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "profile_id",
+              "type",
+              "status",
+              "compatible_ancestries",
+              "compatible_genders",
+              "art_family_id",
+              "anatomy_profile_id",
+              "fitting_methods",
+              "approved_input_assets",
+              "anchors"
+            ],
+            "description": "Compatibility lists are exact source labels; null is unrestricted only for an explicitly approved global profile. Modular compatibility requires explicit proof."
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "production_status": {
+                "enum": [
+                  "planned",
+                  "candidate",
+                  "approved_game_use",
+                  "approved_reference",
+                  "development_only",
+                  "rejected",
+                  "superseded"
+                ]
+              },
+              "role": {
+                "enum": [
+                  "portrait",
+                  "sprite",
+                  "animation",
+                  "voice",
+                  "cinematic",
+                  "other"
+                ]
+              },
+              "character_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "appearance_revision": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "source_uri": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "is_composite": {
+                "type": "boolean"
+              },
+              "parent_asset_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "parent_asset_version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "sprite_metadata": {
+                "anyOf": [
+                  {
+                    "$ref": "urn:prototype-zero:character-1#/$defs/sprite_metadata"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "asset_id",
+              "version",
+              "production_status",
+              "role",
+              "character_id",
+              "appearance_revision",
+              "path",
+              "source_uri",
+              "sha256",
+              "is_composite",
+              "parent_asset_id",
+              "parent_asset_version",
+              "sprite_metadata"
+            ]
+          }
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "status": {
+                "type": "string"
+              },
+              "source_uri": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "approval_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "purpose": {
+                      "enum": [
+                        "style",
+                        "anatomy",
+                        "stature",
+                        "same-subject identity",
+                        "composition"
+                      ]
+                    },
+                    "subject_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "purpose",
+                    "subject_id"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "asset_id",
+              "version",
+              "sha256",
+              "status",
+              "source_uri",
+              "approval_id",
+              "scopes"
+            ],
+            "description": "Normalized permission statuses: Approved, Blocked, and all other values (ineligible). Game-use production status is not generation permission."
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "item_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "item_id"
+            ]
+          }
+        },
+        "loadouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "loadout_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "class_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "holdings": {
+                "type": "array",
+                "items": {
+                  "$ref": "urn:prototype-zero:character-1#/$defs/holding"
+                }
+              },
+              "spell_ids": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "equipment_eligibility_ids": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "spell_definitions_complete": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "loadout_id",
+              "class_id",
+              "holdings",
+              "spell_ids",
+              "equipment_eligibility_ids",
+              "spell_definitions_complete"
+            ],
+            "description": "Null definitions are unresolved; an empty list is an explicit no-spells/no-equipment list. This record supplies authoring validation, not runtime rules."
+          }
+        },
+        "trade_profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "trade_profile_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "can_trade": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "trade_profile_id",
+              "can_trade"
+            ]
+          }
+        },
+        "spells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "spell_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "spell_id"
+            ]
+          }
+        },
+        "lineage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "lineage_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "asset_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "character_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "appearance_revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "brief_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "parent_asset_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "parent_asset_version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "actual_inputs": {
+                "type": "array",
+                "items": {
+                  "$ref": "urn:prototype-zero:character-1#/$defs/reference"
+                }
+              },
+              "transforms": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "exact_prompt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "generator": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "settings": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "seed": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "source_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "export_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "lineage_id",
+              "asset_id",
+              "version",
+              "character_id",
+              "appearance_revision",
+              "brief_id",
+              "parent_asset_id",
+              "parent_asset_version",
+              "actual_inputs",
+              "transforms",
+              "exact_prompt",
+              "generator",
+              "settings",
+              "seed",
+              "source_sha256",
+              "export_sha256"
+            ],
+            "description": "Single actual-input lineage source; never populate actual_inputs from planned references."
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "attribute_order",
+        "classes",
+        "templates",
+        "assets",
+        "permissions",
+        "items",
+        "loadouts",
+        "trade_profiles",
+        "spells",
+        "lineage"
+      ],
+      "description": "Only the canonical class table is shipped as approved production data; other catalogues are supplied by local snapshots or noncanonical fixtures."
+    }
+  }
+}

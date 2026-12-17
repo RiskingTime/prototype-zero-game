@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Stage 19: neutral stand-in for a registered portrait whose file is missing. -->
+  <rect width="512" height="512" fill="#27313a"/>
+  <circle cx="256" cy="204" r="92" fill="#3a4651"/>
+  <path d="M86 512c8-104 82-170 170-170s162 66 170 170z" fill="#3a4651"/>
+  <path d="M236 470h40M256 450v40" stroke="#56636e" stroke-width="6"/>
+</svg>

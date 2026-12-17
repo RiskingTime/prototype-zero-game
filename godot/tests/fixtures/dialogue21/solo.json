@@ -1,0 +1,59 @@
+{
+  "scene": "EX01",
+  "title": "Example greeting",
+  "version": "Draft 2.1",
+  "entry": "arrival",
+  "background": "camp_twilight",
+  "music": "Embers-Between-Strangers.ogg",
+  "ambience": "",
+  "trigger": "Example only",
+  "schema": "dialogue-2",
+  "cast": {
+    "You": {
+      "portrait": "selected_player",
+      "nameplate": "You"
+    },
+    "Narrator": {
+      "portrait": "",
+      "nameplate": ""
+    },
+    "Mara": {
+      "portrait": "Mara-Archer",
+      "nameplate": "Mara"
+    }
+  },
+  "lines": {
+    "EX01_hello": {
+      "speaker": "Mara",
+      "text": "The lamps are lit. Are you staying?",
+      "presentation": "speech"
+    },
+    "EX01_leave": {
+      "speaker": "You",
+      "text": "Thank you. I need a moment.",
+      "presentation": "speech"
+    }
+  },
+  "nodes": {
+    "arrival": {
+      "lines": [
+        "EX01_hello"
+      ],
+      "next": "questions"
+    },
+    "questions": {
+      "choices": [
+        "leave"
+      ],
+      "answered": "hide"
+    },
+    "leave": {
+      "lines": [],
+      "choice": "EX01_leave",
+      "next": "end"
+    },
+    "end": {
+      "exit": "camp"
+    }
+  }
+}

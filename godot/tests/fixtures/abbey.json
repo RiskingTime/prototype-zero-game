@@ -1,0 +1,63 @@
+{
+  "registry": {
+    "cinematic": ["abbey_exterior", "hidden_ward"],
+    "dialogue": ["priest", "companion"],
+    "encounter": ["mossgate_road", "mossgate_causeway"]
+  },
+  "manifest": {
+    "ward_known": {"scope":"campaign","type":"bool","default":false},
+    "companion_present": {"scope":"campaign","type":"bool","default":false},
+    "bell_seen": {"scope":"campaign","type":"bool","default":false},
+    "test_points": {"scope":"campaign","type":"int","default":0},
+    "abbey_status": {
+      "scope":"campaign","type":"string","default":"available",
+      "allowed":["locked","available","accepted","completed","failed"]
+    },
+    "asked_about_bell": {"scope":"attempt","type":"bool","default":false}
+  },
+  "abbey": {
+    "schema":1, "id":"abbey_bell", "entry":"arrival",
+    "start_when":{"any":[{"eq":["abbey_status","available"]},{"eq":["abbey_status","failed"]}]},
+    "on_start":[{"set":["abbey_status","accepted"]}],
+    "steps":[
+      {"id":"arrival","type":"cinematic","content_id":"abbey_exterior",
+       "exits":{"finished":{"to":"priest"}}},
+      {"id":"priest","type":"dialogue","content_id":"priest","exits":{
+        "ask":{"to":"listen","effects":[{"set":["asked_about_bell",true]}]},
+        "attack":{"to":"fight"},
+        "leave":{"to":"withdraw","effects":[{"set":["abbey_status","available"]}]}
+      }},
+      {"id":"listen","type":"check","attribute":"WIS","difficulty":12,
+       "exits":{"success":{"to":"reveal"},"failure":{"to":"fight"}}},
+      {"id":"reveal","type":"cinematic","content_id":"hidden_ward","exits":{
+        "finished":{"to":"discovery","effects":[
+          {"set":["abbey_status","completed"]},{"set":["ward_known",true]},
+          {"award":"ward","effects":[{"add_int":["test_points",1]}]}
+        ]}
+      }},
+      {"id":"fight","type":"encounter","encounter_id":"mossgate_road","exits":{
+        "victory":{"to":"rescued","effects":[
+          {"set":["abbey_status","completed"]},{"set":["ward_known",true]},
+          {"award":"ward","effects":[{"add_int":["test_points",1]}]}
+        ]},
+        "defeat":{"to":"beaten","effects":[{"set":["abbey_status","failed"]}]}
+      }},
+      {"id":"discovery","type":"end","result":"discovered","destination":"camp"},
+      {"id":"rescued","type":"end","result":"victory","destination":"camp"},
+      {"id":"beaten","type":"end","result":"defeat","destination":"camp"},
+      {"id":"withdraw","type":"end","result":"withdrawal","destination":"town_square"}
+    ]
+  },
+  "memory": {
+    "schema":1, "id":"bell_memory", "entry":"offer",
+    "start_when":{"all":[
+      {"eq":["ward_known",true]}, {"eq":["companion_present",true]},
+      {"not":{"eq":["bell_seen",true]}}
+    ]},
+    "steps":[
+      {"id":"offer","type":"dialogue","content_id":"companion",
+       "exits":{"answer":{"to":"done","effects":[{"set":["bell_seen",true]}]}}},
+      {"id":"done","type":"end","result":"remembered","destination":"camp"}
+    ]
+  }
+}

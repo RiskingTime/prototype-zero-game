@@ -3,22 +3,39 @@ extends RefCounted
 # Stage 6: in-memory game state shared across scene changes. Nothing is saved to disk yet.
 # Scripts reach it with preload("res://scripts/game_state.gd"); static variables live on the
 # script resource, so every scene sees the same draft and character.
+# Stage 19: the protagonist starts with an identity only (ancestry, gender and hairstyle).
+# They cannot remember their name and have no class yet, so the record has no name, class or
+# attributes until a later stage grants them.
+# Stage 21A: the session's story facts live in a Stage 18 FactStore (story). Its manifest holds
+# the completion fact of every catalogued conversation, each player choice and each check outcome, so a
+# conversation can be closed and reopened without losing what it decided. dice_seed seeds the
+# d20 the conversations roll.
 
 const Options = preload("res://scripts/character_options.gd")
+const Portraits = preload("res://scripts/portrait_registry.gd")
+const Facts = preload("res://scripts/narrative/fact_store.gd")
+const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 
-# The character being built in the creator. Empty until a game starts.
+# The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
+static var market := preload("res://scripts/trade.gd").new()
 static var draft: Dictionary = {}
-# The finished character record. Empty until the creator's Finish is pressed. Holds the
-# draft fields plus "key_attributes" (codes) and "attributes" (code -> starting score).
+# The finished character record. Empty until the creator's Begin is pressed. Holds
+# "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
 static var character: Dictionary = {}
+# Campaign facts for this session: what conversations have finished and how checks went.
+static var story: Facts = Dialogues.new_story()
+static var dice_seed: int = randi()
 
 
-# New Game: discard any earlier draft and character so no choice carries over.
+# New Game: discard any earlier draft, character and story so no choice carries over.
 static func start_new_game() -> void:
     inventory = preload("res://scripts/party_inventory.gd").new()
+    market = preload("res://scripts/trade.gd").new()
     draft = Options.default_draft()
     character = {}
+    story = Dialogues.new_story()
+    dice_seed = randi()
 
 
 # Give the creator a draft to edit if it was opened without New Game.
@@ -28,30 +45,53 @@ static func ensure_draft() -> Dictionary:
     return draft
 
 
-# Turn the draft into the character record. Returns an empty record if a required
-# choice is missing.
+static func draft_is_complete(choice: Dictionary) -> bool:
+    var ancestry := str(choice.get("ancestry", ""))
+    var gender := str(choice.get("gender", ""))
+    return ancestry in Options.ANCESTRIES and gender in Options.GENDERS \
+        and Portraits.is_available(ancestry, gender, int(choice.get("hair_slot", 0)))
+
+
+# Turn the draft into the character record. Returns an empty record if a choice is missing.
 static func finish_draft() -> Dictionary:
-    if draft.is_empty() or not Options.missing_required(draft).is_empty():
+    if not draft_is_complete(draft):
         return {}
-    var record := draft.duplicate(true)
-    record["name"] = str(record["name"]).strip_edges()
-    record["key_attributes"] = Options.key_attributes(record["class"]).duplicate()
-    record["attributes"] = Options.starting_scores(record["class"])
-    character = record
+    var slot := int(draft["hair_slot"])
+    character = {
+        "ancestry": draft["ancestry"],
+        "gender": draft["gender"],
+        "hair": Portraits.label(draft["ancestry"], draft["gender"], slot),
+        "hair_slot": slot,
+    }
     # The draft is used up; reopening the creator starts from the defaults.
     draft = {}
     return character
+
+
+# A name or class shows only once the record has one; the protagonist starts without either.
+static func character_name(record: Dictionary) -> String:
+    var value := str(record.get("name", "")).strip_edges()
+    return value if not value.is_empty() else "Unknown"
+
+
+static func character_class(record: Dictionary) -> String:
+    return str(record.get("class", "")).strip_edges()
 
 
 static func build_reference() -> String:
     # Same rule as the encounter's seed/build line: the commit from BUILD.txt, else "dev build".
     var path := OS.get_executable_path().get_base_dir().path_join("BUILD.txt")
     if FileAccess.file_exists(path):
-        for line in FileAccess.get_file_as_string(path).split("\n"):
-            if line.begins_with("Git commit:"):
-                var sha := line.trim_prefix("Git commit:").strip_edges()
-                if sha.length() >= 7:
-                    return sha.substr(0, 7)
+        return parse_build_reference(FileAccess.get_file_as_string(path))
+    return "dev build"
+
+
+static func parse_build_reference(contents: String) -> String:
+    for line in contents.split("\n"):
+        if line.begins_with("Git commit:"):
+            var sha := line.trim_prefix("Git commit:").strip_edges()
+            if sha.length() >= 7 and sha.is_valid_hex_number():
+                return sha.substr(0, 7)
     return "dev build"
 
 

@@ -51,12 +51,19 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 5. GitHub version and Google Drive archive verified.
 6. Release-completion email sent with download and source links plus notes to the two established recipients.
 
-## First playtest acceptance checklist
+## Godot Alpha 0.1 playtest acceptance checklist
 
 - [ ] Workflow passes headless import and smoke test.
 - [ ] Windows build ZIP contains EXE, PCK, README, and BUILD metadata.
 - [ ] Windows tester downloads and extracts ZIP.
 - [ ] Executable launches on Windows.
-- [ ] Click on at least three distinct grid cells; selected pawn and coordinates update.
-- [ ] Esc quits.
+- [ ] Choose New Game.
+- [ ] Watch or skip *Between Two Silences* and confirm the creator opens.
+- [ ] Choose an ancestry, gender and hairstyle, then select Begin.
+- [ ] Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens.
+- [ ] Ask a question, try the Wisdom check and verify the result unlocks a follow-up.
+- [ ] Choose *I need a moment* and confirm Camp opens.
+- [ ] In Town Square, select Trouble at Mossgate and start the mission. Mossgate Road opens.
+- [ ] The mouse wheel zooms the battlefield.
+- [ ] Esc quits from the battlefield with no panel open.
 - [ ] Tester reports any issues; only then promote the engineering prototype to an official alpha release.

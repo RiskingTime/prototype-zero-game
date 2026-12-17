@@ -1,8 +1,15 @@
 extends RefCounted
 
 const ITEMS = preload("res://data/equipment.json")
-const SLOTS := {"mainHand":"Main hand", "offHand":"Off hand", "armor":"Armor", "amulet":"Amulet",
-    "helm":"Helm", "gloves":"Gloves", "boots":"Boots", "ring":"Ring"}
+# Sparse dictionaries keep existing loadouts compatible. An absent key means empty.
+const SLOTS := {
+    "mainHand":"Main Hand", "helm":"Helm", "armor":"Armor", "gloves":"Gloves", "belt":"Belt", "boots":"Boots",
+    "offHand":"Off Hand", "amulet":"Amulet", "clothing":"Clothing", "cloak":"Cloak", "legwear":"Legwear", "ring":"Ring"
+}
+const CAPACITY := {"Wizard":4, "Cleric":2}
+const OPTIONS := {"body":["Show Clothing", "Show Armor"], "helmet":["Always", "Combat only", "Never"],
+    "portrait":["Match equipment", "Original portrait"]}
+var appearance := {}
 const START := {"Knight":["longsword","kiteShield","plateArmor"], "Archer":["longbow","leatherArmor"],
     "Wizard":["arcaneStaff","robes"], "Cleric":["blessedMace","roundShield","chainShirt","sunAmulet"]}
 const SPELLBOOK := {"Wizard":["arcane_dart","arcane_bolt","force_push","slow"], "Cleric":["healing_light"]}
@@ -13,12 +20,15 @@ var equipment := {}
 var prepared := {}
 
 func ensure(member: String, job: String) -> void:
+    if not appearance.has(member):
+        appearance[member] = {"body":0, "helmet":0, "portrait":0}
+    if not prepared.has(member):
+        prepared[member] = SPELLBOOK.get(job, []).duplicate()
     if equipment.has(member):
         return
     equipment[member] = {}
     for item in START.get(job, ["dagger"]):
         equipment[member][ITEMS.data[item].slot] = item
-    prepared[member] = SPELLBOOK.get(job, []).duplicate()
 
 func can_wear(member: String, job: String, item: Dictionary) -> bool:
     var allowed: Array = item.allowed
@@ -28,7 +38,8 @@ func can_wear(member: String, job: String, item: Dictionary) -> bool:
 func stow(member: String, slot: String) -> void:
     if equipment[member].has(slot):
         var id: String = equipment[member][slot]
-        bags[id] = bags.get(id, 0) + 1
+        if ITEMS.data.has(id):
+            bags[id] = bags.get(id, 0) + 1
         equipment[member].erase(slot)
 
 func equip(member: String, job: String, id: String) -> void:
@@ -48,6 +59,8 @@ func apply_to(who) -> void:
     who.gear_mr = 0
     who.gear_initiative = 0
     for id in equipment[who.id].values():
+        if not ITEMS.data.has(id):
+            continue
         var item: Dictionary = ITEMS.data[id]
         who.gear_attack += int(item.get("attackBonus",0))
         who.gear_ac += int(item.get("acBonus",0))

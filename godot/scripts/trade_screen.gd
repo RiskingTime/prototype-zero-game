@@ -1,0 +1,243 @@
+extends PanelContainer
+
+signal finished
+
+const State = preload("res://scripts/game_state.gd")
+const Gear = preload("res://scripts/party_inventory.gd")
+const Art = preload("res://scripts/menu_art.gd")
+const Style = preload("res://scripts/menu_theme.gd")
+const Ornate = preload("res://scripts/ornate.gd")
+const PORTRAITS := {
+    "Bera":preload("res://assets/trade/Bera.webp"),
+    "Daro":preload("res://assets/trade/Daro.webp"),
+}
+
+var trader: String
+var buy := {}
+var sell := {}
+var lists := {}
+var filters := {}
+var balances := {}
+var lines: VBoxContainer
+var totals: Label
+var status: Label
+var confirm: Button
+var clear: Button
+var back: Button
+
+
+static func portrait(parent: Control, id: String) -> void:
+    var texture: Texture2D = Art.Portraits.for_record(State.character) if id == "" else PORTRAITS.get(id)
+    if texture:
+        var view := Art.picture(parent, texture, Vector2(68, 68))
+        view.flip_h = id != ""
+    else:
+        var badge := Style.label(parent, "?" if id == "" else id.left(1), 32, Ornate.GOLD)
+        badge.custom_minimum_size = Vector2(68, 68)
+        badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.pressed.connect(action)
+    parent.add_child(button)
+    return button
+
+
+func _column(parent: Control, weight: float) -> VBoxContainer:
+    var frame := PanelContainer.new()
+    frame.size_flags_horizontal = SIZE_EXPAND_FILL
+    frame.size_flags_stretch_ratio = weight
+    parent.add_child(frame)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    frame.add_child(column)
+    return column
+
+
+func _list(parent: Control) -> VBoxContainer:
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.size_flags_vertical = SIZE_EXPAND_FILL
+    scroll.follow_focus = true
+    parent.add_child(scroll)
+    var box := VBoxContainer.new()
+    box.size_flags_horizontal = SIZE_EXPAND_FILL
+    scroll.add_child(box)
+    return box
+
+
+func configure(id: String) -> void:
+    trader = id
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var page := VBoxContainer.new()
+    add_child(page)
+    var header := HBoxContainer.new()
+    page.add_child(header)
+    Ornate.label(header, "Trade", Ornate.DISPLAY_FONT, 36, Ornate.GOLD).size_flags_horizontal = SIZE_EXPAND_FILL
+    Style.label(header, State.build_label_text() + "    ", 13, Style.MUTED)
+    back = _button(header, "Back to dialogue", leave)
+    var row := HBoxContainer.new()
+    row.size_flags_vertical = SIZE_EXPAND_FILL
+    page.add_child(row)
+    _inventory(row, false)
+    var middle := _column(row, 0.78)
+    Ornate.label(middle, "Exchange", Ornate.DISPLAY_FONT, 28, Ornate.GOLD)
+    lines = _list(middle)
+    middle.add_child(HSeparator.new())
+    totals = Style.label(middle, "", 17, Ornate.GOLD)
+    status = Style.label(middle, "", 15)
+    status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    status.custom_minimum_size.y = 48
+    confirm = _button(middle, "Confirm trade", _commit)
+    clear = _button(middle, "Clear selection", _reset)
+    _inventory(row, true)
+    Style.label(page, "Select an item to add one. Use − to remove one. Equipped items stay with the party.", 14, Style.MUTED)
+    _refresh()
+    back.grab_focus()
+
+
+func _inventory(row: Control, buying: bool) -> void:
+    var column := _column(row, 1)
+    var header := HBoxContainer.new()
+    column.add_child(header)
+    if not buying:
+        portrait(header, "")
+    var info := VBoxContainer.new()
+    info.size_flags_horizontal = SIZE_EXPAND_FILL
+    header.add_child(info)
+    Ornate.label(info, trader if buying else "Your inventory", Ornate.DISPLAY_FONT, 26, Ornate.CREAM)
+    balances[buying] = Style.label(info, "", 17, Ornate.GOLD)
+    if buying:
+        portrait(header, trader)
+    var bar := HBoxContainer.new()
+    column.add_child(bar)
+    var filter := OptionButton.new()
+    filter.size_flags_horizontal = SIZE_EXPAND_FILL
+    for category in ["All", "Weapons", "Armor", "Accessories", "Consumables"]:
+        filter.add_item(category)
+    bar.add_child(filter)
+    filters[buying] = filter
+    filter.item_selected.connect(func(_index): _populate(buying))
+    Style.label(bar, "Price each" if buying else "Offer each", 14, Style.MUTED)
+    lists[buying] = _list(column)
+
+
+func _empty(box: VBoxContainer) -> void:
+    for child in box.get_children():
+        box.remove_child(child)
+        child.queue_free()
+
+
+func _populate(buying: bool) -> void:
+    var box: VBoxContainer = lists[buying]
+    _empty(box)
+    var person: Dictionary = State.market.traders[trader]
+    var source: Dictionary = person.stock if buying else State.inventory.bags
+    var filter: OptionButton = filters[buying]
+    var ids := source.keys()
+    ids.sort()
+    for item in ids:
+        if source[item] < 1 or not Gear.ITEMS.data.has(item):
+            continue
+        var data: Dictionary = Gear.ITEMS.data[item]
+        if filter.selected > 0 and data.category != filter.text.to_lower():
+            continue
+        var price := State.market.price(trader, item, buying)
+        if buying and not price:
+            continue
+        var row := HBoxContainer.new()
+        box.add_child(row)
+        var button := _button(row, "%s ×%d" % [data.name, source[item]], _adjust.bind(buying, item, 1))
+        button.name = ("Buy_" if buying else "Sell_") + item
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.size_flags_horizontal = SIZE_EXPAND_FILL
+        button.clip_text = true
+        button.tooltip_text = data.name
+        if item != "moonAmulet":
+            Art.item_button(button, item)
+        button.disabled = price == 0
+        var amount := Style.label(row, "%d g" % price if price else "No offer", 15, Ornate.GOLD if price else Style.MUTED)
+        amount.custom_minimum_size.x = 65
+        amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    if not box.get_child_count():
+        Style.label(box, "No items in this category.", 15, Style.MUTED)
+
+
+func _refresh() -> void:
+    balances[false].text = "%d gold" % State.market.gold
+    balances[true].text = "%d gold" % State.market.traders[trader].gold
+    _populate(false)
+    _populate(true)
+    _summary()
+
+
+func _adjust(buying: bool, item: String, delta: int) -> void:
+    var cart := buy if buying else sell
+    var opposite := sell if buying else buy
+    var source: Dictionary = State.market.traders[trader].stock if buying else State.inventory.bags
+    var count: int = cart.get(item, 0) + delta
+    if opposite.has(item):
+        status.text = "Remove this item from the other side first."
+        return
+    if count > source.get(item, 0):
+        status.text = "All available copies selected."
+        return
+    if count <= 0:
+        cart.erase(item)
+    else:
+        cart[item] = count
+    _summary()
+    if delta < 0:
+        var button := lists[buying].find_child(("Buy_" if buying else "Sell_") + item, true, false) as Button
+        if button and not button.disabled:
+            button.grab_focus()
+        else:
+            back.grab_focus()
+
+
+func _summary() -> void:
+    _empty(lines)
+    for buying in [false, true]:
+        var cart := buy if buying else sell
+        Style.label(lines, "You buy" if buying else "You sell", 17, Ornate.GOLD)
+        if cart.is_empty():
+            Style.label(lines, "Nothing selected", 14, Style.MUTED)
+        for item in cart:
+            var row := HBoxContainer.new()
+            lines.add_child(row)
+            var label := Style.label(row, "%s ×%d · %d g" % [Gear.ITEMS.data[item].name,
+                cart[item], cart[item] * State.market.price(trader, item, buying)], 15)
+            label.size_flags_horizontal = SIZE_EXPAND_FILL
+            label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            _button(row, "−", _adjust.bind(buying, item, -1)).accessibility_name = "Remove one " + Gear.ITEMS.data[item].name
+    var quote := State.market.quote(trader, State.story, State.inventory.bags, buy, sell)
+    totals.text = "Purchases   %d g\nSales   %d g\n%s   %d gold" % [quote.cost, quote.credit,
+        "You receive" if quote.net < 0 else "You pay", absi(quote.net)]
+    status.text = quote.error if quote.error != "" else "Your gold after trade   %d" % (State.market.gold - quote.net)
+    confirm.disabled = quote.error != ""
+    clear.disabled = buy.is_empty() and sell.is_empty()
+
+
+func _reset() -> void:
+    buy.clear()
+    sell.clear()
+    _summary()
+    back.grab_focus()
+
+
+func _commit() -> void:
+    var error := State.market.exchange(trader, State.story, State.inventory.bags, buy, sell)
+    if error.is_empty():
+        buy.clear()
+        sell.clear()
+    _refresh()
+    status.text = "Trade complete." if error.is_empty() else error
+    back.grab_focus()
+
+
+func leave() -> void:
+    buy.clear()
+    sell.clear()
+    finished.emit()

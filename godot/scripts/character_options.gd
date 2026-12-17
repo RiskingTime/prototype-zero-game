@@ -2,6 +2,8 @@ extends RefCounted
 
 # Stage 6: the choices offered by the character creator, kept as data so later stages
 # (sprite layers, attribute rules, equipment) can extend them without touching the UI.
+# Stage 19: the creator offers gender, ancestry and hairstyle only. The class identities and
+# starting scores below stay for the later class unlock; the creator no longer uses them.
 
 const ATTRIBUTE_NAMES := {
     "STR": "Strength",
@@ -14,23 +16,6 @@ const ATTRIBUTE_ORDER := ["STR", "DEX", "CON", "INT", "WIS"]
 
 const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
 const GENDERS := ["Male", "Female"]
-const FRAMES := ["Slender", "Medium", "Broad"]
-const BUILDS := ["Lean", "Average", "Athletic", "Stocky"]
-const COMPLEXIONS := ["Fair", "Olive", "Brown", "Deep", "Ash grey", "Crimson", "Moss green"]
-const HAIR_STYLES := ["Shaved", "Cropped", "Side braid", "Long and loose", "Topknot"]
-const BEARDS := ["None", "Stubble", "Close squared", "Full braided"]
-const MARKINGS := ["None", "Faded tattoo", "Bold tattoo", "War paint", "Piercings"]
-
-# Swatch colours for the complexion buttons. Placeholder values until art direction sets them.
-const COMPLEXION_SWATCHES := {
-    "Fair": Color("#f0d2b6"),
-    "Olive": Color("#c49a6c"),
-    "Brown": Color("#8d5a3b"),
-    "Deep": Color("#4f3022"),
-    "Ash grey": Color("#8e8f93"),
-    "Crimson": Color("#9e3b36"),
-    "Moss green": Color("#6f7f4a"),
-}
 
 # Class identities from James's Stage 6 brief. Constitution is the fifth attribute and is not
 # a class key attribute. Numerical starting scores are not assigned in this stage.
@@ -49,9 +34,10 @@ const CLASS_ATTRIBUTES := {
     "Sorcerer": ["INT", "WIS"],
 }
 
-# Provisional starting scores for each class, delegated by James on Nov 28, 2026. Columns
-# follow ATTRIBUTE_ORDER (STR, DEX, CON, INT, WIS); every row totals ATTRIBUTE_TOTAL. These are
-# creator presets: ancestry does not adjust them, and the battle rules do not read them yet.
+# Approved starting scores for each class. Columns follow ATTRIBUTE_ORDER
+# (STR, DEX, CON, INT, WIS); every row totals ATTRIBUTE_TOTAL. Ancestry does not
+# adjust them. The regression battlefield heroes use these templates in Stage 26;
+# the story protagonist remains classless until the future explicit class unlock.
 const ATTRIBUTE_TOTAL := 25
 const STARTING_SCORES := {
     "Knight": [9, 4, 7, 3, 2],
@@ -66,43 +52,9 @@ const STARTING_SCORES := {
     "Sorcerer": [2, 5, 4, 7, 7],
 }
 
-# Field order is also the order the summary lists them in.
-const FIELDS := ["name", "ancestry", "gender", "frame", "build",
-    "complexion", "hair", "beard", "marking", "class"]
-const FIELD_LABELS := {
-    "name": "Name", "ancestry": "Ancestry", "gender": "Gender", "frame": "Frame",
-    "build": "Build", "complexion": "Complexion", "hair": "Hair", "beard": "Beard",
-    "marking": "Markings", "class": "Class",
-}
-const CHOICES := {
-    "ancestry": ANCESTRIES, "gender": GENDERS, "frame": FRAMES, "build": BUILDS,
-    "complexion": COMPLEXIONS, "hair": HAIR_STYLES, "beard": BEARDS,
-    "marking": MARKINGS, "class": CLASSES,
-}
-# A player must make these choices before Finish is enabled.
-const REQUIRED := ["name", "ancestry", "gender", "class"]
-const NAME_MAX_LENGTH := 24
-
-const FIRST_NAMES := ["Oren", "Mira", "Bram", "Isolde", "Corin", "Tamsin", "Garrick", "Elowen",
-    "Hadrin", "Sable", "Torvald", "Wren", "Ansel", "Ysolde", "Dain", "Liesl", "Marek", "Nessa",
-    "Calder", "Ilse"]
-const FAMILY_NAMES := ["Vale", "Thorne", "Holloway", "Fenn", "Ashby", "Rook", "Stone", "Marsh",
-    "Cole", "Wynn", "Kettle", "Hale", "Brightwater", "Ironside", "Larkin", "Morrow"]
-
-
+# Stage 19: the creator's starting identity. Hairstyle slots come from the portrait registry.
 static func default_draft() -> Dictionary:
-    return {
-        "name": "",
-        "ancestry": "",
-        "gender": "",
-        "frame": "Medium",
-        "build": "Average",
-        "complexion": "Olive",
-        "hair": "Cropped",
-        "beard": "None",
-        "marking": "None",
-        "class": "",
-    }
+    return {"ancestry": ANCESTRIES[0], "gender": GENDERS[0], "hair_slot": 1}
 
 
 static func key_attributes(class_id: String) -> Array:
@@ -142,23 +94,3 @@ static func scores_text(scores: Dictionary) -> String:
         if scores.has(code):
             bits.append("%s %d" % [code, scores[code]])
     return " · ".join(bits)
-
-
-static func random_name(rng: RandomNumberGenerator, avoid := "") -> String:
-    var result := avoid
-    while result == avoid:
-        result = "%s %s" % [FIRST_NAMES[rng.randi_range(0, FIRST_NAMES.size() - 1)],
-            FAMILY_NAMES[rng.randi_range(0, FAMILY_NAMES.size() - 1)]]
-    return result
-
-
-static func missing_required(draft: Dictionary) -> Array:
-    var missing := []
-    for field in REQUIRED:
-        if str(draft.get(field, "")).strip_edges().is_empty():
-            missing.append(field)
-    return missing
-
-
-static func is_valid_choice(field: String, value: String) -> bool:
-    return CHOICES.has(field) and value in CHOICES[field]
