@@ -120,6 +120,7 @@ func _dress_unit(id: String, art: Dictionary) -> void:
 
 
 func _start(battle_seed: int) -> void:
+    movement_presenter.cancel_session()
     _facing.clear()
     _seen_cells.clear()
     _seen_action = 0
@@ -130,6 +131,8 @@ func _refresh_board() -> void:
     super._refresh_board()
     _update_facings()
     for who in battle.units:
+        if not is_instance_valid(_unit_nodes.get(who.id)) or not is_instance_valid(_sprites.get(who.id)):
+            continue
         var node: MeshInstance3D = _unit_nodes[who.id]
         var hp: Label3D = _hp_labels[who.id]
         if UNIT_ART.has(who.id):
@@ -186,3 +189,15 @@ func _face_nearest_opponent(who) -> String:
     if best == null:
         return "south"
     return _towards(who.cell, best.cell, "south")
+
+func draw_movement(id: String, pos: Vector3, direction: Vector2i, phase: float) -> bool:
+    if not super.draw_movement(id, pos, direction, phase) or not is_instance_valid(_sprites.get(id)):
+        return false
+    set_motion(id, direction, phase)
+    return true
+
+# Phase is normalized segment progress, reserved for future directional clips.
+func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
+    _facing[id] = _towards(Vector2i.ZERO, direction, _facing[id])
+    _sprites[id].texture = _textures[id][_facing[id]]
+    _seen_cells[id] = battle.unit(id).cell

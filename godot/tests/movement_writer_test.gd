@@ -1,0 +1,114 @@
+extends SceneTree
+
+var failures := 0
+var events := []
+
+func _initialize() -> void:
+    call_deferred("_run")
+
+func check(ok: bool, label: String) -> void:
+    if not ok:
+        failures += 1
+        printerr("MOVEMENT WRITER FAILED: ", label)
+
+func _run() -> void:
+    for map in ["causeway", "encounter"]:
+        var scene = load("res://scenes/" + map + ".tscn").instantiate()
+        scene.auto_enemy = false
+        root.add_child(scene)
+        await process_frame
+        var p = scene.movement_presenter
+        p.manual_clock = true
+        p.move_started.connect(func(n): events.append(["start", n]))
+        p.move_finished.connect(func(n): events.append(["finish", n]))
+        p.move_cancelled.connect(func(n): events.append(["cancel", n]))
+        for n in [4, 36]:
+            scene.new_battle(n)
+            var r = scene.battle
+            while r.active.id != "K":
+                r.end_turn()
+            var k = r.active
+            if map == "causeway":
+                k.cell = Vector2i(7,7)
+            scene._turn_changed()
+            var dest := Vector2i(11,7) if map == "causeway" else Vector2i(4,3)
+            var route = r.movement_path(k, dest)
+            var serial = r._resolution_serial
+            scene.set_playback_speed(&"normal")
+            events.clear()
+            check(not scene.play_cell(Vector2i(-1,-1)) and r.last_move.is_empty(), "denied move")
+            check(scene.play_cell(dest) and p.busy(), "move starts")
+            var receipt = r.last_move
+            check(receipt.path == route and receipt.ap_after == k.ap and r._resolution_serial == serial, "snapshot")
+            receipt.path.clear()
+            check(r.last_move.path == route, "deep copy")
+            check(not scene.play_cell(route[0]) and not scene.select_action("basic"), "input lock")
+            scene.end_player_turn()
+            check(r.active == k and k.turn_count == 0 and r.movement_serial == 1, "no early handoff")
+            p.step(0.08)
+            var midpoint: Vector3 = scene.cell_to_world(route[0]).lerp(scene.cell_to_world(route[1]),0.5)
+            check(p.visual_cell_position("K").is_equal_approx(midpoint), "half step")
+            scene.set_playback_speed(&"fast")
+            p.step(0.04)
+            check(p.visual_cell_position("K").is_equal_approx(scene.cell_to_world(route[1])), "2x step")
+            scene.set_playback_speed(&"instant")
+            p.finish_now()
+            check(events == [["start",1],["finish",1]] and not p.busy(), "one finish")
+            if map == "causeway":
+                check(k.turn_count == 1 and k.ap == (3 if n == 36 else 0), "rollover")
+        # Walk to the melee enemy through legal turns, then let the real AI act.
+        scene.new_battle(4)
+        scene.set_playback_speed(&"normal")
+        var ai = scene.battle
+        for i in range(8):
+            if ai.active.id == "S":
+                break
+            ai.end_turn()
+        scene.auto_enemy = true
+        scene._turn_changed()
+        events.clear()
+        scene._enemy_step()
+        check(p.busy() and ai.last_move.get("team") == "enemy", "AI uses presenter")
+        check(scene._enemy_timer.is_stopped(), "enemy paused")
+        scene._enemy_step()
+        check(ai.movement_serial == 1 and ai.last_resolution.is_empty(), "no early attack")
+        p.step(0.05)
+        scene._zoom_camera(-1)
+        var manual: Vector3 = scene.get_camera().position
+        p.step(0.05)
+        check(scene.manual_camera_override() and scene.get_camera().position.is_equal_approx(manual), "manual zoom")
+        p.step(3.0)
+        check(events == [["start",1],["finish",1]], "AI completes once")
+        if ai.active.team == "enemy":
+            check(not scene._enemy_timer.is_stopped(), "enemy resumed")
+        scene.auto_enemy = false
+        scene._enemy_timer.stop()
+        scene.new_battle(4)
+        var hero = ai.active
+        scene.play_cell(ai.reachable(hero).keys()[0])
+        scene.open_character(hero, true)
+        check(not is_instance_valid(scene.sheet_panel), "inventory deferred")
+        p.finish_now()
+        check(is_instance_valid(scene.sheet_panel), "inventory opens on settlement")
+        if is_instance_valid(scene.sheet_panel):
+            scene.close_character()
+        for exit_mode in ["restart","new","exit"]:
+            scene.new_battle(4)
+            scene.set_playback_speed(&"normal")
+            events.clear()
+            var rules = scene.battle
+            var target = rules.reachable(rules.active).keys()[0]
+            check(scene.play_cell(target), "cancellation fixture")
+            p.step(0.02)
+            if exit_mode == "exit":
+                root.remove_child(scene)
+            elif exit_mode == "restart":
+                scene.restart_same_seed()
+            else:
+                scene.new_battle(36)
+            p.finish_now()
+            check(events == [["start",1],["cancel",1]], "single cancellation " + exit_mode)
+        scene.free()
+    if failures == 0:
+        print("MOVEMENT WRITER PASSED")
+    quit(1 if failures else 0)
