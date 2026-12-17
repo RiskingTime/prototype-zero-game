@@ -13,14 +13,16 @@ extends SceneTree
 # sizes. Clicks, keys and controller buttons are real input events pushed through the viewport.
 # Stage 20: New Game and Begin now play a film first. Each such step asserts the real film and
 # skips it with real input (mouse, Esc, controller B or a window-coordinate click).
+# Stage 27 (independent reviewer replacement, Claude): the films are compact timeline packs.
+# Each step asserts the pinned pack is drawing a shot with its soundtrack playing, then skips.
 
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const CINEMATIC := "res://scenes/cinematic.tscn"
 const DIALOGUE := "res://scenes/dialogue.tscn"
-const INTRO := "res://assets/cinematics/Between-Two-Silences-B.ogv"
-const FOUND := "res://assets/cinematics/Where-They-Found-You.ogv"
+const INTRO := "res://assets/cinematics/opening.pzpack"
+const FOUND := "res://assets/cinematics/found.pzpack"
 const GameState = preload("res://scripts/game_state.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
@@ -427,9 +429,12 @@ func rest_by_fire() -> void:
 func skip_film(film: String, how: String) -> void:
     check(await wait_for_scene(CINEMATIC), "Film scene opens for " + film)
     var movie = current_scene
-    var player = movie.find_child("Film", true, false)
-    check(player != null and player.stream != null and player.stream.resource_path == film
-        and player.is_playing() and not player.paused, "Playing " + film)
+    var picture := movie.find_child("Film", true, false) as TextureRect
+    var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
+    check(movie.film_path == film and movie.failure.is_empty() and picture != null
+        and picture.texture != null and picture.is_visible_in_tree() and audio != null
+        and audio.stream is AudioStreamOggVorbis and audio.playing and not audio.stream_paused
+        and not movie.paused, "Playing " + film)
     for id in ["Pause", "Skip"]:
         var control := movie.find_child(id, true, false) as BaseButton
         check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)

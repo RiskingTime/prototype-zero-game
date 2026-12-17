@@ -35,6 +35,15 @@ Run on matching Windows and itch.io engineering builds from the same commit (ver
 4. On Windows and cold-cache Web, record launch-to-playable and film-open-to-first-advancing-frame times; use comparable hardware, settings and cache policy. Record memory before playback, while advancing, and after leaving. Report visible stalls, missed cues, audio dropout, clipping, scaling or control problems (include resolution, device/browser and SHA).
 5. Host-owned ambience looping and MG09 smoke are developer fixtures only, not new playable routes in Stage 27. Where a developer fixture is available, hold for at least one full cycle plus 30 seconds; listen for a seam and verify effect motion continues, host input remains usable and leaving stops sound. Record unavailable fixture/device checks as pending.
 
+### Stage 27 observations for James
+
+Record each film, build SHA, platform, device, timestamp and pass, fail or untested. Keep these observations separate from automated test results.
+
+- Compare the last spoken word with caption disappearance and the next shot. Note whether the reported 0.3–0.5 s linger affects readability or narration sync.
+- Time both cold and repeat opens to first moving frame and audible narration. Record stalls and memory before opening, at peak, after exit and after replay, with the measurement tool and units.
+- Switch audio output mid-line and back. Record any silence, jump, repetition or premature exit and whether captions, narration and controls recover. Try an interruption longer than four seconds.
+- In a browser, background the tab during playback for over four seconds, then restore it. Repeat while paused. Check playback position, audio, captions, pause state, controls and a single onward transition. Record any unexpected skip or duplicate audio.
+
 ## 4-vs-4 encounter
 
 This engineering build contains the first 4-vs-4 battle: Knight, Archer, Wizard and Cleric against a Sword Brute, Light Melee, Bowman and Enemy Mage. The units use candidate character art that is not yet approved. The panels keep the combat names, so the Ogre is the Sword Brute, the Rampart Sentry is the Light Melee and the Ash Examiner is the Enemy Mage. HTML v0.13 is the rules reference.

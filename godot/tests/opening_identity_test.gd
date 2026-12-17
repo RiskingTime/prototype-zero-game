@@ -31,14 +31,19 @@ func press(id: String) -> void:
 
 # Stage 20 (writer update, see PR): New Game and Begin now play a film first. Assert the
 # real cinematic scene and film, press its live Skip control, then wait for the next scene.
+# Stage 27 (independent reviewer replacement, Claude): the film is a compact timeline pack;
+# assert the pinned pack is drawing a shot with its soundtrack playing.
 func through_film(film: String, next: String) -> void:
     for i in 240:
         if current_scene and current_scene.scene_file_path == "res://scenes/cinematic.tscn":
             break
         await process_frame
-    var player := current_scene.find_child("Film", true, false) as VideoStreamPlayer if current_scene else null
-    verify(player != null and player.stream != null and player.stream.resource_path == film
-        and player.is_playing(), "Cinematic " + film)
+    var movie = current_scene if current_scene and current_scene.scene_file_path == "res://scenes/cinematic.tscn" else null
+    var picture := movie.find_child("Film", true, false) as TextureRect if movie else null
+    var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer if movie else null
+    verify(movie != null and movie.film_path == film and movie.failure.is_empty() and picture != null
+        and picture.texture != null and audio != null and audio.stream is AudioStreamOggVorbis
+        and audio.playing, "Cinematic " + film)
     await press("Skip")
     for i in 240:
         if current_scene and current_scene.scene_file_path == next and current_scene.is_node_ready():
@@ -56,7 +61,7 @@ func _run() -> void:
         var button := control(id)
         verify(button != null and button.is_visible_in_tree(), id)
     await press("NewGame")
-    await through_film("res://assets/cinematics/Between-Two-Silences-B.ogv", "res://scenes/character_creation.tscn")
+    await through_film("res://assets/cinematics/opening.pzpack", "res://scenes/character_creation.tscn")
     verify(State.character.is_empty(), "Old character carried over")
     verify(current_scene != null and current_scene.scene_file_path == "res://scenes/character_creation.tscn", "Creator")
     if errors:
@@ -80,7 +85,7 @@ func _run() -> void:
     await press("Begin")
     # Stage 21A (writer update, see PR): the film now leads to the first evening by the fire
     # (MG01). Rest by the fire to reach Camp.
-    await through_film("res://assets/cinematics/Where-They-Found-You.ogv", "res://scenes/dialogue.tscn")
+    await through_film("res://assets/cinematics/found.pzpack", "res://scenes/dialogue.tscn")
     for id in ["FinishExchange", "Choice_rest", "FinishExchange"]:
         await press(id)
     for i in 240:

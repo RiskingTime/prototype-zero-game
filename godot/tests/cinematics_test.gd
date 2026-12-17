@@ -1,7 +1,10 @@
 extends SceneTree
 
-# Stage 20 independent acceptance test. Drive the live scenes; simulate end of stream
-# so CI need not watch 284 seconds of video. Check real playback separately.
+# Stage 20 independent acceptance test. Drive the live scenes.
+# Stage 27 independent reviewer replacement (Claude): the films are compact timeline packs.
+# Each film is checked as the real pack playing with its soundtrack; the natural-end route
+# lets the real audio finish (seeked to its last 1.2 s so CI need not watch 284 seconds) instead
+# of simulating end of stream. Full playback, timing and failures: cinematic_player_test.gd.
 const State = preload("res://scripts/game_state.gd")
 const OPEN := "res://scenes/opening_screen.tscn"
 const MOVIE := "res://scenes/cinematic.tscn"
@@ -10,8 +13,8 @@ const CAMP := "res://scenes/camp.tscn"
 # Stage 21A (writer update, see PR): Where They Found You now leads to the first evening by the
 # fire (MG01) before Camp.
 const TALK := "res://scenes/dialogue.tscn"
-const INTRO := "res://assets/cinematics/Between-Two-Silences-B.ogv"
-const FOUND := "res://assets/cinematics/Where-They-Found-You.ogv"
+const INTRO := "res://assets/cinematics/opening.pzpack"
+const FOUND := "res://assets/cinematics/found.pzpack"
 var errors := 0
 var visits: Array[String] = []
 
@@ -28,7 +31,8 @@ func entered(node: Node) -> void:
         visits.append(node.scene_file_path)
 
 func arrive(path: String) -> bool:
-    for i in 240:
+    var until := Time.get_ticks_msec() + 8000
+    while Time.get_ticks_msec() < until:
         await process_frame
         if current_scene and current_scene.scene_file_path == path:
             await process_frame
@@ -50,19 +54,25 @@ func movie(path: String, skip: bool) -> void:
     if not await arrive(MOVIE):
         check(false, "Missing cinematic " + path)
         return
-    var player := current_scene.find_child("Film", true, false) as VideoStreamPlayer
-    check(player != null and player.stream != null, "VideoStreamPlayer with stream")
-    if not player or not player.stream:
+    var film := current_scene
+    var picture := film.find_child("Film", true, false) as TextureRect
+    var audio := film.find_child("Audio", true, false) as AudioStreamPlayer
+    check(picture != null and picture.texture != null, "Timeline picture with a shot")
+    check(audio != null and audio.stream is AudioStreamOggVorbis, "Soundtrack loaded")
+    if not picture or not audio or not audio.stream:
         return
-    check(player.stream.resource_path == path, "Wrong film for " + path)
-    check(player.is_playing() and not player.paused and not player.loop, "Auto-play once")
+    check(film.film_path == path and film.failure.is_empty(), "Wrong or failed film for " + path)
+    check(audio.playing and not audio.stream_paused and not audio.stream.loop and not film.paused, "Auto-play once")
     var pause := button("Pause")
     var next := button("Skip")
     if not pause or not next:
         return
     pause.pressed.emit()
     await process_frame
-    check(player.paused, "Pause holds the stream")
+    var held: float = film.elapsed
+    await process_frame
+    await process_frame
+    check(film.paused and audio.stream_paused and film.elapsed == held, "Pause holds the timeline and soundtrack")
     if skip:
         next.pressed.emit()
         # Two activations before the next frame must advance only once.
@@ -71,8 +81,15 @@ func movie(path: String, skip: bool) -> void:
     else:
         pause.pressed.emit()
         await process_frame
-        check(not player.paused and player.is_playing(), "Resume")
-        player.finished.emit()
+        check(not film.paused and not audio.stream_paused and audio.playing, "Resume")
+        # Let the real soundtrack reach its natural end.
+        audio.seek(film.pack.duration - 1.2)
+        var until := Time.get_ticks_msec() + 5000
+        while Time.get_ticks_msec() < until:
+            if film.is_leaving():
+                break
+            await process_frame
+        check(film.is_leaving() and film.elapsed >= film.pack.duration - 0.3, "Natural end of " + path)
 
 func route(skip_first: bool) -> void:
     visits.clear()
@@ -128,6 +145,19 @@ func _run() -> void:
             if await arrive(CREATE):
                 check(visits == [OPEN, CREATE] and State.inventory == bag
                     and State.character == saved, "Settings bypasses intro and retains session")
+                # Stage 27: Begin again plays the rescue film once and returns to Camp without
+                # replaying MG01; identity, portrait and inventory survive. The creator reopens
+                # from the defaults (Stage 19 design), so the same identity is chosen again.
+                press("Elf")
+                press("Female")
+                press("Hair03")
+                press("Begin")
+                await movie(FOUND, true)
+                if await arrive(CAMP):
+                    for i in 5:
+                        await process_frame
+                    check(visits == [OPEN, CREATE, MOVIE, CAMP], "Rescue film returns to Camp without MG01 " + str(visits))
+                    check(State.character == saved and State.inventory == bag, "Identity and portrait survive the replayed film")
     if errors == 0:
         print("cinematics_test PASSED")
     else:
