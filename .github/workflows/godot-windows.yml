@@ -10,6 +10,11 @@ on:
       - "tools/cinematics/**"
       - ".github/workflows/godot-windows.yml"
   workflow_dispatch:
+    inputs:
+      repeat_battlefields:
+        description: Run 30 fresh processes per battlefield
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -131,6 +136,22 @@ jobs:
             fi
           done
           exit "${failed}"
+
+      - name: Verify battlefield stability in fresh processes
+        if: github.ref_name == 'godot-stage-28-causeway-stability' || inputs.repeat_battlefields
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in causeway_test encounter_acceptance_test; do
+            marker="CAUSEWAY TEST PASSED"
+            if [[ "$test" == encounter_acceptance_test ]]; then marker="ENCOUNTER ACCEPTANCE PASSED"; fi
+            for pass in {1..30}; do
+              echo "Fresh process $test $pass/30"
+              timeout 120 godot --headless --path godot --script "res://tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/battle.log"
+              grep -Fq "$marker" "$RUNNER_TEMP/battle.log"
+              if grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/battle.log"; then exit 1; fi
+            done
+          done
 
       - name: Upload directly extractable Windows test build
         uses: actions/upload-artifact@v4

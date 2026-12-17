@@ -1,5 +1,13 @@
 extends SceneTree
 
+# Stage 28 (Claude, independent reviewer): the three Knight checks below used to assign
+# rules.active = knight, which left the initiative cursor on another unit. When the washout
+# move spent the Knight's last AP, end_turn advanced from that stale cursor and, on seeds
+# where the Knight rolled second, handed the turn straight back to the Knight with a fresh
+# 3 AP, so "Executed move charges the quoted amount" failed on about 1 seed in 5. The Knight's
+# turn is now reached legitimately through reach_turn(), and the washout charge is read from
+# the rules log, separately from any later refill. Every original assertion is kept.
+
 var failures := 0
 
 
@@ -101,11 +109,37 @@ func left_button(point: Vector2, down: bool, exact_tile := false) -> void:
     root.push_input(event, true)
 
 
+# Ends the turns before the given unit through the scene and rules APIs, never assigning it.
+func reach_turn(scene, who) -> bool:
+    var rules = scene.battle
+    for i in 40:
+        if not rules.outcome.is_empty():
+            return false
+        if rules.active == who:
+            return true
+        if rules.active.team == "hero":
+            scene.end_player_turn()
+        else:
+            rules.end_turn()
+            scene._turn_changed()
+    return false
+
+
+func knight_turn(scene, knight, where: String) -> bool:
+    var ok := reach_turn(scene, knight)
+    check(ok, where + ": the Knight's turn is reached legitimately")
+    # Redraw after the fixture's own cell edits, as the original fixture did.
+    scene._turn_changed()
+    check(ok and knight.ap == 3 and knight.move_ap_spent == 0 and scene._hero_turn(),
+        where + ": the Knight's turn starts with 3 AP and nothing spent")
+    return ok
+
+
 func check_left_drag(scene) -> void:
     var rules = scene.battle
     var knight = rules.unit("K")
-    rules.active = knight
-    scene._turn_changed()
+    if not knight_turn(scene, knight, "Left drag"):
+        return
     var camera: Camera3D = scene.get_camera()
     var dest := Vector2i(4, 3)
     var world: Vector3 = scene.cell_to_world(dest)
@@ -135,8 +169,8 @@ func check_obscured_tile(scene) -> void:
     var rear = rules.unit("L")
     ogre.cell = Vector2i(5, 5)
     var dest := Vector2i(4, 4)
-    rules.active = knight
-    scene._turn_changed()
+    if not knight_turn(scene, knight, "Obscured tile"):
+        return
     var screen: Vector2 = scene.get_camera().unproject_position(scene.cell_to_world(dest))
     check(scene._cell_under(screen) == ogre.cell, "Ogre intercepts the ordinary torso click")
     check(scene._cell_under(screen, true) == dest, "Exact tile picks the ground behind the ogre")
@@ -174,7 +208,8 @@ func check_landscape(scene) -> void:
 func check_washout_route(scene) -> void:
     var rules = scene.battle
     var knight = rules.unit("K")
-    rules.active = knight
+    if not knight_turn(scene, knight, "Washout"):
+        return
     knight.cell = Vector2i(7, 7)
     scene._turn_changed()
     var dest := Vector2i(11, 7)
@@ -189,4 +224,18 @@ func check_washout_route(scene) -> void:
     var cost: int = rules.movement_cost(knight,dest)
     check(scene._route_cost.text == "%d AP" % cost, "Destination shows quoted AP")
     var ap: int = knight.ap
-    check(scene.play_cell(dest) and knight.ap == ap - cost, "Executed move charges the quoted amount")
+    var spent: int = knight.move_ap_spent
+    var round_before: int = rules.round_number
+    var logged: int = rules.log.size()
+    var moved: bool = scene.play_cell(dest)
+    var line := "%s moves to (%d, %d) for %d AP." % [knight.name, dest.x, dest.y, cost]
+    check(moved and knight.cell == dest and rules.log.slice(logged).has(line), "Executed move charges the quoted amount")
+    # A refill after the charge is legitimate only when the move spent the Knight's last AP,
+    # the round rolled over and the Knight rolled first in the new round.
+    var new_turn: bool = ap == cost and rules.round_number == round_before + 1 \
+        and rules.order[0] == knight and rules.active == knight
+    if new_turn:
+        check(knight.ap == 3 and knight.move_ap_spent == 0, "A consecutive Knight turn starts with a full refill")
+    else:
+        check(knight.ap == ap - cost and knight.move_ap_spent == spent + cost, "Executed move charges the quoted amount")
+        check(knight.ap > 0 or rules.active != knight, "A Knight with no AP left does not keep the turn")
