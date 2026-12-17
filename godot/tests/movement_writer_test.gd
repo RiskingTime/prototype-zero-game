@@ -51,11 +51,31 @@ func _run() -> void:
             scene.set_playback_speed(&"fast")
             p.step(0.04)
             check(p.visual_cell_position("K").is_equal_approx(scene.cell_to_world(route[1])), "2x step")
+            scene._zoom_camera(-1.0)
             scene.set_playback_speed(&"instant")
             p.finish_now()
             check(events == [["start",1],["finish",1]] and not p.busy(), "one finish")
             if map == "causeway":
+                check(not scene.manual_camera_override(), "new turn restores tracking")
                 check(k.turn_count == 1 and k.ap == (3 if n == 36 else 0), "rollover")
+        # A held pan may span a turn. F waits for release before recentering.
+        if map == "causeway":
+            scene.new_battle(4)
+            scene.left_held = true
+            scene.dragging = true
+            scene._pan(Vector2(1,0))
+            var held: Vector3 = scene.focus
+            scene._turn_changed()
+            check(scene.manual_camera_override(), "same-turn refresh retains override")
+            var key := InputEventKey.new()
+            key.pressed = true
+            key.keycode = KEY_F
+            scene._unhandled_input(key)
+            scene.track_movement(Vector3.ZERO, 0.1)
+            check(scene.focus == held and scene.left_held, "held drag is uninterrupted")
+            scene.left_held = false
+            scene._process(0.0)
+            check(scene.camera_follow and scene.focus.is_equal_approx(scene.cell_to_world(scene.battle.active.cell)), "deferred F")
         # Walk to the melee enemy through legal turns, then let the real AI act.
         scene.new_battle(4)
         scene.set_playback_speed(&"normal")
@@ -92,6 +112,17 @@ func _run() -> void:
         check(is_instance_valid(scene.sheet_panel), "inventory opens on settlement")
         if is_instance_valid(scene.sheet_panel):
             scene.close_character()
+        # Drive the production clock and observe a real frame before settlement.
+        scene.new_battle(4)
+        p.manual_clock = false
+        var choices = ai.reachable(ai.active)
+        scene.play_cell(choices.keys()[0])
+        for frame in range(500):
+            if not p.busy():
+                break
+            await process_frame
+        check(not p.busy(), "engine clock delivers continuation")
+        p.manual_clock = true
         for exit_mode in ["restart","new","exit"]:
             scene.new_battle(4)
             scene.set_playback_speed(&"normal")

@@ -6,7 +6,16 @@ signal move_finished(serial: int)
 signal move_cancelled(serial: int)
 
 const STEP_SECONDS := 0.16
-var manual_clock := false
+# Test harness only. No UI or persistent setting drives this switch.
+var manual_clock := false:
+    set(value):
+        manual_clock = value
+        if busy():
+            set_process(not value)
+            if value:
+                _watchdog.stop()
+            else:
+                _watchdog.start(1.0 + _record.path.size() * STEP_SECONDS * 2)
 var _speed: StringName = &"normal"
 var _record := {}
 var _done := Callable()

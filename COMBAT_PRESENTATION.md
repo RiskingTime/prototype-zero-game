@@ -213,3 +213,9 @@ consume set_motion(actor_id, direction, phase) and the route. Keep the existing
 feet anchor and eight direction names. Future idle, attack, projectile and
 effect channels must not alter movement costs, attack serials or dice results.
 Phase A requires no new art or sound.
+
+Camera override belongs to the current session, round and initiative slot.
+Refreshing the same turn retains it. Recenter requests wait through an active
+drag. A new turn, even for the same actor, restores follow without changing
+zoom or consuming a held drag as a board action. The presenter test clock
+uses the same step function as engine playback and exposes no game control.

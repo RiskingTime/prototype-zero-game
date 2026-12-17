@@ -131,19 +131,17 @@ func _road_view(offset: Vector2) -> void:
     _project_route()
 
 func track_movement(pos: Vector3, seconds: float) -> void:
-    if camera_follow and seconds > 0 and get_camera().size < DEFAULT_CAMERA_SIZE:
+    if camera_follow and not _camera_interaction() and seconds > 0 and get_camera().size < DEFAULT_CAMERA_SIZE:
         var delta := get_camera().unproject_position(pos) - BACKDROP_RECT.get_center()
         _road_view(_road_offset + delta * (1.0 - exp(-5.0 * seconds)))
 
 func _unhandled_input(event: InputEvent) -> void:
     if not is_roll_dialog_open() and not is_instance_valid(sheet_panel) and has_node("Backdrop/Art"):
-        if event is InputEventKey and event.pressed and event.keycode == KEY_F:
-            camera_follow = true
-            var pos := movement_presenter.visual_cell_position(battle.active.id)
-            _road_view(_road_offset + get_camera().unproject_position(pos) - BACKDROP_RECT.get_center())
-            return
         if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
             camera_follow = false
             _road_view(_road_offset - event.relative)
             return
     super._unhandled_input(event)
+
+func _recenter_visual(pos: Vector3) -> void:
+    _road_view(_road_offset + get_camera().unproject_position(pos) - BACKDROP_RECT.get_center())

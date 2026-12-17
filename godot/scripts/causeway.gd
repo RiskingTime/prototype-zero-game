@@ -58,6 +58,7 @@ func _pan(direction: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+    super._process(delta)
     if is_roll_dialog_open() or is_instance_valid(sheet_panel):
         return
     var right := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
@@ -70,7 +71,8 @@ func _process(delta: float) -> void:
 
 
 func _turn_changed() -> void:
-    left_held = false
+    if left_held:
+        _pan_only = true
     super._turn_changed()
 
 
@@ -105,7 +107,8 @@ func _input(event: InputEvent) -> void:
         left_held = false
         var offset: Vector2 = event.position - press_position
         if dragging or offset.length() >= DRAG_THRESHOLD:
-            _drag_pan(offset)
+            if not offset.is_zero_approx():
+                _drag_pan(offset)
         elif not _pan_only:
             play_cell(press_cell)
         get_viewport().set_input_as_handled()
@@ -127,10 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
         press_cell = _cell_under(event.position, event.shift_pressed)
         get_viewport().set_input_as_handled()
         return
-    if event is InputEventKey and event.pressed and event.keycode == KEY_F:
-        camera_follow = true
-        _set_focus(movement_presenter.visual_cell_position(battle.active.id))
-    elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+    if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
         _drag_pan(event.relative)
     else:
         super._unhandled_input(event)
@@ -141,5 +141,11 @@ func _refresh_hud() -> void:
     _build_label.text += " · Drag / arrows / WASD to pan · Wheel to zoom · F to centre"
 
 func track_movement(pos: Vector3, seconds: float) -> void:
-    if camera_follow and seconds > 0:
+    if camera_follow and not _camera_interaction() and seconds > 0:
         _set_focus(focus.lerp(pos, 1.0 - exp(-5.0 * seconds)))
+
+func _camera_interaction() -> bool:
+    return left_held or super._camera_interaction()
+
+func _recenter_visual(pos: Vector3) -> void:
+    _set_focus(pos)

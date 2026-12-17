@@ -41,6 +41,8 @@ var _hover_marker: Node3D
 var _hover_cell := Vector2i(-1, -1)
 var movement_presenter := preload("res://scripts/movement_presenter.gd").new()
 var camera_follow := true
+var _camera_turn := []
+var _recenter_pending := false
 var _speed_button: Button
 var _pending_sheet := {}
 var _enemy_timer: Timer
@@ -247,6 +249,7 @@ func preview_for(cell: Vector2i) -> String:
 
 func _start(battle_seed: int) -> void:
     _pending_sheet.clear()
+    _recenter_pending = false
     movement_presenter.cancel_session()
     _marks_root.show()
     if _roll_dialog != null:
@@ -265,7 +268,12 @@ func _hero_turn() -> bool:
 
 
 func _turn_changed() -> void:
-    camera_follow = true
+    # A refresh of the same actor is not a new turn. A round rollover
+    # can be a genuine new turn even when the actor ID stays the same.
+    var key := [battle.battle_session, battle.round_number, battle._turn_index]
+    if key != _camera_turn:
+        _camera_turn = key
+        camera_follow = true
     if _hero_turn():
         selected_action_id = battle.actions_for(battle.active)[0]
     _refresh()
@@ -355,7 +363,8 @@ func _unhandled_input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if event is InputEventKey and event.pressed and event.keycode == KEY_F:
-        camera_follow = true
+        _request_recenter()
+        return
     if is_presenting():
         if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
             movement_presenter.finish_now()
@@ -879,6 +888,25 @@ func is_presenting() -> bool:
 
 func manual_camera_override() -> bool:
     return not camera_follow
+
+func _camera_interaction() -> bool:
+    return is_roll_dialog_open() or is_instance_valid(sheet_panel) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+
+func _request_recenter() -> void:
+    _recenter_pending = true
+    _resume_camera()
+
+func _resume_camera() -> void:
+    if _recenter_pending and not _camera_interaction():
+        _recenter_pending = false
+        camera_follow = true
+        _recenter_visual(movement_presenter.visual_cell_position(battle.active.id))
+
+func _recenter_visual(_pos: Vector3) -> void:
+    pass
+
+func _process(_delta: float) -> void:
+    _resume_camera()
 
 func set_playback_speed(mode: StringName) -> void:
     movement_presenter.set_speed(mode)
