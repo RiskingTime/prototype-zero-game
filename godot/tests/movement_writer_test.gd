@@ -140,13 +140,20 @@ func _run() -> void:
             scene.set_playback_speed(&"normal")
             var actor = ai.active
             var target = null
+            var longest := 0
             for cell in ai.reachable(actor):
                 if ai.movement_cost(actor, cell) == cost and ai.unit_at(cell) == null:
-                    target = cell
-                    break
+                    var count: int = ai.movement_path(actor, cell).size()
+                    if count > longest:
+                        longest = count
+                        target = cell
             check(target != null, "real-clock destination for cost %d" % cost)
             if target == null:
                 continue
+            events.clear()
+            var expirations := [0]
+            var observe := func(): expirations[0] += 1
+            p._watchdog.timeout.connect(observe)
             scene.play_cell(target)
             var info: Dictionary = p.movement_snapshot(actor.id)
             check(info.record_cost == cost and info.frames_per_cycle == 32
@@ -157,10 +164,15 @@ func _run() -> void:
             check(is_equal_approx(p._watchdog.wait_time, p.watchdog_seconds()) and p.watchdog_seconds() < limit, "fast watchdog")
             scene.set_playback_speed(&"normal")
             check(is_equal_approx(p._watchdog.wait_time, limit), "normal watchdog restored")
-            var deadline := Time.get_ticks_msec() + int(1000 * limit)
+            var deadline := Time.get_ticks_msec() + int(1000 * limit) + 1000
             while p.busy() and Time.get_ticks_msec() < deadline:
                 await process_frame
+            p._watchdog.timeout.disconnect(observe)
             check(not p.busy() and p.watchdog_seconds() == 0.0, "real clock settles within budget")
+            check(expirations[0] == 0 and events == [["start",1],["finish",1]], "healthy movement never times out")
+            print("Healthy ", map, " cost ", cost, " steps ", longest - 1, " duration ", info.duration, " watchdog ", limit, " expirations ", expirations[0])
+        await check_stall(scene, map, p)
+        scene.set_playback_speed(&"normal")
         scene.new_battle(4)
         var choices = ai.reachable(ai.active)
         scene.play_cell(choices.keys()[0])
@@ -211,9 +223,38 @@ func check_projection(scene) -> void:
                 check(absf(speed - prior) <= 0.2 * rate + 0.001, "2x acceleration bound")
                 prior = speed
             check(motion.pose(motion.stride_px).sample == 0, "cycle wraps by distance")
+    var large: Array[Vector3] = [origin, scene.cell_to_world(Vector2i.RIGHT)]
+    motion.configure(3, [Vector2i.ZERO, Vector2i.RIGHT], large, camera.global_basis, scene.PIXELS_PER_UNIT, 1.25)
+    check(motion.rate == 180.0 and motion.stride_px == 120.0, "large body changes stride, not travel speed")
     var stairs := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(1,1), Vector2i(2,1)]
     var world: Array[Vector3] = []
     for cell in stairs:
         world.append(scene.cell_to_world(cell))
     motion.configure(2, stairs, world, camera.global_basis, scene.PIXELS_PER_UNIT)
     check(motion.headings == [Vector2i(1,1), Vector2i(1,1), Vector2i(1,1)], "one staircase clip heading")
+
+func check_stall(scene, map: String, p) -> void:
+    scene.new_battle(4)
+    scene.set_playback_speed(&"normal")
+    var rules = scene.battle
+    var dest: Vector2i = rules.reachable(rules.active).keys()[0]
+    var calls := [0]
+    events.clear()
+    check(rules.move(dest), "stall fixture commits")
+    var receipt: Dictionary = rules.last_move
+    p.play(receipt, func(): calls[0] += 1)
+    await process_frame
+    scene.set_playback_speed(&"fast")
+    check(is_equal_approx(p._watchdog.wait_time, p.watchdog_seconds()), "mid-move watchdog rearmed")
+    # Only the presentation clock stalls. Its independent Timer still runs.
+    print("Intentional clock stall on ", map)
+    p.set_process(false)
+    var deadline := Time.get_ticks_msec() + int(1000 * p.watchdog_seconds()) + 1500
+    while p.busy() and Time.get_ticks_msec() < deadline:
+        await process_frame
+    check(not p.busy() and calls[0] == 1 and p._watchdog.is_stopped(), "timer recovered a genuine stall")
+    p.finish_now()
+    p._timeout()
+    check(calls[0] == 1 and events == [["start",1],["finish",1]], "stall continuation exactly once")
+    check(rules.last_move == receipt and p.visual_cell_position(receipt.actor_id).is_equal_approx(scene.cell_to_world(dest)), "recovery preserves committed move")
+    print("Stall recovery ", map, " continuations ", calls[0])

@@ -12,9 +12,9 @@ var ramp: float
 var lengths := PackedFloat64Array()
 var headings: Array[Vector2i] = []
 
-func configure(cost: int, path: Array, points: Array[Vector3], view: Basis, px_per_world: float) -> void:
+func configure(cost: int, path: Array, points: Array[Vector3], view: Basis, px_per_world: float, body_scale := 1.0) -> void:
     gait = &"walk" if cost == 1 else &"run"
-    stride_px = 60.0 if gait == &"walk" else 96.0
+    stride_px = (60.0 if gait == &"walk" else 96.0) * body_scale
     rate = 93.75 if gait == &"walk" else 180.0
     lengths = PackedFloat64Array([0.0])
     headings.clear()
@@ -56,10 +56,10 @@ func phase(distance_px: float) -> float:
     return fposmod(distance_px / stride_px, 1.0)
 
 # East study: select by continuous phase, then align only the art to
-# the closest integer ground sample belonging to that exact frame.
+# the midpoint of that frame's calibrated integer ground samples.
 func pose(distance_px: float) -> Dictionary:
     var k := floori(distance_px * SAMPLES / stride_px)
     var lo := ceilf(k * stride_px / SAMPLES)
     var hi := ceilf((k + 1) * stride_px / SAMPLES) - 1.0
-    var ground := clampf(roundf(distance_px), lo, hi)
+    var ground := (lo + hi) * 0.5
     return {"sample": k % SAMPLES, "registration_px": ground - distance_px}

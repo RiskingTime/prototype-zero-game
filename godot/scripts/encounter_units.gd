@@ -30,6 +30,9 @@ const UNIT_ART := {
     "M": {"slug": "ash_examiner", "anchor_y": 117, "head_y": 9, "half_width": 20, "scale": 1.0},
 }
 
+var motion_clips := preload("res://scripts/motion_clips.gd").new()
+var _rest := {}
+var _rest_time := 0.0
 var _carried := {}
 var _sprites := {}
 var _textures := {}
@@ -136,6 +139,8 @@ func _refresh_board() -> void:
             continue
         if not movement_presenter.busy():
             _carried[who.id] = _equipment_for_motion(who)
+            _update_guard(who)
+            motion_clips.clear_pose(who.id, _sprites[who.id])
         var node: MeshInstance3D = _unit_nodes[who.id]
         var hp: Label3D = _hp_labels[who.id]
         if UNIT_ART.has(who.id):
@@ -146,6 +151,8 @@ func _refresh_board() -> void:
             sprite.texture = _textures[who.id][_facing[who.id]]
             hp.position = Vector3(0, float(node.get_meta("label_height")) - centre, 0)
             hp.text = "%s %s" % [who.id, hp.text]
+            if not movement_presenter.busy():
+                _draw_rest(who.id)
 
 
 # Spawn: face the nearest living opponent. Movement: face the step direction. Acting: face
@@ -202,7 +209,18 @@ func draw_movement(id: String, pos: Vector3, direction: Vector2i, phase: float) 
 # Phase is normalized segment progress, reserved for future directional clips.
 func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
     _facing[id] = _towards(Vector2i.ZERO, direction, _facing[id])
-    _sprites[id].texture = _textures[id][_facing[id]]
+    var sprite := unit_sprite(id)
+    motion_clips.clear_pose(id, sprite)
+    sprite.texture = _textures[id][_facing[id]]
+    if movement_presenter.busy() and motion_clips.available():
+        var sample := movement_presenter.clip_sample()
+        var heading := facing_for(Vector2(sample.heading))
+        if motion_clips.draw(id, heading, sample.gait, _carried.get(id, {}), sprite,
+                sample.sample, sample.registration_px):
+            _facing[id] = heading
+    elif not movement_presenter.busy():
+        _mark_ready(id)
+        _draw_rest(id)
     _seen_cells[id] = battle.unit(id).cell
 
 
@@ -213,9 +231,9 @@ func frame_metadata(actor_id: String) -> Dictionary:
     if not is_instance_valid(sprite) or not UNIT_ART.has(actor_id):
         return {}
     var art: Dictionary = UNIT_ART[actor_id]
-    return {
-        "rest_pose_target": "ready" if battle.active != null and battle.active.id == actor_id else "idle",
-        "ready_limit_seconds": 0.0 if movement_presenter.speed() == &"instant" else 0.25,
+    var result := {
+        "rest_pose_target": "ready" if _rest.get(actor_id, {}).get("ready", false) else "idle",
+        "ready_limit_seconds": {&"normal": 0.25, &"fast": 0.125, &"instant": 0.0}[movement_presenter.speed()],
         "equipment_key": _carried.get(actor_id, {}).duplicate(true),
         "clip_id": "idle", "direction": unit_facing(actor_id), "frame_index": 0,
         "native_frame_size": Vector2i(SPRITE_CANVAS, SPRITE_CANVAS),
@@ -225,6 +243,8 @@ func frame_metadata(actor_id: String) -> Dictionary:
         "head_y_px": art.head_y, "hip_y_px": null, "shoulder_y_px": null,
         "stride_length_world": 0.0,
     }
+    result.merge(motion_clips.metadata(actor_id), true)
+    return result
 
 # Intersect the orthographic billboard ray with the ground through the
 # actor's anchor. Native pixel offsets do not depend on camera zoom.
@@ -235,7 +255,7 @@ func foot_world_position(actor_id: String, foot: String) -> Vector3:
     var basis3 := get_camera().global_basis
     if is_zero_approx(basis3.z.y):
         return Vector3.INF
-    var delta_px: Vector2 = meta[foot + "_foot_px"] - meta.anchor_px
+    var delta_px: Vector2 = meta[foot + "_foot_px"] - meta.anchor_px + meta.get("registration_px", Vector2.ZERO)
     var offset := (basis3.x * delta_px.x - basis3.y * delta_px.y) / float(meta.native_px_per_world)
     return movement_presenter.visual_cell_position(actor_id) + offset - basis3.z * (offset.y / basis3.z.y)
 
@@ -262,3 +282,40 @@ func _equipment_for_motion(who) -> Dictionary:
         "helmet_visible": gear.has("helm") and look.get("helmet", 0) != 2,
         "body": look.get("body", 0), "carry": carry,
         "shield": "shield" in str(gear.get("offHand", "")).to_lower()}
+
+func _mark_ready(id: String) -> void:
+    if battle.active == null:
+        return
+    _rest[id] = {"ready": true, "session": battle.battle_session, "turn": battle.active.turn_count,
+        "active": battle.active.id, "round": battle.round_number}
+
+func _update_guard(who) -> void:
+    if not who.alive() or battle.active == null:
+        _rest.erase(who.id)
+        return
+    if who == battle.active or not battle.adjacent_enemies(who).is_empty():
+        _mark_ready(who.id)
+    elif _rest.has(who.id):
+        var guard: Dictionary = _rest[who.id]
+        if guard.session != battle.battle_session or guard.round != battle.round_number \
+                or guard.active != battle.active.id or guard.turn != battle.active.turn_count:
+            _rest.erase(who.id)
+
+func _draw_rest(id: String) -> void:
+    if not motion_clips.available() or not battle.unit(id).alive():
+        return
+    var ready := _rest.has(id)
+    var frame := (48 if ready else 64) + floori(_rest_time * 12.0) % 16
+    var sprite := unit_sprite(id)
+    var gear: Dictionary = _carried.get(id, {})
+    if not motion_clips.draw(id, unit_facing(id), "walk", gear, sprite, frame):
+        motion_clips.draw(id, unit_facing(id), "run", gear, sprite, frame)
+
+func _process(delta: float) -> void:
+    super._process(delta)
+    if not motion_clips.available():
+        return
+    _rest_time += delta
+    for id in _sprites:
+        if not movement_presenter.is_moving(id):
+            _draw_rest(id)

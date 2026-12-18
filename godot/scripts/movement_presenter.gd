@@ -12,6 +12,8 @@ var _segment := 0
 var manual_clock := false:
     set(value):
         manual_clock = value
+        if _settling:
+            set_process(not value)
         if busy():
             set_process(not value)
             if value:
@@ -50,6 +52,9 @@ func set_speed(mode: StringName) -> void:
         return
     _speed = mode
     if mode == &"instant":
+        _settling = false
+        _camera_velocity = Vector2.ZERO
+        set_process(false)
         finish_now()
     elif busy() and not manual_clock:
         _watchdog.start(watchdog_seconds())
@@ -97,7 +102,7 @@ func play(record: Dictionary, done: Callable) -> void:
     _segment = 0
     var camera: Camera3D = scene.get_camera()
     _motion.configure(_record.cost, _record.path, _display_path, camera.global_basis,
-        1.0 / scene.SPRITE_PIXEL_SIZE)
+        1.0 / scene.SPRITE_PIXEL_SIZE, scene.UNIT_ART.get(_record.actor_id, {}).get("scale", 1.0))
     _done = done
     if not manual_clock and _speed != &"instant":
         _watchdog.start(watchdog_seconds())
@@ -213,7 +218,7 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "world_position": visual_cell_position(actor_id),
         "travelled_distance": distance,
         "total_distance": _total_distance if active else 0.0,
-        "gait_phase": fmod(distance / stride, 1.0) if stride > 0.0 else 0.0,
+        "gait_phase": _motion.phase(_projected) if active and stride > 0.0 else 0.0,
         "frame_index": meta.frame_index, "facing": meta.direction,
         "motion_state": "moving" if active else "idle",
         "display_velocity": _velocity if active else Vector3.ZERO,
@@ -252,3 +257,14 @@ func _step_camera_tail(seconds: float) -> void:
         var before := camera.unproject_position(Vector3.ZERO)
         scene.track_movement(Vector3.ZERO, seconds)
         _camera_velocity = (before - camera.unproject_position(Vector3.ZERO)) / seconds
+
+func is_moving(actor_id: String) -> bool:
+    return busy() and _record.actor_id == actor_id
+
+func clip_sample() -> Dictionary:
+    if not busy():
+        return {}
+    var pose := _motion.pose(_projected)
+    pose["gait"] = _motion.gait
+    pose["heading"] = _motion.headings[_segment]
+    return pose
