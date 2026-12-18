@@ -231,6 +231,9 @@ func ac4_record_and_camp() -> void:
         and not "Traveller" in shown, "Character profile shows no class or scores")
     camp.sheet.switch_page()
     await process_frame
+    check(GameState.inventory.bags.is_empty() and GameState.inventory.equipment["created"].is_empty()
+        and GameState.market.gold == 0, "First Camp starts empty after character creation")
+    GameState.inventory.bags["swiftBoots"] = 1
     var bags_before: int = GameState.inventory.bags.get("swiftBoots", 0)
     camp.sheet.choose("swiftBoots")
     camp.sheet.equip_selected()

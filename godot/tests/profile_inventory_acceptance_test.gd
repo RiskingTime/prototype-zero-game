@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 # Stage 24 acceptance (reviewer-authored, Claude, 13 Dec 2026): Character Profile A and Inventory.
 # Written from the approved proposal (AC1-AC11, AC13), James's approved defaults, the contract
 # clarifications M1-M20 and James's approved corrections M8, M9 and M13 (13 Dec), against the
@@ -468,6 +470,7 @@ func no_demo_items(sheet, where: String) -> void:
 
 func camp_pages() -> void:
     State.start_new_game()
+    Supplies.stock_bag()
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var record := State.character.duplicate(true)
@@ -545,9 +548,9 @@ func protagonist_profile(sheet, portrait) -> void:
 func protagonist_inventory(sheet, portrait) -> void:
     var page = page_of(sheet)
     slot_layout(sheet, "Camp Inventory")
-    check(State.inventory.equipment.get("created", {}).get("mainHand", "") == "dagger"
-        and subtree_text(slot_named(sheet, "Main Hand")).contains("Dagger"),
-        "Camp keeps the existing Traveller Dagger in Main Hand")
+    check(State.inventory.equipment["created"].is_empty()
+        and subtree_text(slot_named(sheet, "Main Hand")).contains("Empty"),
+        "Camp keeps the protagonist unarmed even when supplies are available")
     for title in ["Belt", "Clothing", "Cloak", "Legwear"]:
         var b = slot_named(sheet, title)
         check(b != null and b.disabled, "Camp: new %s slot starts empty" % title)
@@ -756,6 +759,7 @@ func statuses(board) -> void:
 
 func equipment() -> void:
     State.start_new_game()
+    Supplies.stock_bag()
     var board = await new_board()
     var cleric = board.battle.unit("C")
     var sheet = await open_member(board, "C")
@@ -1161,6 +1165,7 @@ func layer_rules() -> void:
 
 func causeway() -> void:
     State.start_new_game()
+    State.inventory.bags["holyStaff"] = 1
     var board = await new_board()
     State.inventory.equip("C", "Cleric", "holyStaff")
     await drop(board)

@@ -13,9 +13,7 @@ var appearance := {}
 const START := {"Knight":["longsword","kiteShield","plateArmor"], "Archer":["longbow","leatherArmor"],
     "Wizard":["arcaneStaff","robes"], "Cleric":["blessedMace","roundShield","chainShirt","sunAmulet"]}
 const SPELLBOOK := {"Wizard":["arcane_dart","arcane_bolt","force_push","slow"], "Cleric":["healing_light"]}
-var bags := {"greatsword":1,"warhammer":1,"shortsword":1,"shortbow":1,"crossbow":1,"dagger":1,
-    "holyStaff":1,"chainShirt":1,"leatherArmor":1,"enchantedRobes":1,"roundShield":1,"moonAmulet":1,
-    "ironHelm":1,"fencerGloves":1,"swiftBoots":1,"ironRing":1,"sageRing":1,"healingPotion":3}
+var bags := {}
 var equipment := {}
 var prepared := {}
 
@@ -27,6 +25,9 @@ func ensure(member: String, job: String) -> void:
     if equipment.has(member):
         return
     equipment[member] = {}
+    # The protagonist acquires equipment through play. Preserve NPC loadouts.
+    if member == "created":
+        return
     for item in START.get(job, ["dagger"]):
         equipment[member][ITEMS.data[item].slot] = item
 
