@@ -8,6 +8,7 @@ signal move_cancelled(serial: int)
 var _motion := preload("res://scripts/locomotion.gd").new()
 var _projected := 0.0
 var _segment := 0
+var _deviation := 0.0
 # Test harness only. No UI or persistent setting drives this switch.
 var manual_clock := false:
     set(value):
@@ -95,9 +96,15 @@ func play(record: Dictionary, done: Callable) -> void:
     _display_path.clear()
     for cell in _record.path:
         var point: Vector3 = scene.cell_to_world(cell)
-        if not _display_path.is_empty():
-            _total_distance += _display_path.back().distance_to(point)
         _display_path.append(point)
+    if scene.motion_clips.has_actor(_record.actor_id):
+        _display_path = _motion.smooth_stairs(_record.path, _display_path, scene.battle,
+            _record.actor_id, scene.CELL_SPACING)
+    _deviation = 0.0
+    for i in range(1, _display_path.size()):
+        var original: Vector3 = scene.cell_to_world(_record.path[i])
+        _deviation = maxf(_deviation, original.distance_to(_display_path[i]) / scene.CELL_SPACING)
+        _total_distance += _display_path[i - 1].distance_to(_display_path[i])
     _projected = 0.0
     _segment = 0
     var camera: Camera3D = scene.get_camera()
@@ -214,6 +221,7 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "actor_id": actor_id, "session_id": session_id(),
         "movement_serial": _record.serial if active else 0,
         "rules_path": _record.path.duplicate(true) if active else [],
+        "max_deviation_tiles": _deviation if active else 0.0,
         "display_path": _display_path.duplicate() if active else [],
         "world_position": visual_cell_position(actor_id),
         "travelled_distance": distance,

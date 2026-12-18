@@ -151,10 +151,10 @@ func east(scene, actor, cost, map):
                     check(m.frame_index == floori(s.cycle_phase * 32.0), "frame")
                     var camera: Camera3D = scene.get_camera()
                     var now := {}
-                    for marker in m.get("contacts", {}):
+                    for marker in m.get("support_points", {}):
                         var body: Vector3 = s.world_position
                         var screen := Vector2(camera.global_basis.x.dot(body), -camera.global_basis.y.dot(body)) / float(scene.unit_sprite(actor).pixel_size)
-                        var at: Vector2 = screen + m.contacts[marker] + m.registration_px
+                        var at: Vector2 = screen + m.support_points[marker] + m.registration_px
                         now[marker] = locked.get(marker, at)
                         peak = maxf(peak, at.distance_to(now[marker]))
                     locked = now

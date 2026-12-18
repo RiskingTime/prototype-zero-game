@@ -227,6 +227,10 @@ func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
     elif not movement_presenter.busy():
         _plants.erase(id)
         _mark_ready(id)
+        # A full debit hands control to the next unit in this same
+        # settlement. Carry the mover's guard through that handoff.
+        if _rest.has(id) and battle.last_move.get("ap_after", -1) == 0:
+            _rest[id]["handoff"] = true
         _draw_rest(id)
     _seen_cells[id] = battle.unit(id).cell
 
@@ -239,6 +243,8 @@ func frame_metadata(actor_id: String) -> Dictionary:
         return {}
     var art: Dictionary = UNIT_ART[actor_id]
     var result := {
+        "contacts": [], "support_points": {}, "registration_px": Vector2.ZERO,
+        "clip_heading_deg": null,
         "temporary": true, "registration_limited": false,
         "rest_pose_target": "ready" if _rest.get(actor_id, {}).get("ready", false) else "idle",
         "ready_limit_seconds": {&"normal": 0.25, &"fast": 0.125, &"instant": 0.0}[movement_presenter.speed()],
@@ -258,7 +264,7 @@ func frame_metadata(actor_id: String) -> Dictionary:
 # actor's anchor. Native pixel offsets do not depend on camera zoom.
 func foot_world_position(actor_id: String, foot: String) -> Vector3:
     var meta := frame_metadata(actor_id)
-    if foot not in ["left", "right"] or meta.get(foot + "_foot_px") == null:
+    if foot not in ["left", "right", "fl", "fr", "hl", "hr"] or meta.get(foot + "_foot_px") == null:
         return Vector3.INF
     var basis3 := get_camera().global_basis
     if is_zero_approx(basis3.z.y):
@@ -307,7 +313,10 @@ func _update_guard(who) -> void:
         var guard: Dictionary = _rest[who.id]
         if guard.session != battle.battle_session or guard.round != battle.round_number \
                 or guard.active != battle.active.id or guard.turn != battle.active.turn_count:
-            _rest.erase(who.id)
+            if guard.session == battle.battle_session and guard.get("handoff", false):
+                _mark_ready(who.id)
+            else:
+                _rest.erase(who.id)
 
 func _draw_rest(id: String) -> void:
     if not motion_clips.available() or battle.unit(id) == null or not battle.unit(id).alive():
@@ -332,7 +341,7 @@ func _process(delta: float) -> void:
 # tracking. Move only the sprite. Multiple supports share the correction.
 func _register_contacts(id: String, sprite: Sprite3D) -> void:
     var data := motion_clips.metadata(id)
-    var contacts: Dictionary = data.get("contacts", {})
+    var contacts: Dictionary = data.get("support_points", {})
     var previous: Dictionary = _plants.get(id, {})
     var current := {}
     var camera := get_camera()
@@ -343,7 +352,7 @@ func _register_contacts(id: String, sprite: Sprite3D) -> void:
         var base := movement_presenter.visual_cell_position(id)
         var origin := camera.unproject_position(base)
         var native_scale := sprite.pixel_size * camera.get_viewport().get_visible_rect().size.y / camera.size
-        var anchor := Vector2(SPRITE_ANCHOR_X, UNIT_ART[id].anchor_y)
+        var anchor: Vector2 = data.get("anchor_px", Vector2(SPRITE_ANCHOR_X, UNIT_ART[id].anchor_y))
         if previous.has(key):
             var wanted := (camera.unproject_position(previous[key]) - origin) / native_scale
             correction += wanted - (local_px - anchor)

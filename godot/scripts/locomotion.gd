@@ -63,3 +63,34 @@ func pose(distance_px: float) -> Dictionary:
     var hi := ceilf((k + 1) * stride_px / SAMPLES) - 1.0
     var ground := (lo + hi) * 0.5
     return {"sample": k % SAMPLES, "registration_px": ground - distance_px}
+
+# Smooth only alternating steps with a matching directional clip. The
+# displacement is a convex blend of the endpoint offsets on each edge.
+# Restrict each knot to its original cell and check both possible
+# orthogonal crossings on diagonals. Reject the entire candidate on doubt.
+static func smooth_stairs(path: Array, points: Array[Vector3], rules, actor_id: String,
+        spacing: float) -> Array[Vector3]:
+    var result := points.duplicate()
+    for i in range(1, path.size() - 1):
+        var a: Vector2i = path[i] - path[i - 1]
+        var b: Vector2i = path[i + 1] - path[i]
+        if a == b or Vector2(a).dot(Vector2(b)) < 0.0:
+            continue
+        if not ((i > 1 and path[i - 1] - path[i - 2] == b)
+                or (i + 2 < path.size() and path[i + 2] - path[i + 1] == a)):
+            continue
+        var candidate := points[i].lerp(points[i - 1].lerp(points[i + 1], 0.5), 0.5)
+        if candidate.distance_to(points[i]) < 0.5 * spacing:
+            result[i] = candidate
+    for i in range(1, path.size()):
+        var a: Vector2i = path[i - 1]
+        var b: Vector2i = path[i]
+        for cell in [a, b, Vector2i(a.x, b.y), Vector2i(b.x, a.y)]:
+            if not rules.layout.contains(cell):
+                return points
+            var occupant = rules.unit_at(cell)
+            if occupant != null and occupant.id != actor_id:
+                return points
+            if cell != a and cell != b and (not rules.layout.allows_step(a, cell) or not rules.layout.allows_step(cell, b)):
+                return points
+    return result

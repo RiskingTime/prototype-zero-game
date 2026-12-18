@@ -66,6 +66,7 @@ func _run() -> void:
             check(p.movement_snapshot("K").rules_path == route and not p.movement_snapshot("K").display_path.is_empty(), "snapshot isolation")
             check(scene.frame_metadata("K").anchor_px == Vector2(64, 118) and scene.camera_velocity().is_finite(), "frame and tracking observations")
             scene.set_playback_speed(&"fast")
+            check(scene.frame_metadata("K").ready_limit_seconds == 0.125, "2x character settling budget")
             p.step(span * 0.25 / rate)
             check(p.visual_cell_position("K").is_equal_approx(scene.cell_to_world(route[1])), "2x step")
             scene._zoom_camera(-1.0)
@@ -77,7 +78,24 @@ func _run() -> void:
                 and rest.display_velocity == Vector3.ZERO and rest.frame_index == 0, "instant idle")
             if map == "causeway":
                 check(not scene.manual_camera_override(), "new turn restores tracking")
+                check(scene.frame_metadata("K").rest_pose_target == "ready", "guard persists after movement handoff")
                 check(k.turn_count == 1 and k.ap == (3 if n == 36 else 0), "rollover")
+        scene.new_battle(4)
+        var guard_rules = scene.battle
+        var guard = guard_rules.unit("A")
+        var opponent = guard_rules.unit("S")
+        var old_cell: Vector2i = opponent.cell
+        for d in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+            var adjacent: Vector2i = guard.cell + d
+            if scene.layout.contains(adjacent) and guard_rules.unit_at(adjacent) == null:
+                opponent.cell = adjacent
+                break
+        scene._turn_changed()
+        check(guard_rules.active != guard and scene.frame_metadata("A").rest_pose_target == "ready",
+            "threatened non-active unit guards")
+        opponent.cell = old_cell
+        scene._turn_changed()
+        check(scene.frame_metadata("A").rest_pose_target == "ready", "threat clears without same-turn relaxation")
         # A held pan may span a turn. F waits for release before recentering.
         if map == "causeway":
             scene.new_battle(4)

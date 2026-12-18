@@ -6,6 +6,7 @@ const AXES := {"east": Vector2.RIGHT, "south-east": Vector2(2, 1),
     "south": Vector2.DOWN, "south-west": Vector2(-2, 1), "west": Vector2.LEFT,
     "north-west": Vector2(-2, -1), "north": Vector2.UP, "north-east": Vector2(2, -1)}
 var _sets := {}
+var _actors := {}
 var _drawn := {}
 
 func register(actor: String, direction: String, gait: String, equipment: Dictionary,
@@ -24,7 +25,32 @@ func register(actor: String, direction: String, gait: String, equipment: Diction
         slice.region = Rect2((i % 8) * 128, floori(i / 8.0) * 128, 128, 128)
         slices.append(slice)
     var key := [actor, direction, gait, equipment.duplicate(true)]
-    _sets[key] = {"slices": slices, "frames": frames.duplicate(true), "stride": stride_world}
+    _sets[key] = {"slices": slices, "frames": frames.duplicate(true), "stride": stride_world, "anchor": null}
+    return true
+
+func has_actor(actor: String) -> bool:
+    return _actors.has(actor)
+
+# 160 px padded gait strip cut from a Direction Kit sheet, one heading.
+# Keep the original scale. The 128px canvas feet anchor is (64,118).
+func register_strip(actor: String, direction: String, gait: String, equipment: Dictionary,
+        strip: Texture2D, frames: Array, stride_world: float, anchor: Vector2) -> bool:
+    if strip == null or strip.get_size() != Vector2(1280, 640) or frames.size() != 32:
+        return false
+    if not AXES.has(direction) or gait not in ["walk", "run"] or stride_world <= 0.0 or not is_finite(stride_world):
+        return false
+    var slices: Array[AtlasTexture] = []
+    for i in 32:
+        if not frames[i] is Dictionary or not frames[i].has_all(["contacts", "contact_foot", "left_foot_px", "right_foot_px"]):
+            return false
+        var slice := AtlasTexture.new()
+        slice.atlas = strip
+        slice.region = Rect2((i % 8) * 160, floori(i / 8.0) * 160, 160, 160)
+        slices.append(slice)
+    _actors[actor] = true
+    var key := [actor, direction, gait, equipment.duplicate(true)]
+    _sets[key] = {"slices": slices, "frames": frames.duplicate(true), "stride": stride_world,
+        "anchor": anchor}
     return true
 
 func available() -> bool:
@@ -44,8 +70,23 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
     sprite.texture = data.slices[index]
     var axis: Vector2 = AXES[direction]
     var shift := axis.normalized() * correction
-    sprite.offset = original + Vector2(shift.x, -shift.y)
+    var base_offset := original
+    if data.anchor != null:
+        base_offset = Vector2(80 - data.anchor.x, data.anchor.y - 80)
+    sprite.offset = base_offset + Vector2(shift.x, -shift.y)
     var meta: Dictionary = data.frames[index].duplicate(true)
+    if data.anchor != null:
+        meta["anchor_px"] = data.anchor
+        meta["native_frame_size"] = Vector2i(160, 160)
+    meta["clip_heading_deg"] = rad_to_deg(axis.angle())
+    var markers: Dictionary = meta.get("contacts", {})
+    meta["support_points"] = markers
+    var names := []
+    for marker in markers:
+        var foot: String = marker.split("_")[0]
+        if foot not in names:
+            names.append(foot)
+    meta["contacts"] = names
     meta["temporary"] = false
     meta["registration_limited"] = false
     meta["clip_id"] = actor + "/" + direction + "/" + (gait if index < 32 else "rest")
