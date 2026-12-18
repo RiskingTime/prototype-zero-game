@@ -51,17 +51,18 @@ esac
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-if timeout -k 5 120 godot --headless --path godot --script "res://tests/$name" 2>&1 | tee "$log"; then
+if timeout -k 5 "${GODOT_TEST_TIMEOUT:-120}" godot --headless --path godot --script "res://tests/$name" 2>&1 | tee "$log"; then
   :
 else
   status=$?
+  if [[ $status == 124 ]]; then echo "TIMEOUT: $name" >&2; exit 124; fi
   echo "Test process or log capture failed ($status): $name" >&2
   exit "$status"
 fi
 
 # Markers are literal prefixes with a word boundary. Ignore other tests' output.
 awk -v marker="$marker" -v name="$name" '
-  /SCRIPT ERROR|Parse Error|^FAILED:/ { bad = 1 }
+  /SCRIPT ERROR|Parse Error|FAILED/ { bad = 1 }
   index($0, marker) == 1 && substr($0, length(marker)+1, 1) ~ /^([:[:space:]]|$)/ {
     if (name == "road_stability_acceptance_test.gd" && !index($0, " - encounter.tscn,")) next
     if (name == "causeway_stability_acceptance_test.gd" && !index($0, " - causeway.tscn,")) next

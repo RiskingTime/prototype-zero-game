@@ -9,7 +9,7 @@ on:
       - "godot/**"
       - "tools/cinematics/**"
       - ".github/workflows/godot-windows.yml"
-      - ".github/scripts/run-godot-test.sh"
+      - ".github/scripts/*godot-test*.sh"
   workflow_dispatch:
     inputs:
       repeat_battlefields:
@@ -117,25 +117,37 @@ jobs:
             done
           done
 
+      - name: Verify Godot test runner
+        shell: bash
+        run: bash .github/scripts/check-godot-test-runner.sh
+
       - name: Run Godot tests
         shell: bash
         run: |
-          set -uo pipefail
+          set -euo pipefail
           shopt -s nullglob
           tests=(godot/tests/*_test.gd)
           if [ "${#tests[@]}" -eq 0 ]; then
             echo "No test files match godot/tests/*_test.gd"
             exit 1
           fi
+          summary=$(mktemp)
+          printf '| Test | Result | Exit |\n| --- | --- | --- |\n' > "$summary"
           failed=0
           for test in "${tests[@]}"; do
             name="${test##*/}"
             echo "=== ${name} ==="
-            if ! bash .github/scripts/run-godot-test.sh "$name"; then
-              echo "FAILED: ${name}"
-              failed=1
-            fi
+            status=0
+            bash .github/scripts/run-godot-test.sh "$name" || status=$?
+            case "$status" in
+              0) result=PASS ;;
+              124) result=TIMEOUT; failed=1 ;;
+              *) result=FAILED; failed=1 ;;
+            esac
+            printf '| %s | %s | %s |\n' "$name" "$result" "$status" >> "$summary"
           done
+          tee -a "$GITHUB_STEP_SUMMARY" < "$summary"
+          rm -f "$summary"
           exit "${failed}"
 
       - name: Verify battlefield stability in fresh processes
