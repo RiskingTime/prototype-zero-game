@@ -20,6 +20,11 @@ var _speed: StringName = &"normal"
 var _record := {}
 var _done := Callable()
 var _elapsed := 0.0
+var _display_path: Array[Vector3] = []
+var _distance := 0.0
+var _total_distance := 0.0
+var _velocity := Vector3.ZERO
+var _camera_velocity := Vector2.ZERO
 var _last_session := -1
 var _last_serial := 0
 var _watchdog: Timer
@@ -66,6 +71,16 @@ func play(record: Dictionary, done: Callable) -> void:
     _last_serial = record.serial
     _record = record.duplicate(true)
     _elapsed = 0.0
+    _distance = 0.0
+    _total_distance = 0.0
+    _velocity = Vector3.ZERO
+    _camera_velocity = Vector2.ZERO
+    _display_path.clear()
+    for cell in _record.path:
+        var point: Vector3 = scene.cell_to_world(cell)
+        if not _display_path.is_empty():
+            _total_distance += _display_path.back().distance_to(point)
+        _display_path.append(point)
     _done = done
     if not manual_clock and _speed != &"instant":
         _watchdog.start(1.0 + record.path.size() * STEP_SECONDS * 2)
@@ -101,7 +116,14 @@ func step(seconds: float) -> void:
         push_warning("Movement visual missing, settling committed move")
         finish_now()
         return
+    _distance = start.distance_to(pos)
+    for i in range(index):
+        _distance += _display_path[i].distance_to(_display_path[i + 1])
+    _velocity = (end - start) * (2.0 if _speed == &"fast" else 1.0) / STEP_SECONDS
+    var camera: Camera3D = scene.get_camera()
+    var before := camera.unproject_position(pos)
     scene.track_movement(pos, seconds)
+    _camera_velocity = (before - camera.unproject_position(pos)) / seconds if seconds > 0 else Vector2.ZERO
     if progress >= path.size() - 1:
         finish_now()
 
@@ -123,6 +145,8 @@ func _settle(cancelled: bool) -> void:
     var record := _record
     var done := _done
     _record = {}
+    _display_path.clear()
+    _camera_velocity = Vector2.ZERO
     _done = Callable()
     set_process(false)
     _watchdog.stop()
@@ -139,3 +163,33 @@ func _settle(cancelled: bool) -> void:
 
 func _exit_tree() -> void:
     cancel_session()
+
+# Phase B observations. Positions and distances use world units. Elapsed is
+# playback time (scaled by speed). An idle sprite has no measured stride.
+func movement_snapshot(actor_id: String) -> Dictionary:
+    var scene = get_parent()
+    var active: bool = busy() and _record.actor_id == actor_id and _record.battle_session == session_id()
+    var meta: Dictionary = scene.frame_metadata(actor_id)
+    if meta.is_empty():
+        return {}
+    var stride: float = meta.stride_length_world
+    var distance := _distance if active else 0.0
+    return {
+        "actor_id": actor_id, "session_id": session_id(),
+        "movement_serial": _record.serial if active else 0,
+        "rules_path": _record.path.duplicate(true) if active else [],
+        "display_path": _display_path.duplicate() if active else [],
+        "world_position": visual_cell_position(actor_id),
+        "travelled_distance": distance,
+        "total_distance": _total_distance if active else 0.0,
+        "gait_phase": fmod(distance / stride, 1.0) if stride > 0.0 else 0.0,
+        "frame_index": meta.frame_index, "facing": meta.direction,
+        "motion_state": "moving" if active else "idle",
+        "display_velocity": _velocity if active else Vector3.ZERO,
+        "speed_mode": speed(), "stride_length_world": stride,
+        "elapsed": _elapsed if active else 0.0,
+    }
+
+# Project a fixed point before and after auto-tracking to exclude actor motion.
+func camera_velocity() -> Vector2:
+    return _camera_velocity

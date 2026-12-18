@@ -201,3 +201,37 @@ func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
     _facing[id] = _towards(Vector2i.ZERO, direction, _facing[id])
     _sprites[id].texture = _textures[id][_facing[id]]
     _seen_cells[id] = battle.unit(id).cell
+
+
+# Metadata for the displayed frame. Never infer a planted foot or stride
+# from an idle silhouette. Missing landmarks remain explicitly unavailable.
+func frame_metadata(actor_id: String) -> Dictionary:
+    var sprite := unit_sprite(actor_id)
+    if not is_instance_valid(sprite) or not UNIT_ART.has(actor_id):
+        return {}
+    var art: Dictionary = UNIT_ART[actor_id]
+    return {
+        "clip_id": "idle", "direction": unit_facing(actor_id), "frame_index": 0,
+        "native_frame_size": Vector2i(SPRITE_CANVAS, SPRITE_CANVAS),
+        "anchor_px": Vector2(SPRITE_ANCHOR_X, art.anchor_y),
+        "native_px_per_world": 1.0 / sprite.pixel_size,
+        "contact_foot": "none", "left_foot_px": null, "right_foot_px": null,
+        "head_y_px": art.head_y, "hip_y_px": null, "shoulder_y_px": null,
+        "stride_length_world": 0.0,
+    }
+
+# Intersect the orthographic billboard ray with the ground through the
+# actor's anchor. Native pixel offsets do not depend on camera zoom.
+func foot_world_position(actor_id: String, foot: String) -> Vector3:
+    var meta := frame_metadata(actor_id)
+    if foot not in ["left", "right"] or meta.get(foot + "_foot_px") == null:
+        return Vector3.INF
+    var basis3 := get_camera().global_basis
+    if is_zero_approx(basis3.z.y):
+        return Vector3.INF
+    var delta_px: Vector2 = meta[foot + "_foot_px"] - meta.anchor_px
+    var offset := (basis3.x * delta_px.x - basis3.y * delta_px.y) / float(meta.native_px_per_world)
+    return movement_presenter.visual_cell_position(actor_id) + offset - basis3.z * (offset.y / basis3.z.y)
+
+func camera_velocity() -> Vector2:
+    return movement_presenter.camera_velocity()
