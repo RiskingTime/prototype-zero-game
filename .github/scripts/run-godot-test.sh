@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# One process and one private log per test. Escape may quit Godot with status 0.
+set -euo pipefail
+name=${1:?Expected a Godot test filename}
+case "$name" in
+  atmosphere_acceptance_test.gd) marker='atmosphere_acceptance_test PASSED' ;;
+  battle_rules_golden_trace_test.gd) marker='BATTLE RULES GOLDEN TRACE PASSED' ;;
+  battlefield_rules_acceptance_test.gd) marker='battlefield_rules_acceptance_test PASSED' ;;
+  camera_acceptance_test.gd) marker='CAMERA ACCEPTANCE PASSED' ;;
+  camp_landmarks_acceptance_test.gd) marker='camp_landmarks_acceptance_test PASSED' ;;
+  causeway_stability_acceptance_test.gd) marker='CAUSEWAY STABILITY PASSED' ;;
+  causeway_test.gd) marker='CAUSEWAY TEST PASSED' ;;
+  character_creation_acceptance_test.gd) marker='CHARACTER CREATION ACCEPTANCE PASSED' ;;
+  character_sheet_test.gd) marker='CHARACTER SHEET PASSED' ;;
+  choice_memory_writer_test.gd) marker='Choice memory writer test PASSED' ;;
+  choice_routes_writer_test.gd) marker='Choice routes writer test PASSED' ;;
+  cinematic_assets_acceptance_test.gd) marker='CINEMATIC ASSETS PASSED' ;;
+  cinematic_player_test.gd) marker='CINEMATIC PLAYER PASSED' ;;
+  cinematics_test.gd) marker='cinematics_test PASSED' ;;
+  combat_feedback_test.gd) marker='COMBAT FEEDBACK PASSED' ;;
+  dialogue_acceptance_test.gd) marker='dialogue_acceptance_test PASSED' ;;
+  dialogue_layout_test.gd) marker='dialogue_layout_test PASSED' ;;
+  dialogue_reveal_writer_test.gd) marker='dialogue_reveal_writer_test PASSED' ;;
+  dialogue_roll_reveal_test.gd) marker='dialogue_roll_reveal_test PASSED' ;;
+  dialogue_writer_test.gd) marker='dialogue_writer_test PASSED' ;;
+  duel_test.gd) marker='DUEL TEST PASSED' ;;
+  empty_start_acceptance_test.gd) marker='EMPTY START ACCEPTANCE PASSED' ;;
+  empty_campaign_start_test.gd) marker='EMPTY CAMPAIGN START PASSED' ;;
+  encounter_acceptance_test.gd) marker='ENCOUNTER ACCEPTANCE PASSED' ;;
+  encounter_backdrop_test.gd) marker='ENCOUNTER BACKDROP TEST PASSED' ;;
+  encounter_hud_test.gd) marker='ENCOUNTER HUD TEST PASSED' ;;
+  encounter_rules_test.gd) marker='ENCOUNTER RULES TEST PASSED' ;;
+  encounter_units_test.gd) marker='ENCOUNTER UNITS TEST PASSED' ;;
+  initiative_cursor_acceptance_test.gd) marker='INITIATIVE CURSOR PASSED' ;;
+  movement_parity_acceptance_test.gd) marker='MOVEMENT PARITY PASSED' ;;
+  movement_presentation_acceptance_test.gd) marker='MOVEMENT PRESENTATION PASSED' ;;
+  movement_writer_test.gd) marker='MOVEMENT WRITER PASSED' ;;
+  narrative_test.gd) marker='NARRATIVE TEST PASSED' ;;
+  opening_identity_test.gd) marker='Opening and identity PASSED' ;;
+  portrait_expansion_acceptance_test.gd) marker='portrait_expansion_acceptance_test PASSED' ;;
+  profile_inventory_acceptance_test.gd) marker='profile_inventory_acceptance_test PASSED' ;;
+  remembered_choices_acceptance_test.gd) marker='remembered_choices_acceptance_test PASSED' ;;
+  road_stability_acceptance_test.gd) marker='CAUSEWAY STABILITY PASSED' ;;
+  roll_dialog_test.gd) marker='ROLL DIALOG TEST PASSED' ;;
+  smoke_test.gd) marker='SMOKE TEST PASSED' ;;
+  starting_scores_test.gd) marker='STARTING SCORES TEST PASSED' ;;
+  trade_writer_test.gd) marker='TRADE PASSED' ;;
+  trading_acceptance_test.gd) marker='trading_acceptance_test PASSED' ;;
+  washout_debit_test.gd) marker='WASHOUT DEBIT PASSED' ;;
+  *) echo "No success marker registered for $name" >&2; exit 1 ;;
+esac
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+if timeout -k 5 "${GODOT_TEST_TIMEOUT:-120}" godot --headless --path godot --script "res://tests/$name" 2>&1 | tee "$log"; then
+  :
+else
+  status=$?
+  if [[ $status == 124 ]]; then echo "TIMEOUT: $name" >&2; exit 124; fi
+  echo "Test process or log capture failed ($status): $name" >&2
+  exit "$status"
+fi
+
+# Markers are literal prefixes with a word boundary. Ignore other tests' output.
+awk -v marker="$marker" -v name="$name" '
+  /SCRIPT ERROR|Parse Error|FAILED/ { bad = 1 }
+  index($0, marker) == 1 && substr($0, length(marker)+1, 1) ~ /^([:[:space:]]|$)/ {
+    if (name == "road_stability_acceptance_test.gd" && !index($0, " - encounter.tscn,")) next
+    if (name == "causeway_stability_acceptance_test.gd" && !index($0, " - causeway.tscn,")) next
+    found = 1
+  }
+  END {
+    if (!found) print "Missing success marker for " name ": " marker
+    if (bad) print "Godot reported an error for " name
+    if (bad || !found) exit 1
+  }
+' "$log"
