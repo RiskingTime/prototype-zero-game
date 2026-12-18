@@ -5,7 +5,9 @@ signal move_started(serial: int)
 signal move_finished(serial: int)
 signal move_cancelled(serial: int)
 
-const STEP_SECONDS := 0.16
+var _motion := preload("res://scripts/locomotion.gd").new()
+var _projected := 0.0
+var _segment := 0
 # Test harness only. No UI or persistent setting drives this switch.
 var manual_clock := false:
     set(value):
@@ -15,7 +17,7 @@ var manual_clock := false:
             if value:
                 _watchdog.stop()
             else:
-                _watchdog.start(1.0 + _record.path.size() * STEP_SECONDS * 2)
+                _watchdog.start(watchdog_seconds())
 var _speed: StringName = &"normal"
 var _record := {}
 var _done := Callable()
@@ -25,6 +27,7 @@ var _distance := 0.0
 var _total_distance := 0.0
 var _velocity := Vector3.ZERO
 var _camera_velocity := Vector2.ZERO
+var _settling := false
 var _last_session := -1
 var _last_serial := 0
 var _watchdog: Timer
@@ -48,6 +51,14 @@ func set_speed(mode: StringName) -> void:
     _speed = mode
     if mode == &"instant":
         finish_now()
+    elif busy() and not manual_clock:
+        _watchdog.start(watchdog_seconds())
+
+func watchdog_seconds() -> float:
+    if not busy() or _speed == &"instant":
+        return 0.0
+    var remaining := maxf(0.0, _motion.duration - _elapsed)
+    return 1.0 + 1.5 * remaining / (2.0 if _speed == &"fast" else 1.0)
 
 func session_id() -> int:
     return get_parent().battle.battle_session
@@ -75,15 +86,21 @@ func play(record: Dictionary, done: Callable) -> void:
     _total_distance = 0.0
     _velocity = Vector3.ZERO
     _camera_velocity = Vector2.ZERO
+    _settling = false
     _display_path.clear()
     for cell in _record.path:
         var point: Vector3 = scene.cell_to_world(cell)
         if not _display_path.is_empty():
             _total_distance += _display_path.back().distance_to(point)
         _display_path.append(point)
+    _projected = 0.0
+    _segment = 0
+    var camera: Camera3D = scene.get_camera()
+    _motion.configure(_record.cost, _record.path, _display_path, camera.global_basis,
+        1.0 / scene.SPRITE_PIXEL_SIZE)
     _done = done
     if not manual_clock and _speed != &"instant":
-        _watchdog.start(1.0 + record.path.size() * STEP_SECONDS * 2)
+        _watchdog.start(watchdog_seconds())
         set_process(true)
     move_started.emit(record.serial)
     if _record != record:
@@ -98,7 +115,11 @@ func _process(delta: float) -> void:
         step(delta)
 
 func step(seconds: float) -> void:
-    if not busy() or seconds < 0:
+    if seconds < 0:
+        return
+    if not busy():
+        if _settling:
+            _step_camera_tail(seconds)
         return
     var scene = get_parent()
     if scene.is_queued_for_deletion() or session_id() != _record.battle_session:
@@ -106,11 +127,14 @@ func step(seconds: float) -> void:
         return
     var path: Array = _record.path
     _elapsed += seconds * (2.0 if _speed == &"fast" else 1.0)
-    var progress := _elapsed / STEP_SECONDS
-    var index := mini(floori(progress), path.size() - 2)
-    var fraction := minf(progress - index, 1.0)
-    var start: Vector3 = scene.cell_to_world(path[index])
-    var end: Vector3 = scene.cell_to_world(path[index + 1])
+    var previous := visual_cell_position(_record.actor_id)
+    _projected = _motion.distance_at(_elapsed)
+    while _segment + 2 < path.size() and _projected >= _motion.lengths[_segment + 1]:
+        _segment += 1
+    var index := _segment
+    var fraction := inverse_lerp(_motion.lengths[index], _motion.lengths[index + 1], _projected)
+    var start := _display_path[index]
+    var end := _display_path[index + 1]
     var pos := start.lerp(end, fraction)
     if not scene.draw_movement(_record.actor_id, pos, path[index + 1] - path[index], fraction):
         push_warning("Movement visual missing, settling committed move")
@@ -119,12 +143,13 @@ func step(seconds: float) -> void:
     _distance = start.distance_to(pos)
     for i in range(index):
         _distance += _display_path[i].distance_to(_display_path[i + 1])
-    _velocity = (end - start) * (2.0 if _speed == &"fast" else 1.0) / STEP_SECONDS
+    if seconds > 0.0:
+        _velocity = (pos - previous) / seconds
     var camera: Camera3D = scene.get_camera()
     var before := camera.unproject_position(pos)
     scene.track_movement(pos, seconds)
     _camera_velocity = (before - camera.unproject_position(pos)) / seconds if seconds > 0 else Vector2.ZERO
-    if progress >= path.size() - 1:
+    if _elapsed >= _motion.duration:
         finish_now()
 
 func _timeout() -> void:
@@ -136,6 +161,9 @@ func finish_now() -> void:
     _settle(false)
 
 func cancel_session() -> void:
+    _settling = false
+    _camera_velocity = Vector2.ZERO
+    set_process(false)
     _settle(true)
 
 func _settle(cancelled: bool) -> void:
@@ -144,11 +172,14 @@ func _settle(cancelled: bool) -> void:
     var scene = get_parent()
     var record := _record
     var done := _done
+    _settling = not cancelled and _speed != &"instant" and _elapsed >= _motion.duration \
+        and scene.has_method("camera_settling") and scene.camera_settling()
     _record = {}
     _display_path.clear()
-    _camera_velocity = Vector2.ZERO
+    if not _settling:
+        _camera_velocity = Vector2.ZERO
     _done = Callable()
-    set_process(false)
+    set_process(_settling and not manual_clock)
     _watchdog.stop()
     var path: Array = record.path
     if session_id() == record.battle_session:
@@ -187,9 +218,37 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "motion_state": "moving" if active else "idle",
         "display_velocity": _velocity if active else Vector3.ZERO,
         "speed_mode": speed(), "stride_length_world": stride,
+        "record_cost": _record.cost if active else 0,
+        "frames_per_cycle": _motion.SAMPLES if active else 0,
+        "cycle_seconds_nominal": _motion.stride_px / _motion.rate if active else 0.0,
+        "stride_native_px": _motion.stride_px if active else 0.0,
+        "gait": _motion.gait if active else &"idle",
+        "projected_px": _projected if active else 0.0,
+        "projected_total_px": _motion.lengths[-1] if active else 0.0,
+        "cycle_phase": _motion.phase(_projected) if active else 0.0,
+        "cycle_pose": _motion.pose(_projected) if active else {},
+        "clip_heading": _motion.headings[_segment] if active else Vector2i.ZERO,
+        "duration": _motion.duration if active else 0.0,
         "elapsed": _elapsed if active else 0.0,
     }
 
 # Project a fixed point before and after auto-tracking to exclude actor motion.
 func camera_velocity() -> Vector2:
     return _camera_velocity
+
+func camera_plan() -> Dictionary:
+    return {"serial": _record.serial, "destination": _display_path.back(),
+        "remaining": maxf(0.0, _motion.duration - _elapsed) / (2.0 if _speed == &"fast" else 1.0)}
+
+func _step_camera_tail(seconds: float) -> void:
+    var scene = get_parent()
+    _camera_velocity = Vector2.ZERO
+    if _speed == &"instant" or scene.is_queued_for_deletion() or not scene.camera_settling():
+        _settling = false
+        set_process(false)
+        return
+    if seconds > 0.0 and not scene._camera_interaction():
+        var camera: Camera3D = scene.get_camera()
+        var before := camera.unproject_position(Vector3.ZERO)
+        scene.track_movement(Vector3.ZERO, seconds)
+        _camera_velocity = (before - camera.unproject_position(Vector3.ZERO)) / seconds

@@ -30,6 +30,7 @@ const UNIT_ART := {
     "M": {"slug": "ash_examiner", "anchor_y": 117, "head_y": 9, "half_width": 20, "scale": 1.0},
 }
 
+var _carried := {}
 var _sprites := {}
 var _textures := {}
 var _facing := {}
@@ -133,6 +134,8 @@ func _refresh_board() -> void:
     for who in battle.units:
         if not is_instance_valid(_unit_nodes.get(who.id)) or not is_instance_valid(_sprites.get(who.id)):
             continue
+        if not movement_presenter.busy():
+            _carried[who.id] = _equipment_for_motion(who)
         var node: MeshInstance3D = _unit_nodes[who.id]
         var hp: Label3D = _hp_labels[who.id]
         if UNIT_ART.has(who.id):
@@ -211,6 +214,9 @@ func frame_metadata(actor_id: String) -> Dictionary:
         return {}
     var art: Dictionary = UNIT_ART[actor_id]
     return {
+        "rest_pose_target": "ready" if battle.active != null and battle.active.id == actor_id else "idle",
+        "ready_limit_seconds": 0.0 if movement_presenter.speed() == &"instant" else 0.25,
+        "equipment_key": _carried.get(actor_id, {}).duplicate(true),
         "clip_id": "idle", "direction": unit_facing(actor_id), "frame_index": 0,
         "native_frame_size": Vector2i(SPRITE_CANVAS, SPRITE_CANVAS),
         "anchor_px": Vector2(SPRITE_ANCHOR_X, art.anchor_y),
@@ -235,3 +241,24 @@ func foot_world_position(actor_id: String, foot: String) -> Vector3:
 
 func camera_velocity() -> Vector2:
     return movement_presenter.camera_velocity()
+
+# Snapshot the requested carry profile on refresh, never halfway through
+# a committed move. The current idle textures have no equipment layers.
+func _equipment_for_motion(who) -> Dictionary:
+    var gear: Dictionary = State.inventory.equipment.get(who.id, {})
+    var look: Dictionary = State.inventory.appearance.get(who.id, {})
+    var hand: String = gear.get("mainHand", "")
+    var carry := "unarmed"
+    if who.team == "enemy":
+        carry = UNIT_ART[who.id].slug
+    elif "bow" in hand.to_lower():
+        carry = "bow"
+    elif "staff" in hand.to_lower():
+        carry = "staff"
+    elif not hand.is_empty():
+        carry = "sword" if "sword" in hand.to_lower() else hand
+    return {"mainHand": hand, "offHand": gear.get("offHand", ""),
+        "armor": gear.get("armor", ""), "helm": gear.get("helm", ""),
+        "helmet_visible": gear.has("helm") and look.get("helmet", 0) != 2,
+        "body": look.get("body", 0), "carry": carry,
+        "shield": "shield" in str(gear.get("offHand", "")).to_lower()}
