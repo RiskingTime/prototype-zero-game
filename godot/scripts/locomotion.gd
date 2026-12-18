@@ -69,7 +69,7 @@ func pose(distance_px: float) -> Dictionary:
 # Restrict each knot to its original cell and check both possible
 # orthogonal crossings on diagonals. Reject the entire candidate on doubt.
 static func smooth_stairs(path: Array, points: Array[Vector3], rules, actor_id: String,
-        spacing: float) -> Array[Vector3]:
+        spacing: float, extend := false) -> Array[Vector3]:
     var result := points.duplicate()
     for i in range(1, path.size() - 1):
         var a: Vector2i = path[i] - path[i - 1]
@@ -82,6 +82,20 @@ static func smooth_stairs(path: Array, points: Array[Vector3], rules, actor_id: 
         var candidate := points[i].lerp(points[i - 1].lerp(points[i + 1], 0.5), 0.5)
         if candidate.distance_to(points[i]) < 0.5 * spacing:
             result[i] = candidate
+    if extend:
+        # Each odd knot of a diagonal + axis pair is almost half a cell
+        # from its pair midpoint. Keep a small margin for cell rounding.
+        result = points.duplicate()
+        var i := 1
+        while i + 1 < path.size():
+            var a: Vector2i = path[i] - path[i - 1]
+            var b: Vector2i = path[i + 1] - path[i]
+            if a != b and Vector2(a).dot(Vector2(b)) > 0 and ((i + 2 < path.size() and path[i+2]-path[i+1]==a) or
+                    (i > 1 and path[i-1]-path[i-2]==b)):
+                var shift := points[i - 1].lerp(points[i + 1], 0.5) - points[i]
+                result[i] = points[i] + shift.limit_length(0.499 * spacing)
+                i += 1
+            i += 1
     for i in range(1, path.size()):
         var a: Vector2i = path[i - 1]
         var b: Vector2i = path[i]

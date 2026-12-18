@@ -99,7 +99,7 @@ func play(record: Dictionary, done: Callable) -> void:
         _display_path.append(point)
     if scene.motion_clips.has_actor(_record.actor_id):
         _display_path = _motion.smooth_stairs(_record.path, _display_path, scene.battle,
-            _record.actor_id, scene.CELL_SPACING)
+            _record.actor_id, scene.CELL_SPACING, scene.motion_clips.extended(_record.actor_id))
     _deviation = 0.0
     for i in range(1, _display_path.size()):
         var original: Vector3 = scene.cell_to_world(_record.path[i])
@@ -239,7 +239,7 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "projected_px": _projected if active else 0.0,
         "projected_total_px": _motion.lengths[-1] if active else 0.0,
         "cycle_phase": _motion.phase(_projected) if active else 0.0,
-        "cycle_pose": _motion.pose(_projected) if active else {},
+        "cycle_pose": clip_sample() if active else {},
         "clip_heading": _motion.headings[_segment] if active else Vector2i.ZERO,
         "duration": _motion.duration if active else 0.0,
         "elapsed": _elapsed if active else 0.0,
@@ -273,6 +273,25 @@ func clip_sample() -> Dictionary:
     if not busy():
         return {}
     var pose := _motion.pose(_projected)
+    if get_parent().motion_clips.extended(_record.actor_id):
+        # Sample alignment only. Resolve the facing from arc length, so
+        # a skipped render frame cannot change the pivot decision.
+        var step_px := _motion.stride_px / 32.0
+        var k := floori(_projected / step_px + 0.5)
+        pose.sample = k % 32
+        pose.registration_px = k * step_px - _projected
+        var at := _projected
+        if _motion.gait == &"walk" and k % 16 < 4:
+            at = maxf(0.0, (k - k % 16 - 0.5) * step_px - 0.0001)
+        var part := _segment
+        while part > 0 and at < _motion.lengths[part]:
+            part -= 1
+        var delta := _display_path[part + 1] - _display_path[part]
+        var basis: Basis = get_parent().get_camera().global_basis
+        pose["session"] = _record.battle_session
+        pose["serial"] = _record.serial
+        pose["screen"] = Vector2(delta.dot(basis.x), -delta.dot(basis.y))
+        pose["pivot_wait"] = part != _segment
     pose["gait"] = _motion.gait
     pose["heading"] = _motion.headings[_segment]
     return pose

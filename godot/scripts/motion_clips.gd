@@ -5,6 +5,33 @@ extends RefCounted
 const AXES := {"east": Vector2.RIGHT, "south-east": Vector2(2, 1),
     "south": Vector2.DOWN, "south-west": Vector2(-2, 1), "west": Vector2.LEFT,
     "north-west": Vector2(-2, -1), "north": Vector2.UP, "north-east": Vector2(2, -1)}
+# Extra projected bearings exist only for a separately installed study bank.
+const EXTRA := {"ese": Vector2(6,1), "sse": Vector2(2,3), "ssw": Vector2(-2,3),
+    "wsw": Vector2(-6,1), "wnw": Vector2(-6,-1), "nnw": Vector2(-2,-3),
+    "nne": Vector2(2,-3), "ene": Vector2(6,-1)}
+var _extended := {}
+var limb_provider: RefCounted
+
+func extended(actor: String) -> bool:
+    return _extended.has(actor)
+
+func clip_axes(actor: String) -> Dictionary:
+    var axes := AXES.duplicate()
+    if extended(actor):
+        axes.merge(EXTRA)
+    return axes
+
+func nearest(actor: String, screen: Vector2) -> String:
+    var axes := clip_axes(actor)
+    var best := -INF
+    var selected := ""
+    for key in axes:
+        var score: float = screen.dot(axes[key].normalized())
+        if score > best:
+            best = score
+            selected = key
+    return selected
+
 var _sets := {}
 var _actors := {}
 var _drawn := {}
@@ -37,7 +64,7 @@ func register_strip(actor: String, direction: String, gait: String, equipment: D
         strip: Texture2D, frames: Array, stride_world: float, anchor: Vector2) -> bool:
     if strip == null or strip.get_size() != Vector2(1280, 640) or frames.size() != 32:
         return false
-    if not AXES.has(direction) or gait not in ["walk", "run"] or stride_world <= 0.0 or not is_finite(stride_world):
+    if not (AXES.has(direction) or EXTRA.has(direction)) or gait not in ["walk", "run"] or stride_world <= 0.0 or not is_finite(stride_world):
         return false
     var slices: Array[AtlasTexture] = []
     for i in 32:
@@ -47,6 +74,8 @@ func register_strip(actor: String, direction: String, gait: String, equipment: D
         slice.atlas = strip
         slice.region = Rect2((i % 8) * 160, floori(i / 8.0) * 160, 160, 160)
         slices.append(slice)
+    if EXTRA.has(direction):
+        _extended[actor] = true
     _actors[actor] = true
     var key := [actor, direction, gait, equipment.duplicate(true)]
     _sets[key] = {"slices": slices, "frames": frames.duplicate(true), "stride": stride_world,
@@ -68,7 +97,7 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
         return false
     var original: Vector2 = _drawn[actor].original if _drawn.has(actor) else sprite.offset
     sprite.texture = data.slices[index]
-    var axis: Vector2 = AXES[direction]
+    var axis: Vector2 = AXES.get(direction, EXTRA.get(direction))
     var shift := axis.normalized() * correction
     var base_offset := original
     if data.anchor != null:
@@ -78,6 +107,7 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
     if data.anchor != null:
         meta["anchor_px"] = data.anchor
         meta["native_frame_size"] = Vector2i(160, 160)
+    meta["direction"] = direction
     meta["clip_heading_deg"] = rad_to_deg(axis.angle())
     var markers: Dictionary = meta.get("contacts", {})
     meta["support_points"] = markers
@@ -95,6 +125,10 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
     meta["registration_px"] = shift
     _drawn[actor] = {"original": original, "metadata": meta}
     return true
+
+func articulate(actor: String, sprite: Sprite3D, camera: Camera3D, pose: Dictionary) -> void:
+    if limb_provider != null:
+        limb_provider.apply(actor, sprite, camera, pose, _drawn[actor].metadata)
 
 func metadata(actor: String) -> Dictionary:
     return _drawn[actor].metadata.duplicate(true) if _drawn.has(actor) else {}

@@ -218,10 +218,17 @@ func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
     if movement_presenter.busy() and motion_clips.available():
         var sample := movement_presenter.clip_sample()
         var heading := facing_for(Vector2(sample.heading))
+        if sample.has("screen"):
+            heading = motion_clips.nearest(id, sample.screen)
+            if motion_clips.limb_provider != null:
+                heading = motion_clips.limb_provider.pivot(id, sample, heading)
         if motion_clips.draw(id, heading, sample.gait, _carried.get(id, {}), sprite,
                 sample.sample, sample.registration_px):
-            _facing[id] = heading
-            _register_contacts(id, sprite)
+            if sample.has("screen"):
+                motion_clips.articulate(id, sprite, get_camera(), sample)
+            else:
+                _facing[id] = heading
+                _register_contacts(id, sprite)
         else:
             _plants.erase(id)
     elif not movement_presenter.busy():
