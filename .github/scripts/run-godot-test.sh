@@ -33,6 +33,7 @@ case "$name" in
   encounter_units_test.gd) marker='ENCOUNTER UNITS TEST PASSED' ;;
   initiative_cursor_acceptance_test.gd) marker='INITIATIVE CURSOR PASSED' ;;
   movement_parity_acceptance_test.gd) marker='MOVEMENT PARITY PASSED' ;;
+  movement_phase_b_interface_acceptance_test.gd) marker='PHASE B INTERFACE PASSED' ;;
   movement_presentation_acceptance_test.gd) marker='MOVEMENT PRESENTATION PASSED' ;;
   movement_writer_test.gd) marker='MOVEMENT WRITER PASSED' ;;
   narrative_test.gd) marker='NARRATIVE TEST PASSED' ;;
