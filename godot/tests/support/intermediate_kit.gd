@@ -116,11 +116,25 @@ func pin(foot: String, root: Vector2, meta: Dictionary) -> Vector2:
             if state.marker!=key:
                 state["target"]=pos+last
             desired=state.target-pos
-    # Use integer pixel displacements. Round toward zero on limited steps.
-    var offset:=desired.limit_length(8.0).round()
-    var step: Vector2=offset-last
-    if step.length()>3.0:
-        offset=last+Vector2(Vector2i(step.limit_length(3.0)))
+    # Enforce both interpretations of the frame budget. Bound movement
+    # relative to the aligned torso and to the unshifted path anchor.
+    var align: Vector2 = meta.registration_px
+    var change: Vector2 = align-state.get("align",align)
+    var offset := last
+    var best := desired.distance_squared_to(last)
+    for dx in range(-3,4):
+        for dy in range(-3,4):
+            var delta := Vector2(dx,dy)
+            if delta.length_squared()>9 or (delta+change).length_squared()>9:
+                continue
+            var candidate := last+delta
+            if candidate.length_squared()>64:
+                continue
+            var score := candidate.distance_squared_to(desired)
+            if score<best:
+                offset=candidate
+                best=score
+    state.align=align
     state.marker=active
     state.shift=offset
     previous[foot]=state
