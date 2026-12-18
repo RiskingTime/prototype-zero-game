@@ -31,6 +31,7 @@ const UNIT_ART := {
 }
 
 var motion_clips := preload("res://scripts/motion_clips.gd").new()
+var _plants := {}
 var _rest := {}
 var _rest_time := 0.0
 var _carried := {}
@@ -133,6 +134,8 @@ func _start(battle_seed: int) -> void:
 
 func _refresh_board() -> void:
     super._refresh_board()
+    if not movement_presenter.busy():
+        _plants.clear()
     _update_facings()
     for who in battle.units:
         if not is_instance_valid(_unit_nodes.get(who.id)) or not is_instance_valid(_sprites.get(who.id)):
@@ -218,7 +221,11 @@ func set_motion(id: String, direction: Vector2i, _phase: float) -> void:
         if motion_clips.draw(id, heading, sample.gait, _carried.get(id, {}), sprite,
                 sample.sample, sample.registration_px):
             _facing[id] = heading
+            _register_contacts(id, sprite)
+        else:
+            _plants.erase(id)
     elif not movement_presenter.busy():
+        _plants.erase(id)
         _mark_ready(id)
         _draw_rest(id)
     _seen_cells[id] = battle.unit(id).cell
@@ -232,6 +239,7 @@ func frame_metadata(actor_id: String) -> Dictionary:
         return {}
     var art: Dictionary = UNIT_ART[actor_id]
     var result := {
+        "temporary": true, "registration_limited": false,
         "rest_pose_target": "ready" if _rest.get(actor_id, {}).get("ready", false) else "idle",
         "ready_limit_seconds": {&"normal": 0.25, &"fast": 0.125, &"instant": 0.0}[movement_presenter.speed()],
         "equipment_key": _carried.get(actor_id, {}).duplicate(true),
@@ -302,7 +310,7 @@ func _update_guard(who) -> void:
             _rest.erase(who.id)
 
 func _draw_rest(id: String) -> void:
-    if not motion_clips.available() or not battle.unit(id).alive():
+    if not motion_clips.available() or battle.unit(id) == null or not battle.unit(id).alive():
         return
     var ready := _rest.has(id)
     var frame := (48 if ready else 64) + floori(_rest_time * 12.0) % 16
@@ -319,3 +327,41 @@ func _process(delta: float) -> void:
     for id in _sprites:
         if not movement_presenter.is_moving(id):
             _draw_rest(id)
+
+# Compare measured contact points to the ground, independent of zoom or
+# tracking. Move only the sprite. Multiple supports share the correction.
+func _register_contacts(id: String, sprite: Sprite3D) -> void:
+    var data := motion_clips.metadata(id)
+    var contacts: Dictionary = data.get("contacts", {})
+    var previous: Dictionary = _plants.get(id, {})
+    var current := {}
+    var camera := get_camera()
+    var correction := Vector2.ZERO
+    var shared := 0
+    for key in contacts:
+        var local_px: Vector2 = contacts[key] + data.registration_px
+        var base := movement_presenter.visual_cell_position(id)
+        var origin := camera.unproject_position(base)
+        var native_scale := sprite.pixel_size * camera.get_viewport().get_visible_rect().size.y / camera.size
+        var anchor := Vector2(SPRITE_ANCHOR_X, UNIT_ART[id].anchor_y)
+        if previous.has(key):
+            var wanted := (camera.unproject_position(previous[key]) - origin) / native_scale
+            correction += wanted - (local_px - anchor)
+            shared += 1
+        var delta := local_px - anchor
+        var axes := camera.global_basis
+        var offset := (axes.x * delta.x - axes.y * delta.y) * sprite.pixel_size
+        current[key] = base + offset - axes.z * (offset.y / axes.z.y)
+    if shared > 0:
+        correction /= shared
+        # A single billboard cannot compensate for arbitrary sideways
+        # drift. Bound the anchor and report unsupported contact geometry.
+        var wanted_total: Vector2 = data.registration_px + correction
+        correction = wanted_total.limit_length(2.0) - data.registration_px
+        # Ignore sub-millipixel projection noise in the diagnostic only.
+        motion_clips.adjust_registration(id, sprite, correction, wanted_total.length() > 2.001)
+    var basis3 := camera.global_basis
+    var change := (basis3.x * correction.x - basis3.y * correction.y) * sprite.pixel_size
+    for key in current:
+        current[key] = previous.get(key, current[key] + change - basis3.z * (change.y / basis3.z.y))
+    _plants[id] = current

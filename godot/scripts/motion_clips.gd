@@ -2,6 +2,9 @@ extends RefCounted
 
 # No atlas is shipped by this checkpoint. A provider supplies approved
 # textures plus measured frame landmarks, keyed by loadout and facing.
+const AXES := {"east": Vector2.RIGHT, "south-east": Vector2(2, 1),
+    "south": Vector2.DOWN, "south-west": Vector2(-2, 1), "west": Vector2.LEFT,
+    "north-west": Vector2(-2, -1), "north": Vector2.UP, "north-east": Vector2(2, -1)}
 var _sets := {}
 var _drawn := {}
 
@@ -9,7 +12,7 @@ func register(actor: String, direction: String, gait: String, equipment: Diction
         atlas: Texture2D, frames: Array, stride_world: float) -> bool:
     if atlas == null or frames.size() != 128 or atlas.get_size() != Vector2(1024, 2048):
         return false
-    if gait not in ["walk", "run"] or stride_world <= 0.0 or not is_finite(stride_world):
+    if not AXES.has(direction) or gait not in ["walk", "run"] or stride_world <= 0.0 or not is_finite(stride_world):
         return false
     var slices: Array[AtlasTexture] = []
     for i in frames.size():
@@ -39,11 +42,12 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
         return false
     var original: Vector2 = _drawn[actor].original if _drawn.has(actor) else sprite.offset
     sprite.texture = data.slices[index]
-    var angle := Vector2.RIGHT.rotated(PI * 0.25 * ["east", "south-east", "south", "south-west",
-        "west", "north-west", "north", "north-east"].find(direction))
-    var shift := angle * correction
+    var axis: Vector2 = AXES[direction]
+    var shift := axis.normalized() * correction
     sprite.offset = original + Vector2(shift.x, -shift.y)
     var meta: Dictionary = data.frames[index].duplicate(true)
+    meta["temporary"] = false
+    meta["registration_limited"] = false
     meta["clip_id"] = actor + "/" + direction + "/" + (gait if index < 32 else "rest")
     meta["frame_index"] = index
     meta["stride_length_world"] = data.stride if index < 32 else 0.0
@@ -53,3 +57,8 @@ func draw(actor: String, direction: String, gait: String, gear: Dictionary,
 
 func metadata(actor: String) -> Dictionary:
     return _drawn[actor].metadata.duplicate(true) if _drawn.has(actor) else {}
+
+func adjust_registration(actor: String, sprite: Sprite3D, delta_px: Vector2, limited: bool) -> void:
+    _drawn[actor].metadata.registration_limited = limited
+    sprite.offset += Vector2(delta_px.x, -delta_px.y)
+    _drawn[actor].metadata.registration_px += delta_px

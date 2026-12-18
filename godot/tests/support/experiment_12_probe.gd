@@ -38,15 +38,39 @@ func _run() -> void:
                 for row in rows:
                     var data := {"head_y_px": row.head[1], "shoulder_y_px": row.shoulder[1],
                         "hip_y_px": null, "contact_foot": "none", "left_foot_px": null, "right_foot_px": null}
-                    # The kit identifies near/far, not anatomical left/right.
-                    # Keep the source observations intact for the marker probe.
                     data["observations"] = row.anchors
+                    data["contacts"] = {}
+                    var supporting := []
+                    # East study convention only. Retain source side tags for
+                    # art review before confirming left/right for other views.
+                    for anchor in row.anchors:
+                        var foot := "right" if anchor.side == "near" else "left"
+                        var d := float(anchor.phase) * stride
+                        if foot == "right":
+                            data.hip_y_px = anchor.hip[1]
+                        var toe := d >= (6 if gait == "walk" else 0) and d < (36 if gait == "walk" else 35)
+                        var heel := d < (22 if gait == "walk" else 20)
+                        if row.index >= 32:
+                            toe = false
+                            heel = false
+                        var point: Array = anchor.toe if toe else anchor.heel
+                        data[foot + "_foot_px"] = Vector2(point[0], point[1])
+                        if toe or heel:
+                            supporting.append(foot)
+                        if heel:
+                            data.contacts[foot + "_heel"] = Vector2(anchor.heel[0], anchor.heel[1])
+                        if toe:
+                            data.contacts[foot + "_toe"] = Vector2(anchor.toe[0], anchor.toe[1])
+                    if not supporting.is_empty():
+                        data.contact_foot = supporting[0] if supporting.size() == 1 else "both"
                     frames.append(data)
                 var gear: Dictionary = scene.frame_metadata(actor).equipment_key
                 var texture := ImageTexture.create_from_image(image)
                 check(scene.motion_clips.register(actor, "east", gait, gear, texture,
                     frames, stride / float(scene.PIXELS_PER_UNIT)), "register " + stem)
                 probe(scene, actor, gait, gear, stride, map)
+            for cost in [1, 2, 3]:
+                east(scene, actor, cost, map)
         scene.queue_free()
         await process_frame
     if failures == 0:
@@ -91,3 +115,57 @@ func probe(scene, actor: String, gait: String, gear: Dictionary, stride: int, ma
     sprite.texture = scene._textures[actor][scene.unit_facing(actor)]
     check(sprite.offset == initial, "anchor restored")
     print(map, " ", actor, " ", gait, " marker span ", worst)
+
+func east(scene, actor, cost, map):
+    scene.new_battle(4)
+    var r = scene.battle
+    for i in 12:
+        if r.active.id == actor: break
+        r.end_turn()
+    var unit = r.active
+    var p = scene.movement_presenter
+    p.manual_clock = true
+    scene.set_playback_speed(&"normal")
+    for y in range(r.layout.size.y-1,0,-1):
+        for x in r.layout.size.x:
+            var origin = Vector2i(x,y)
+            if not r.layout.contains(origin) or r.unit_at(origin) != null: continue
+            unit.cell = origin
+            for n in range(1,mini(y+1,r.layout.size.x-x)):
+                var dest = origin + Vector2i(n,-n)
+                if r.movement_cost(unit,dest) != cost or r.unit_at(dest) != null: continue
+                var path = r.movement_path(unit,dest)
+                if path.size()!=n+1: continue
+                scene._turn_changed()
+                if not scene.play_cell(dest): continue
+                var samples = {}
+                var count = 0
+                var locked := {}
+                var peak := 0.0
+                while p.busy() and count<1500:
+                    var m = scene.frame_metadata(actor)
+                    var s = p.movement_snapshot(actor)
+                    check(m.clip_id == actor+"/east/"+str(s.gait), "expected gait "+str(m.clip_id))
+                    check(scene.unit_sprite(actor).texture is AtlasTexture, "actual texture")
+                    check(not m.temporary and not m.registration_limited, "measured east clip")
+                    check(m.frame_index == floori(s.cycle_phase * 32.0), "frame")
+                    var camera: Camera3D = scene.get_camera()
+                    var now := {}
+                    for marker in m.get("contacts", {}):
+                        var body: Vector3 = s.world_position
+                        var screen := Vector2(camera.global_basis.x.dot(body), -camera.global_basis.y.dot(body)) / float(scene.unit_sprite(actor).pixel_size)
+                        var at: Vector2 = screen + m.contacts[marker] + m.registration_px
+                        now[marker] = locked.get(marker, at)
+                        peak = maxf(peak, at.distance_to(now[marker]))
+                    locked = now
+                    samples[m.frame_index]=true
+                    count+=1
+                    p.step(1.0/60)
+                check(not p.busy(), "finished")
+                check(unit.cell==dest,"dest")
+                check(samples.size() == 32 and peak <= 2.0, "live gait contacts")
+                print("contact drift ", peak)
+                print(map," ",actor," cost ",cost," distinct frames ",samples.size()," ticks ",count)
+                return
+    check(map == "causeway" and cost == 3, "missing east route")
+    print("No straight route for ",map,actor,cost)
