@@ -9,6 +9,7 @@ on:
       - "godot/**"
       - "tools/cinematics/**"
       - ".github/workflows/godot-windows.yml"
+      - ".github/scripts/run-godot-test.sh"
   workflow_dispatch:
     inputs:
       repeat_battlefields:
@@ -130,7 +131,7 @@ jobs:
           for test in "${tests[@]}"; do
             name="${test##*/}"
             echo "=== ${name} ==="
-            if ! timeout 120 godot --headless --path godot --script "res://tests/${name}"; then
+            if ! bash .github/scripts/run-godot-test.sh "$name"; then
               echo "FAILED: ${name}"
               failed=1
             fi
@@ -143,13 +144,9 @@ jobs:
         run: |
           set -euo pipefail
           for test in causeway_test encounter_acceptance_test; do
-            marker="CAUSEWAY TEST PASSED"
-            if [[ "$test" == encounter_acceptance_test ]]; then marker="ENCOUNTER ACCEPTANCE PASSED"; fi
             for pass in {1..30}; do
               echo "Fresh process $test $pass/30"
-              timeout 120 godot --headless --path godot --script "res://tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/battle.log"
-              grep -Fq "$marker" "$RUNNER_TEMP/battle.log"
-              if grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/battle.log"; then exit 1; fi
+              bash .github/scripts/run-godot-test.sh "$test.gd"
             done
           done
 
