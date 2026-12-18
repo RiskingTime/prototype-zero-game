@@ -23,7 +23,7 @@ The mission uses the four prebuilt combat heroes.
 
 Open either page at Camp or select a hero on the battlefield. The created character has an illustrated portrait but no combat statistics or full-body sprite yet. Battle heroes use their own sprites. Hover or focus a stat to check its calculation. Choose an empty spell slot to browse spells, or select a prepared spell to remove it.
 
-On Inventory, turn the preview with the two arrows. Appearance preferences last until New Game. Equipment layers are pending, so the base art may stay the same. Try filtering by Weapons and selecting the Cleric’s Holy Staff. Compare the attack, range and AC before equipping. Check that both the shield and mace return to the party, then switch to Profile. Back, Esc or controller B returns to the same battle without spending a turn.
+On Inventory, turn the preview with the two arrows. Appearance preferences last until New Game. Equipment layers are pending, so the base art may stay the same. Check that the Cleric still carries a Blessed Mace and Round Shield. These belong to the battlefield character. Switch back to Profile. Back, Esc or controller B returns to the same battle without spending a turn.
 
 ### Compact cinematic playback checks (Stage 27)
 
@@ -75,10 +75,10 @@ To open one:
 To launch a view by double-clicking instead, create a shortcut to `PrototypeZero.exe` and add ` --backdrop=guide` or ` --backdrop=tiles` to the end of the shortcut's **Target**.
 
 
-### Trading check (Stage 25)
+### Empty campaign start and trading
 
-1. In a fresh game visit Blacksmith. Choose Trade. Select Greatsword on the right. The party is 40 gold short. Add Warhammer and Round Shield from the left. The exchange now costs 37 gold. Use − to remove a line and check the total.
-2. Cancel with Esc or B. Verify that the conversation resumes and the selection is gone. Repeat the mixed trade and confirm once. Check 3 gold on the left and 127 on the right. Reopen the conversation and inspect Weapons for the Warhammer.
-3. Visit Supplies and Potions. Check independent stock, category filters, prices and refusals. Return to Camp and inspect Inventory. Try a new game to reset the economy.
+1. Choose New Game and reach Camp. Open Inventory. Check all twelve slots and every bag filter. There should be no dagger, potions, clothing item or other possessions. Switch to Profile and back.
+2. Visit Blacksmith and choose Trade. The party has zero gold. Bera has 90. Select the Greatsword and check that the 80 gold shortfall prevents confirmation. Cancel and reopen Trade.
+3. Check Supplies and Potions, then return to Camp. Check that no items or gold appeared. The two existing missions remain movement demonstrations in this build. The new routes and Tovan’s optional dagger conversation are future work.
 
 See [Trading rules](TRADING.md) for the provisional balance and review cases.

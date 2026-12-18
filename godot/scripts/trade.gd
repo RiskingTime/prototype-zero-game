@@ -30,7 +30,7 @@ const PROFILES := {
     },
 }
 
-var gold := 40
+var gold := 0
 var traders := PROFILES.duplicate(true)
 var protected_items := {}
 
