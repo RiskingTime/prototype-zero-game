@@ -171,3 +171,51 @@ Use [combat presentation visual and playtest checklist](godot/tests/combat_prese
 ## 9. Governance and ownership
 
 AGENTS.md is canonical and unchanged. One approved stage, writer and independent reviewer; review exact full SHA, re-review after any push, merge/promotion/release only with explicit authorization. Source and implemented interfaces live in GitHub; originals, plans, registers, experiment and playtest evidence in project Drive. Linked sources by title: Project Pipeline; Art Direction and Visual Style; Art Asset Register; Content Production Procedure Manual; Character and Story Continuity Register; Game States and Transitions; Narrative Sequence Architecture; Playtest & Feedback Log. Do not publish private asset links or personal information in public repository. Update milestone after each accepted stage with scope/dependency, base/head/parent, PR/CI, actual checks, caveats, budgets, evidence, continuity findings, approvals and deferred work. Frozen browser files remain untouched.
+
+## Stage 29 Phase A | Shared movement playback
+
+Road and Causeway share the scene-owned MovementPresenter. The only movement
+debit is EncounterRules.move. It finds the same shortest path used for the
+preview before changing the actor's cell, uses the existing AP tariff and
+publishes a snapshot after payment. A rejected action leaves the last accepted
+snapshot and both serials untouched. Poll movement_serial before and after a
+command. Never infer movement from a stale record or an attack serial.
+
+Each read of last_move returns a deep copy. Its value fields are battle_session,
+serial, map_id, seed, round, actor_id, team, origin_cell, destination_cell,
+path (including origin), ap_before, cost, ap_after, move_spent_before,
+move_spent_after and termination_reason (completed). Restart increments the
+battle session and clears movement_serial and last_move. A session and serial
+identify one command. The attack resolution and dice path are independent.
+
+Playback interpolates the existing anchored directional figures and their labels
+for 160 ms per segment at Normal. The MovementSpeed button cycles Normal, 2×
+and Instant. Changes apply immediately and are not persisted. Headless defaults
+to Instant to retain legacy synchronous tests. Tests can explicitly select
+normal or fast, set movement_presenter.manual_clock before starting and advance
+step(seconds). Interactive games default to Normal. Instant resolves travel
+only. Dice confirmation remains mandatory wherever detailed rolls are enabled.
+
+While moving, reject actions and End turn, stop enemy scheduling and defer
+character inspection until settlement. Escape completes travel. Manual zoom or
+pan suspends tracking until F or the next turn. The painted Road tracks only
+within zoom margins. Causeway clamps tracking to the map. Existing exact-tile
+picking and drag controls remain available.
+
+One scene continuation owns the post-move turn transition. The presenter
+clears its active command before emitting finish or cancel. Restart and tree
+exit cancel without advancing the old turn. Missing visuals and watchdog expiry
+settle against committed state. No tween, presentation RNG or delayed damage
+is involved. Cancellation never refunds AP or creates gameplay interruptions.
+
+Future walk clips, equipment anchors and footstep or surface markers can
+consume set_motion(actor_id, direction, phase) and the route. Keep the existing
+feet anchor and eight direction names. Future idle, attack, projectile and
+effect channels must not alter movement costs, attack serials or dice results.
+Phase A requires no new art or sound.
+
+Camera override belongs to the current session, round and initiative slot.
+Refreshing the same turn retains it. Recenter requests wait through an active
+drag. A new turn, even for the same actor, restores follow without changing
+zoom or consuming a held drag as a board action. The presenter test clock
+uses the same step function as engine playback and exposes no game control.

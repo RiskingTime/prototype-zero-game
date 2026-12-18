@@ -73,6 +73,13 @@ const BattleMap = preload("res://scripts/battle_map.gd")
 var layout: BattleMap
 var _turn_index := 0
 var _rng := RandomNumberGenerator.new()
+var battle_session := 0
+var movement_serial := 0
+var _last_move := {}
+var last_move: Dictionary:
+    get:
+        return _last_move.duplicate(true)
+
 var _forced_rolls: Array[int] = []
 
 static var _chance_cache: Dictionary = {}
@@ -85,6 +92,9 @@ func _init(grid_size: Vector2i, map: BattleMap = null) -> void:
 # Sets up the fixed deployment and rolls initiative for round 1. The same seed and the
 # same actions reproduce the same battle.
 func start(battle_seed: int, inventory = null) -> void:
+    battle_session += 1
+    movement_serial = 0
+    _last_move = {}
     seed = battle_seed
     last_action = {}
     last_resolution = {}
@@ -457,13 +467,27 @@ func reachable(who: Unit) -> Dictionary:
 
 
 func move(cell: Vector2i) -> bool:
-    var cost := movement_cost(active, cell)
+    # One distance field supplies both the route and its existing AP tariff.
+    var path := movement_path(active, cell)
+    var cost := _cost_for_steps(active, path.size() - 1) if path.size() > 1 else 0
     if cost == 0:
         last_error = "That tile is out of reach."
         return false
+    var before := active.ap
+    var spent := active.move_ap_spent
     active.cell = cell
     active.ap -= cost
     active.move_ap_spent += cost
+    movement_serial += 1
+    _last_move = {
+        "serial": movement_serial, "battle_session": battle_session,
+        "map_id": "road" if layout.rows.is_empty() else "causeway",
+        "seed": seed, "round": round_number, "actor_id": active.id, "team": active.team,
+        "origin_cell": path.front(), "destination_cell": cell, "path": path,
+        "ap_before": before, "cost": cost, "ap_after": active.ap,
+        "move_spent_before": spent, "move_spent_after": active.move_ap_spent,
+        "termination_reason": "completed"
+    }
     last_error = ""
     log.append("%s moves to (%d, %d) for %d AP." % [active.name, cell.x, cell.y, cost])
     return true
