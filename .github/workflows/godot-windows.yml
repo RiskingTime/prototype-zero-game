@@ -121,6 +121,17 @@ jobs:
         shell: bash
         run: bash .github/scripts/check-godot-test-runner.sh
 
+      - name: Verify Godot test runner independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python3 -c 'import yaml' 2>/dev/null; then
+            apt-get update -qq
+            apt-get install -y --no-install-recommends python3-yaml
+            export PATH="/usr/bin:$PATH"
+          fi
+          bash .github/scripts/check-godot-test-runner-independent.sh
+
       - name: Run Godot tests
         shell: bash
         run: |

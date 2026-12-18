@@ -24,6 +24,7 @@ case "$name" in
   dialogue_roll_reveal_test.gd) marker='dialogue_roll_reveal_test PASSED' ;;
   dialogue_writer_test.gd) marker='dialogue_writer_test PASSED' ;;
   duel_test.gd) marker='DUEL TEST PASSED' ;;
+  empty_start_acceptance_test.gd) marker='EMPTY START ACCEPTANCE PASSED' ;;
   empty_campaign_start_test.gd) marker='EMPTY CAMPAIGN START PASSED' ;;
   encounter_acceptance_test.gd) marker='ENCOUNTER ACCEPTANCE PASSED' ;;
   encounter_backdrop_test.gd) marker='ENCOUNTER BACKDROP TEST PASSED' ;;
