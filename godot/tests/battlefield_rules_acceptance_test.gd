@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
 # Stage 26 battlefield rules acceptance (reviewer-authored, Claude, 16 Dec 2026). Written from
 # James's amended Stage 26 scope against head 22f0919 (encounter_rules.gd, duel_rules.gd,
 # party_inventory.gd, character_sheet.gd, encounter.gd and equipment.json as they stand there),
@@ -391,7 +393,7 @@ func tip_with(where, needle: String) -> String:
 
 func sheet_and_preview() -> void:
     State.start_new_game()
-    State.inventory.bags["swiftBoots"] = 1
+    Legacy.inventory.bags["swiftBoots"] = 1
     var board = await new_board(MOSSGATE)
     var battle = board.battle
     var knight = battle.unit("K")
