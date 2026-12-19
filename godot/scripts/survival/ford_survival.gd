@@ -7,9 +7,7 @@ const Recovery = preload("res://scripts/survival/recovery.gd")
 # Primary validates the committed receipt with Contract.valid_entry before dispatch.
 # Fold the authenticated history. Costs are proposals keyed by event_id, never writes.
 static func evaluate(entry: Dictionary, events: Array, receipt: Dictionary = {}) -> Dictionary:
-    var active := receipt if not receipt.is_empty() else {"party":R.IDS,"day_spent":true,"route":"oak",
-        "campaign_id":entry.get("campaign_id"),"day":entry.get("day"),"expedition_id":entry.get("expedition_id")}
-    if not Contract.valid_entry(entry,active):
+    if not Contract.valid_entry(entry,receipt) or receipt.get("revision",entry.revision) != entry.revision:
         return _error("receipt")
     var s := {"campaign_id":entry.campaign_id,"expedition_id":entry.expedition_id,
         "day":entry.day,"encounter_id":entry.encounter_id,"revision":entry.revision,
@@ -25,6 +23,7 @@ static func evaluate(entry: Dictionary, events: Array, receipt: Dictionary = {})
         p.stabilized = false
         p.fall_round = null
         p.rescue_through_round = null
+    s.departure_receipt = receipt.duplicate(true)
     s.seen = {}
     s.aid_cost = 0
     for event in events:
@@ -42,12 +41,20 @@ static func resolve(state: Dictionary, event: Dictionary, board: Dictionary) -> 
     if not state.has("seen"):
         if state.get("through",0) != 0:
             return _error("cursor")
-        s = evaluate(state,[])
+        var receipt = state.get("departure_receipt")
+        if not receipt is Dictionary:
+            return _error("receipt")
+        s = evaluate(state,[],receipt)
         if not s.ok:
             return s
     else:
         if state.get("ok") != true or not state.seen is Dictionary or state.get("through") != state.seen.size():
             return _error("cursor")
+        var receipt = state.get("departure_receipt")
+        if not receipt is Dictionary or not Contract.same_expedition(state,receipt) \
+                or receipt.get("party") != R.IDS or receipt.get("day_spent") != true \
+                or receipt.get("route") != "oak" or receipt.get("revision",state.get("revision")) != state.get("revision"):
+            return _error("receipt")
         s = state.duplicate(true)
     if not Contract.same_expedition(event,s) or event.get("encounter_id") != s.encounter_id:
         return _error("foreign")

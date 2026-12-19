@@ -2,6 +2,7 @@ extends SceneTree
 const S = preload("res://scripts/survival/ford_survival.gd")
 const R = S.R
 const BASE = {"campaign_id":"c","expedition_id":"e","day":1,"encounter_id":"ENC-001"}
+var committed := BASE.merged({"party":R.IDS,"day_spent":true,"route":"oak","revision":4})
 var count := 0
 var failed := 0
 var entry := BASE.merged({"revision":4,"member_ids":R.IDS,"route":"oak","event_id":"start",
@@ -23,6 +24,9 @@ func aid(seq: int,round_id: int,target: String) -> Dictionary:
     return event(seq,round_id,"aid",{"actor":R.TOVAN,"target":target,"active":R.TOVAN,
         "actor_cell":Vector2i(3,4),"target_cell":Vector2i(2,5),"ap":2})
 
+func fold(events: Array) -> Dictionary:
+    return S.evaluate(entry,events,committed)
+
 func _initialize() -> void:
     for id in R.IDS:
         entry.actors[id] = {"id":id,"hp":11,"normal_max_hp":18,"effective_max_hp":18,
@@ -31,38 +35,48 @@ func _initialize() -> void:
             entry.loadout_refs[id] = {"owner":id,"carry_ok":true,"revision":4}
     var original := entry.duplicate(true)
     var clear := event(1,1,"wolf_fled",{"crossing_clear":true})
-    var a := S.evaluate(entry,[clear])
+    check(not S.evaluate(entry,[clear],{}).return_allowed,"empty receipt")
+    check(not S.evaluate(entry,[clear]).ok,"omitted receipt")
+    check(not S.resolve(entry,clear,clear).ok,"unverified live entry")
+    for bad in [{"day":2},{"revision":5},{"campaign_id":"x"},{"expedition_id":"x"},{"party":[]}]:
+        check(not S.evaluate(entry,[clear],committed.merged(bad,true)).ok,"wrong receipt")
+    var initial := fold([])
+    check(initial.ok and initial.through == 0,"authenticated initial state")
+    check(S.resolve(initial,clear,clear).ok,"validated state dispatch")
+    initial.erase("departure_receipt")
+    check(not S.resolve(initial,clear,clear).ok,"cursor alone is insufficient")
+    var a := fold([clear])
     check(S.Contract.return_ready(entry,BASE.merged({"through":1,"crossing_clear":true}),a),"A")
     var late := [hit(1,R.MARA),event(2,1,"round_end"),event(3,2,"round_end")]
-    var down := S.evaluate(entry,late)
+    var down := fold(late)
     check(not down.can_act[R.MARA] and down.actors[R.MARA].rescue_through_round == 3,"deadline")
     var rescue := aid(4,3,R.MARA)
     check(S.rescue_eligibility(down,rescue).ap==2,"preview aid")
     check(not S.evaluate(entry,[],BASE.merged({"party":R.IDS,"day_spent":false,"route":"oak"})).ok,"unspent")
-    check(not S.evaluate(entry,late+[event(4,3,"round_end"),rescue]).ok,"too late")
-    var early := S.evaluate(entry,late+[event(4,3,"wolf_fled",{"crossing_clear":true})])
+    check(not fold(late+[event(4,3,"round_end"),rescue]).ok,"too late")
+    var early := fold(late+[event(4,3,"wolf_fled",{"crossing_clear":true})])
     check(early.phase=="aid" and early.pending==[R.MARA],"flight before expiry")
     check(not S.rescue_eligibility(early,rescue).ok,"preview path")
     for change in [{"ap":1},{"actor":R.BRACKEN},{"actor_cell":Vector2i(8,9)},{"active":R.LEAD},{"seq":8},{"day":2}]:
-        check(not S.evaluate(entry,late+[rescue.merged(change,true)]).ok,"invalid aid")
-    var b := S.evaluate(entry,late+[rescue,rescue,event(5,3,"crossing_clear")])
+        check(not fold(late+[rescue.merged(change,true)]).ok,"invalid aid")
+    var b := fold(late+[rescue,rescue,event(5,3,"crossing_clear")])
     check(b.costs.size()==1 and b.costs["4"].ap==2 and b.return_allowed,"B replay")
     var mara: Dictionary = b.actors[R.MARA]
     check(mara.hp==0 and mara.effective_max_hp==9 and mara.locked_day==1 and mara.fall_round==1,"stable")
-    check(not S.evaluate(entry,late+[rescue,rescue.merged({"target":R.LEAD},true)]).ok,"conflict")
+    check(not fold(late+[rescue,rescue.merged({"target":R.LEAD},true)]).ok,"conflict")
     var death := [hit(1,R.LEAD)]+late.slice(1)+[event(4,3,"round_end")]
-    var c := S.evaluate(entry,death)
+    var c := fold(death)
     check(c.terminal and not c.return_allowed and c.round==3,"C")
-    check(not S.evaluate(entry,death+[event(5,3,"crossing_clear")]).ok,"terminal closed")
+    check(not fold(death+[event(5,3,"crossing_clear")]).ok,"terminal closed")
     var flight := [hit(1,R.BRACKEN),event(2,1,"wolf_fled",{"crossing_clear":true})]
-    check(not S.evaluate(entry,flight).return_allowed,"flight pending")
+    check(not fold(flight).return_allowed,"flight pending")
     var free := aid(3,1,R.BRACKEN)
-    check(not S.evaluate(entry,flight+[free]).ok,"path missing")
+    check(not fold(flight+[free]).ok,"path missing")
     free.path_accessible = true
     free.ap = 0
-    var dog := S.evaluate(entry,flight+[free])
+    var dog := fold(flight+[free])
     check(dog.costs["3"].ap==0 and dog.actors[R.BRACKEN].hp==0,"hound")
-    var alone := S.evaluate(entry,[hit(1,R.LEAD),aid(2,1,R.LEAD),hit(3,R.MARA),hit(4,R.TOVAN),event(5,1,"crossing_clear")])
+    var alone := fold([hit(1,R.LEAD),aid(2,1,R.LEAD),hit(3,R.MARA),hit(4,R.TOVAN),event(5,1,"crossing_clear")])
     check(alone.route=="escort_review" and not alone.return_allowed and alone.losses.size()==2,"no escort")
     var search := BASE.merged({"senn_available":true,"missed_check_in":true,"route_safe":true,
         "search_viable":true,"transport_viable":true,"enough_support":true})
@@ -70,6 +84,7 @@ func _initialize() -> void:
     check(not S.overdue_eligible(alone,search.merged({"orra_present":true})),"watch")
     check(entry==original,"detached")
     evening(b)
+    entry.departure_receipt = committed.duplicate(true)
     live_boundary()
     pending_snapshot()
     # No dependency on unpublished siblings. Exercise the real handshake on integration.
@@ -94,7 +109,15 @@ func evening(b: Dictionary) -> void:
     var a := S.forecast(s,q)
     check(not S.forecast(s,q.merged({"source_revision":2})).ok,"stale forecast source")
     check(a.first_fire_applied and a.morning.created.hp==16 and a.resource_deltas.is_empty(),"MG01")
+    for source in ["unknown","alden","communal"]:
+        s.actors.created.meal_source = source
+        check(not S.forecast(s,q).ok,"unearned "+source)
     s.actors.created.erase("meal_source")
+    s.actors[R.MARA].meal_source = "MG01"
+    s.actors[R.MARA].meal_day = 1
+    check(not S.forecast(s,q).ok,"MG01 belongs to lead")
+    s.actors[R.MARA].erase("meal_source")
+    s.actors[R.MARA].erase("meal_day")
     s.day = 2
     q.day = 2
     for id in [R.MARA,R.LEAD]:
@@ -139,6 +162,20 @@ func evening(b: Dictionary) -> void:
         check(not S.forecast(s.merged({"terminal":true},true),q).ok,"terminal")
 
         check(not S.forecast(s.merged({"accepted_care":provider}),q).ok,"duplicate care")
+        for rate in [0,10,25,50]:
+            var night := s.duplicate(true)
+            night.actors.created.shelter_percent = rate
+            var result := S.forecast(night,q)
+            check(result.ok and result.shelter.created == maxi(25,rate) and
+                result.projected_hp.created == (5 if rate == 50 else 3),"care floor "+provider)
+        var accepted := s.duplicate(true)
+        accepted.accepted_care = provider
+        accepted.actors.created.meal_source = provider
+        accepted.actors.created.meal_day = s.day
+        var covered := S.forecast(accepted,q.merged({"care":""},true))
+        check(covered.ok and covered.morning.created.calories == 2000 and covered.projected_hp.created == 3,"accepted "+provider)
+        accepted.actors.created.meal_day = 1
+        check(not S.forecast(accepted,q.merged({"care":""},true)).ok,"stale "+provider)
     var promises := {"alden_water":"open","watch":"open"}
     check(not S.Recovery.duty_completion(promises,"alden_water",false,true).ok,"incapable")
     var done := S.Recovery.duty_completion(promises,"alden_water",true,true)
@@ -218,6 +255,7 @@ func acknowledge_chain(b) -> bool:
 func joint_case(battle_script, mode: String) -> bool:
     var b = battle_script.new()
     var data := entry.duplicate(true)
+    data.erase("departure_receipt")
     data.stream_choice = "Knight"
     var target := R.LEAD if mode=="death" else R.TOVAN
     data.actors[target].hp = 1

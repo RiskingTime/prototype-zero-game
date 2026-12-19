@@ -30,14 +30,17 @@ static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
                 or p.get("state") != ("stable" if p.hp == 0 else "up"):
             return _reject("person")
         var meal = p.get("meal_source","")
-        if not meal is String or (meal == "MG01" and (id != R.LEAD or s.day != 1)):
+        if not meal is String or not _valid_credit(s,id,meal):
             return _reject("credit")
         if meal != "" and p.get("meal_day") != s.day:
             return _reject("meal_day")
         if p.get("serious_injury",false) and p.effective_max_hp != ceili(p.normal_max_hp/2.0):
             return _reject("injury_cap")
         calories[id] = _need(id) if meal != "" else 0
-        rates[id] = p.get("shelter_percent",-1)
+        var rate = p.get("shelter_percent",-1)
+        if not rate is int or rate < -1 or rate > 100:
+            return _reject("shelter")
+        rates[id] = rate
     var offer := hospitality_offer(s)
     var lead: Dictionary = s.actors[R.LEAD]
     var care = q.get("care","")
@@ -45,10 +48,11 @@ static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
         if care != offer:
             return _reject("care")
         calories[R.LEAD] = _need(R.LEAD)
-        if rates[R.LEAD] == -1:
-            rates[R.LEAD] = 25
+        rates[R.LEAD] = maxi(25,rates[R.LEAD])
         var duty := "alden_water" if care == "alden" else "communal_replenishment"
         duties[duty] = "open"
+    elif lead.get("meal_source","") in ["alden","communal"]:
+        rates[R.LEAD] = maxi(25,rates[R.LEAD])
     for row in q.allocation:
         if not row is Dictionary or not row.get("portions") is int or row.portions <= 0 \
                 or not calories.has(row.get("recipient")) or not C._named(row,"stack"):
@@ -88,6 +92,17 @@ static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
         "settlement_id":q.settlement_id,"revision":s.revision,"allocation":q.allocation.duplicate(true),
         "remaining_portions":remaining,"resource_deltas":draws,"obligations":duties,"morning":morning,"care":care,"offer":offer,
         "first_fire_applied":lead.get("meal_source") == "MG01","shelter":rates}
+
+# Campaign records accepted hospitality on the current evening. A proposal
+# instead goes through hospitality_offer and opens the obligation once.
+static func _valid_credit(s: Dictionary, id: String, source: String) -> bool:
+    if source == "":
+        return true
+    if id != R.LEAD:
+        return false
+    if source == "MG01":
+        return s.day == 1
+    return source in ["alden","communal"] and s.get("accepted_care") == source
 
 static func _need(id: String) -> int:
     return 1000 if id == R.BRACKEN else 2000
@@ -132,7 +147,7 @@ static func hospitality_offer(s: Dictionary) -> String:
     if not lead is Dictionary or not C.valid_actor(lead,R.LEAD) or lead.get("alive") != true \
             or lead.get("location") != "camp" or lead.get("state") not in ["up","stable"]:
         return ""
-    if lead.get("meal_source","") != "" and lead.get("shelter_percent",-1) >= 0:
+    if lead.get("meal_source","") != "" and lead.get("shelter_percent",-1) >= 25:
         return ""
     if (lead.hp < lead.normal_max_hp or lead.get("serious_injury",false)) and s.get("penniless") == true \
             and s.get("adequate_provisions") == false and s.get("other_help") == false \
