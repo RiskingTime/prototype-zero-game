@@ -7,6 +7,9 @@ extends SceneTree
 # companion (legacy battlefield) loadouts are preserved; test supplies are isolated from campaign
 # code; the legacy Road and Causeway battles still start with their original equipment and grant
 # the party nothing.
+# Stage 30B amendment (Claude, 19 Dec 2026, James's approved scope): the protagonist now starts
+# wearing exactly one Simple Robe (clothing); the other eleven slots, the bags, gold and spells stay
+# empty, and no visit or New Game grants a second robe. Before any game there is no protagonist.
 # Interface used: GameState (inventory, market, story, draft, finish_draft, start_new_game),
 # party_inventory.gd (SLOTS, START, SPELLBOOK, ensure, equip, bags, equipment, prepared,
 # appearance), trade.gd (PROFILES, CAMP, gold, traders, exchange), camp.tscn (open_destination,
@@ -37,16 +40,20 @@ func check(ok: bool, label: String) -> void:
 		printerr("EMPTY START ACCEPTANCE FAILED: ", label)
 
 
-func campaign_is_empty(where: String) -> void:
+func campaign_is_empty(where: String, robed := true) -> void:
 	var inv = State.inventory
 	var m = State.market
 	check(m.gold == 0, where + ": party gold is 0 (%s)" % m.gold)
 	check(inv.bags.is_empty(), where + ": bags are empty " + str(inv.bags))
 	var worn: Dictionary = inv.equipment.get("created", {})
-	check(worn.is_empty(), where + ": protagonist wears nothing " + str(worn))
-	check(Gear.SLOTS.size() == 12, where + ": twelve equipment slots")
+	var expected := {"clothing": "simpleRobe"} if robed else {}
+	check(worn == expected, where + ": protagonist wears only %s, found %s" % [str(expected), str(worn)])
+	check(Gear.SLOTS.size() == 12 and Gear.SLOTS.has("clothing"), where + ": twelve equipment slots")
 	for slot in Gear.SLOTS:
-		check(not worn.has(slot), where + ": %s is empty" % slot)
+		if robed and slot == "clothing":
+			check(worn.get(slot) == "simpleRobe", where + ": clothing is the Simple Robe")
+		else:
+			check(not worn.has(slot), where + ": %s is empty" % slot)
 	check(inv.prepared.get("created", []).is_empty(), where + ": protagonist has no prepared spells")
 
 
@@ -65,7 +72,7 @@ func new_identity() -> void:
 
 func run() -> void:
 	# A fresh process and two consecutive New Games all start empty.
-	campaign_is_empty("before New Game")
+	campaign_is_empty("before New Game", false)
 	for game in 2:
 		State.start_new_game()
 		new_identity()

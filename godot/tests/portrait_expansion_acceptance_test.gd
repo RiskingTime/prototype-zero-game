@@ -205,12 +205,24 @@ func every_slot() -> void:
                     and creator.hair_label().text == label and pressed == [slot] and not creator.begin_button().disabled,
                     "Preview, label and selection: " + where)
                 var draft: Dictionary = State.draft.duplicate()
+                # Stage 30B: each case confirms its identity in a fresh session (New Game), keeping the
+                # creator's current selection as that session's draft.
+                State.start_new_game()
+                check(State.character.is_empty(), "Fresh session before confirming: " + where)
+                State.draft = draft.duplicate()
                 var record: Dictionary = State.finish_draft()
                 var keys := record.keys()
                 keys.sort()
                 check(keys == RECORD_KEYS and record.get("ancestry") == ancestry and record.get("gender") == gender
                     and record.get("hair") == label and int(record.get("hair_slot", 0)) == slot
                     and Portraits.for_record(record) == art, "Stored identity only: %s %s" % [where, record])
+                # Settings re-entry: a different draft never replaces the confirmed identity.
+                var confirmed: Dictionary = State.character.duplicate(true)
+                State.draft = {"ancestry": "Gnome" if ancestry != "Gnome" else "Elf",
+                    "gender": "Female" if gender == "Male" else "Male", "hair_slot": 11 - slot}
+                var again: Dictionary = State.finish_draft()
+                check(confirmed == record and again == confirmed and State.character == confirmed
+                    and Portraits.for_record(State.character) == art, "Settings keeps confirmed identity: " + where)
                 State.draft = draft
     await close(creator)
 

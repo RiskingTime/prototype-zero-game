@@ -145,19 +145,18 @@ func _run() -> void:
             if await arrive(CREATE):
                 check(visits == [OPEN, CREATE] and State.inventory == bag
                     and State.character == saved, "Settings bypasses intro and retains session")
-                # Stage 27: Begin again plays the rescue film once and returns to Camp without
-                # replaying MG01; identity, portrait and inventory survive. The creator reopens
-                # from the defaults (Stage 19 design), so the same identity is chosen again.
+                # Stage 30B decision 1 (James, 19 Dec 2026; reviewer amendment of the Stage 27 check):
+                # after confirmation, Continue returns to the campaign without replaying the rescue
+                # film or MG01; identity, portrait and inventory survive the discarded preview.
                 press("Elf")
                 press("Female")
                 press("Hair03")
                 press("Begin")
-                await movie(FOUND, true)
                 if await arrive(CAMP):
                     for i in 5:
                         await process_frame
-                    check(visits == [OPEN, CREATE, MOVIE, CAMP], "Rescue film returns to Camp without MG01 " + str(visits))
-                    check(State.character == saved and State.inventory == bag, "Identity and portrait survive the replayed film")
+                    check(visits == [OPEN, CREATE, CAMP], "Continue returns to Camp without the rescue film or MG01 " + str(visits))
+                    check(State.character == saved and State.inventory == bag, "Identity and portrait survive Continue")
     if errors == 0:
         print("cinematics_test PASSED")
     else:

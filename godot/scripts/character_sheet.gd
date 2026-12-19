@@ -319,7 +319,8 @@ func _inventory() -> void:
         var b := _button("Slot_"+slot,Gear.SLOTS[slot],28 if i < 6 else 854,90+(i%6)*47,
             398,42,remove_item.bind(slot))
         b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-        b.disabled = item.is_empty()
+        var locked: bool = _gear.requires_replacement(member, slot)
+        b.disabled = item.is_empty() or locked
         _icon(b,id,6,5,32)
         b.add_theme_constant_override("h_separation",9)
         var style := _box(PANEL if b.disabled else FIELD,EDGE)
@@ -331,7 +332,9 @@ func _inventory() -> void:
             b.add_theme_stylebox_override(state,box)
         var detail := _label(item.get("name","Empty"),187,0,198,42,14,MUTED if b.disabled else GOLD,false,b)
         detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-        if b.disabled:
+        if locked:
+            b.tooltip_text = item.name + " • Equip another torso item before removing this one."
+        elif b.disabled:
             b.tooltip_text = Gear.SLOTS[slot]+" • Empty"
         else:
             _explain(b,"Unequip %s • %s" % [item.name,item.desc])
@@ -491,6 +494,8 @@ func _items(y: int) -> void:
         selected = ""
 
 func remove_item(slot: String) -> void:
+    if _gear.requires_replacement(member, slot):
+        return
     var id: String = _gear.equipment[member].get(slot,"")
     if not Gear.ITEMS.data.has(id):
         return
