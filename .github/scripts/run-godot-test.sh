@@ -32,6 +32,7 @@ case "$name" in
   encounter_rules_test.gd) marker='ENCOUNTER RULES TEST PASSED' ;;
   encounter_units_test.gd) marker='ENCOUNTER UNITS TEST PASSED' ;;
   identity_continuity_writer_test.gd) marker='IDENTITY CONTINUITY PASSED' ;;
+  campaign_roster_acceptance_test.gd) marker='CAMPAIGN ROSTER ACCEPTANCE PASSED' ;;
   camp_party_writer_test.gd) marker='CAMP PARTY WRITER PASSED' ;;
   settings_mg01_acceptance_test.gd) marker='SETTINGS MG01 ACCEPTANCE PASSED' ;;
   settings_decisions_acceptance_test.gd) marker='SETTINGS DECISIONS ACCEPTANCE PASSED' ;;
