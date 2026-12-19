@@ -16,7 +16,7 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 - **November 28 playtest build:** fixed 30° camera with placeholder shapes. This is a temporary scope choice; the build has no pitch options or rotation.
 - **Grid and scale:** one cell is 1.0 world unit. At 30° and 1280×800, art is shown at 2×: a cell is 128×64 px and the orthographic size is about 8.84. The camera implementation stage confirms these values.
 - **Highlights:** selection, path and cursor highlights are drawn over units and cover.
-- **Art:** PixelLab output stays in Drive as candidate art until James and Jeremy approve it.
+- **Art:** PixelLab output stays in Drive as candidate art until James approves it. Jeremy’s feedback is optional.
 
 ## Milestones
 
