@@ -1,0 +1,123 @@
+extends Control
+
+const State = preload("res://scripts/game_state.gd")
+const Journey = preload("res://scripts/oak_journey.gd")
+const Style = preload("res://scripts/ornate.gd")
+const MenuTheme = preload("res://scripts/menu_theme.gd")
+const Pack = preload("res://scripts/cinematic_pack.gd")
+const LABELS := {"NEXT":"Continue","READY":"Equip Tovan’s dagger","PACKED":"Leave it packed"}
+var _journey: Journey
+var _voice := AudioStreamPlayer.new()
+var _speaker: Label
+var _text: Label
+var _details: Label
+var _choices := GridContainer.new()
+var _seen := ""
+var _portrait := TextureRect.new()
+const PORTRAITS := {
+    "Mara":"res://assets/dialogue/portraits/Mara-Archer.png",
+    "Tovan":"res://assets/dialogue/portraits/Tovan-Ranger.png",
+}
+
+
+func _ready() -> void:
+    _journey = State.questing_day.journey
+    theme = MenuTheme.build()
+    var background := TextureRect.new()
+    background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+    var pack := Pack.new()
+    if pack.load_path(Journey.FILM):
+        background.texture = pack.frames.get("ridge.webp")
+    add_child(background)
+    _voice.name = "StreamVoice"
+    add_child(_voice)
+    var frame := PanelContainer.new()
+    add_child(frame)
+    frame.name = "StreamPanel"
+    frame.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+    frame.offset_top = -300
+    frame.grow_vertical = GROW_DIRECTION_BEGIN
+    var border := Style.chamfer(Color(0.09,0.082,0.067,0.7),Style.BRONZE,2,0)
+    border.set_content_margin_all(24)
+    frame.add_theme_stylebox_override("panel",border)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation",24)
+    frame.add_child(row)
+    _portrait.name = "SpeakerPortrait"
+    _portrait.custom_minimum_size = Vector2(112,112)
+    _portrait.size_flags_vertical = SIZE_SHRINK_BEGIN
+    _portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    _portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    _portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    row.add_child(_portrait)
+    var column := VBoxContainer.new()
+    column.size_flags_horizontal = SIZE_EXPAND_FILL
+    column.add_theme_constant_override("separation",12)
+    row.add_child(column)
+    _speaker = Style.label(column,"",Style.DISPLAY_FONT,32,Style.GOLD)
+    _text = Style.label(column,"",Style.BODY_FONT,23,Style.CREAM)
+    _text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _details = Style.label(column,"",Style.BODY_FONT,18,Style.GOLD)
+    _details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _choices.add_theme_constant_override("h_separation",12)
+    _choices.add_theme_constant_override("v_separation",8)
+    column.add_child(_choices)
+    _render()
+
+
+func _button(action: String, label: String, cb: Callable) -> void:
+    var b := Button.new()
+    b.name = "Stream_"+action
+    b.text = label
+    b.custom_minimum_size.y = 46
+    b.size_flags_horizontal = SIZE_EXPAND_FILL
+    _choices.add_child(b)
+    b.pressed.connect(cb)
+
+
+func _render() -> void:
+    for child in _choices.get_children():
+        _choices.remove_child(child)
+        child.queue_free()
+    var view := _journey.preview()
+    _choices.columns = 1
+    _details.text = ""
+    _portrait.hide()
+    if view.is_empty() or view.cue == "ENC-001":
+        _voice.stop()
+        _speaker.text = "Wolves at the Ford"
+        _text.text = "The patrol is unavailable. No further action was taken." if view.is_empty() else "The patrol has reached the ford. Combat is not connected in this build."
+        _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
+    else:
+        var line: Dictionary = Journey.lines()[view.cue]
+        _speaker.text = "At the stream" if line.speaker == "Narration" else line.speaker
+        _text.text = line.text
+        if PORTRAITS.has(line.speaker):
+            _portrait.texture = load(PORTRAITS[line.speaker])
+            _portrait.show()
+        if view.cue != _seen:
+            _voice.stop()
+            _voice.stream = load(line.voice)
+            _voice.play()
+            _seen = view.cue
+        if view.cue == "S02":
+            _details.text = "Dagger   ·   300 g   ·   Goes into your pack"
+        if view.cue == "S09":
+            _choices.columns = 2
+        if view.cue == "S10":
+            _details.text = State.character_class(State.character) + "   ·   " + State.packing.load_text("created")
+        if view.error != "":
+            _details.text = view.error
+        for action in view.actions:
+            var label: String = LABELS.get(action,Journey.lines().get(action,{}).get("text",action))
+            _button(action,label,_answer.bind(view.token,action))
+    _details.visible = _details.text != ""
+    _choices.get_child(0).grab_focus()
+
+
+func _answer(token: String, action: String) -> void:
+    var next := _journey.resolve(token,action)
+    if not next.is_empty() or _journey.preview().is_empty():
+        _render()
