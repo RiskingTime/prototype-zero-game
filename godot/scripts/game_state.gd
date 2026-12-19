@@ -32,6 +32,7 @@ static var dice_seed: int = randi()
 static func start_new_game() -> void:
     preload("res://scripts/legacy_battle_state.gd").reset()
     inventory = preload("res://scripts/party_inventory.gd").new()
+    inventory.equipment["created"] = {"clothing":"simpleRobe"}
     market = preload("res://scripts/trade.gd").new()
     draft = Options.default_draft()
     character = {}
@@ -43,6 +44,10 @@ static func start_new_game() -> void:
 static func ensure_draft() -> Dictionary:
     if draft.is_empty():
         draft = Options.default_draft()
+        # Settings previews a separate copy, never the live character or its progression.
+        if draft_is_complete(character):
+            for field in ["ancestry", "gender", "hair_slot"]:
+                draft[field] = character[field]
     return draft
 
 
@@ -55,6 +60,9 @@ static func draft_is_complete(choice: Dictionary) -> bool:
 
 # Turn the draft into the character record. Returns an empty record if a choice is missing.
 static func finish_draft() -> Dictionary:
+    if not character.is_empty():
+        draft = {}
+        return character.duplicate(true)
     if not draft_is_complete(draft):
         return {}
     var slot := int(draft["hair_slot"])
@@ -64,9 +72,11 @@ static func finish_draft() -> Dictionary:
         "hair": Portraits.label(draft["ancestry"], draft["gender"], slot),
         "hair_slot": slot,
     }
-    # The draft is used up; reopening the creator starts from the defaults.
+    # Settings can also start the first session without going through New Game.
+    if not inventory.equipment.has("created"):
+        inventory.equipment["created"] = {"clothing":"simpleRobe"}
     draft = {}
-    return character
+    return character.duplicate(true)
 
 
 # A name or class shows only once the record has one; the protagonist starts without either.

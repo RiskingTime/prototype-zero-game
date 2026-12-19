@@ -21,7 +21,7 @@ func ensure(member: String, job: String) -> void:
     if not appearance.has(member):
         appearance[member] = {"body":0, "helmet":0, "portrait":0}
     if not prepared.has(member):
-        prepared[member] = SPELLBOOK.get(job, []).duplicate()
+        prepared[member] = [] if member == "created" else SPELLBOOK.get(job, []).duplicate()
     if equipment.has(member):
         return
     equipment[member] = {}
@@ -36,7 +36,18 @@ func can_wear(member: String, job: String, item: Dictionary) -> bool:
     return item.slot != null and (job in allowed or allowed.size() == 4) and not (
         item.slot == "offHand" and ITEMS.data.get(equipment[member].get("mainHand",""),{}).get("twoHanded",false))
 
+# Keep the protagonist dressed. Equipping a replacement is a single transaction.
+func requires_replacement(member: String, slot: String) -> bool:
+    if member != "created" or slot not in ["clothing", "armor"]:
+        return false
+    var worn: Dictionary = equipment.get(member, {})
+    return worn.has(slot) and not worn.has("armor" if slot == "clothing" else "clothing")
+
 func stow(member: String, slot: String) -> void:
+    if not requires_replacement(member, slot):
+        _return_to_pack(member, slot)
+
+func _return_to_pack(member: String, slot: String) -> void:
     if equipment[member].has(slot):
         var id: String = equipment[member][slot]
         if ITEMS.data.has(id):
@@ -49,7 +60,7 @@ func equip(member: String, job: String, id: String) -> void:
         return
     if item.get("twoHanded", false):
         stow(member, "offHand")
-    stow(member, item.slot)
+    _return_to_pack(member, item.slot)
     bags[id] -= 1
     equipment[member][item.slot] = id
 

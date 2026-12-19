@@ -33,10 +33,16 @@ func run() -> void:
             var sheet = camp.sheet
             if not sheet.inventory_page:
                 sheet.switch_page()
-            check(Gear.SLOTS.size() == 12 and inv.equipment.created.is_empty(), "empty protagonist")
+            # Stage 30B (reviewer amendment, Claude): one equipped Simple Robe, eleven empty slots.
+            check(Gear.SLOTS.size() == 12 and inv.equipment.created == {"clothing":"simpleRobe"}, "robed protagonist")
             for slot in Gear.SLOTS:
                 var button = sheet.page.get_node_or_null("Slot_" + slot)
-                check(button != null and button.disabled and button.tooltip_text.ends_with("Empty"), "empty " + slot)
+                if slot == "clothing":
+                    check(button != null and button.disabled and button.tooltip_text.begins_with("Simple Robe")
+                        and button.find_children("*","Label",true,false).any(
+                        func(label): return label.text == "Simple Robe"), "Simple Robe worn and locked")
+                else:
+                    check(button != null and button.disabled and button.tooltip_text.ends_with("Empty"), "empty " + slot)
             for category in sheet.FILTERS:
                 sheet.filter_items(category)
                 check(sheet.selected == "" and not sheet.page.has_node("ApplyItem")
@@ -75,7 +81,7 @@ func run() -> void:
         camp = load("res://scenes/camp.tscn").instantiate()
         root.add_child(camp)
         camp.open_destination("Character Inventory")
-        check(inv.bags.get("dagger",0) == 0 and inv.equipment.created.is_empty()
+        check(inv.bags.get("dagger",0) == 0 and inv.equipment.created == {"clothing":"simpleRobe"}
             and market.gold == 6 and inv.bags.get("ironRing") == 1, "re-entry keeps proceeds and no replacement")
         camp.queue_free()
         await process_frame

@@ -255,6 +255,13 @@
     "acBonus": 1,
     "desc": "+1 AC Bonus."
   },
+  "simpleRobe": {
+    "name": "Simple Robe",
+    "category": "armor",
+    "slot": "clothing",
+    "allowed": ["Knight", "Archer", "Cleric", "Wizard"],
+    "desc": "A straight-cut grey flannel robe with plain sleeves and a simple neckline."
+  },
   "robes": {
     "name": "Robes",
     "category": "armor",

@@ -59,7 +59,7 @@ func run() -> void:
             baseline[path] = signature(field.battle)
             field.queue_free()
             await process_frame
-        check(bag.equipment.is_empty() and bag.bags.is_empty() and bag.appearance.is_empty()
+        check(bag.equipment == {"created":{"clothing":"simpleRobe"}} and bag.bags.is_empty() and bag.appearance.is_empty()
             and bag.prepared.is_empty(), "no hero initialization in campaign")
         bag.ensure("K", "Knight")
         bag.ensure("C", "Cleric")
