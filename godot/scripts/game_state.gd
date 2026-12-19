@@ -47,6 +47,7 @@ static func start_new_game() -> void:
 
 # Give the creator a draft to edit if it was opened without New Game.
 static func ensure_draft() -> Dictionary:
+    packing.invalidate()
     if draft.is_empty():
         draft = Options.default_draft()
         # Settings previews a separate copy, never the live character or its progression.

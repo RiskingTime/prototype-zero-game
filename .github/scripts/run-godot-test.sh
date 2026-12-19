@@ -35,6 +35,7 @@ case "$name" in
   campaign_roster_acceptance_test.gd) marker='CAMPAIGN ROSTER ACCEPTANCE PASSED' ;;
   camp_party_writer_test.gd) marker='CAMP PARTY WRITER PASSED' ;;
   packing_writer_test.gd) marker='PACKING WRITER PASSED' ;;
+  payment_writer_test.gd) marker='PAYMENT WRITER PASSED' ;;
   inventory_capacity_acceptance_test.gd) marker='INVENTORY CAPACITY ACCEPTANCE PASSED' ;;
   settings_mg01_acceptance_test.gd) marker='SETTINGS MG01 ACCEPTANCE PASSED' ;;
   settings_decisions_acceptance_test.gd) marker='SETTINGS DECISIONS ACCEPTANCE PASSED' ;;
@@ -62,6 +63,13 @@ case "$name" in
   *) echo "No success marker registered for $name" >&2; exit 1 ;;
 esac
 
+# Run the original trading, identity and empty-start controls against their original opening
+# balances. All other scripts and exports use the Alpha physical tills.
+unset PZ_MERCHANT_PROFILE
+case "$name" in
+  trading_acceptance_test.gd|trade_writer_test.gd|empty_campaign_start_test.gd|empty_start_acceptance_test.gd|identity_continuity_acceptance_test.gd|identity_continuity_writer_test.gd)
+    export PZ_MERCHANT_PROFILE=legacy_gold_v1 ;;
+esac
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 if timeout -k 5 "${GODOT_TEST_TIMEOUT:-120}" godot --headless --path godot --script "res://tests/$name" 2>&1 | tee "$log"; then

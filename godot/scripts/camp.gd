@@ -200,6 +200,7 @@ func _start_trade() -> void:
 
 
 func _end_trade() -> void:
+    GameState.packing.invalidate()
     _trade.hide()
     _trade.queue_free()
     _trade = null

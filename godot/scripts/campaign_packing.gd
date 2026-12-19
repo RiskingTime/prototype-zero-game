@@ -3,7 +3,9 @@ extends RefCounted
 # One service per campaign. All game writes are synchronous, after validation.
 # No dependencies on scene nodes, legacy battlefield inventory or job defaults.
 const MASS = preload("res://data/carry_masses.json")
-const Market = preload("res://scripts/trade.gd")
+const Payment = preload("res://scripts/physical_payment.gd")
+signal trade_completed(trader: String, owner: String)
+var _committing := false
 const Roster = preload("res://scripts/campaign_roster.gd")
 const CARRIERS = [Roster.LEAD, Roster.MARA, Roster.TOVAN]
 const MAX_COUNT := 100000000
@@ -97,7 +99,7 @@ func _valid_count(n) -> bool:
 
 func _measure(owner: String, bags: Dictionary, purse: Dictionary) -> Dictionary:
     var limit := capacity(owner)
-    if limit < 0:
+    if limit < 0 or not Payment.valid(Payment.counts(purse)):
         return {}
     var gear = _session.inventory_for(owner)
     var worn := 0
@@ -193,70 +195,145 @@ func transfer(source: String, destination: String, id: String, count, request_id
     return ""
 
 
-# Run the existing merchant rules against detached stock and the selected purse.
-# Rebuild the entire deal at confirmation. No post-debit rollback is necessary.
+# Unit rounding belongs to the existing gold schedule. Only approved goods
+# reach this method. A detached test subclass can quote fractional gold.
+func unit_price_cp(trader: String, id: String, buying: bool) -> int:
+    return _state.market.price(trader,id,buying)*10000
+
+
+func _reason(plan: Dictionary, trader: String, owner: String) -> String:
+    match plan.status:
+        "CARRIER_SHORT", "MERCHANT_SHORT":
+            var who := trader if plan.status == "MERCHANT_SHORT" else display_name(owner)
+            if plan.missing_cp % 10000 == 0:
+                return "%s needs %d more gold." % [who,plan.missing_cp / 10000]
+            return "%s needs %d more copper." % [who,plan.missing_cp]
+        "NO_CHANGE":
+            return "Exact change unavailable. Move coins or adjust the cart."
+        "OVERLOAD":
+            return "%s would be %d g over (%d / %d g). Repack first." % [
+                display_name(owner),plan.lightest_g-plan.limit_g,plan.lightest_g,plan.limit_g]
+    return "Cannot verify the purses or load."
+
+
 func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary) -> Dictionary:
     if not permitted(owner) or selected_owner != owner:
         return {"error":"Select an eligible carrier."}
     var gear = _session.inventory_for(owner)
     var market = _state.market
+    var person: Dictionary = market.traders.get(trader,{})
     var before := load_details(owner)
-    if before.is_empty() or not coins(owner).has("gold"):
-        return {"error":"Cannot verify this load."}
-    var simulated := Market.new()
-    simulated.traders = market.traders.duplicate(true)
-    simulated.protected_items = market.protected_items.duplicate(true)
-    simulated.gold = coins(owner).gold
-    var next_bags: Dictionary = gear.bags.duplicate(true)
-    var q := simulated.quote(trader, _state.story, next_bags, buy, sell)
+    var wallet := coins(owner)
+    if before.is_empty() or not Payment.valid(Payment.counts(wallet)):
+        return {"error":"Cannot verify this load or purse."}
+    if not person.get("stock") is Dictionary or not Payment.valid(Payment.counts(person)):
+        return {"error":"Cannot verify merchant stock or funds."}
+    for id in person.stock:
+        if not _valid_count(person.stock[id]):
+            return {"error":"Invalid stock count."}
+    var q: Dictionary = market.cart_quote(trader,_state.story,gear.bags,buy,sell)
     if q.error != "":
         return q
-    var error := simulated.exchange(trader, _state.story, next_bags, buy, sell)
-    if error != "":
-        return {"error":error}
-    for id in sell:
-        if next_bags.get(id, 0) == 0:
-            next_bags.erase(id)
-    var next_cash := coins(owner).duplicate()
-    next_cash.gold = simulated.gold
-    var after := _measure(owner, next_bags, next_cash)
-    if after.is_empty() or (after.excess_g > 0 and (not buy.is_empty() or after.load_g > before.load_g)):
-        return {"error":"Make room before trading."}
+    var bags: Dictionary = gear.bags.duplicate()
+    var stock: Dictionary = person.stock.duplicate()
+    q.cost_cp = 0
+    q.credit_cp = 0
+    q.units_cp = {}
+    q.masses_g = {}
+    for id in buy.keys()+sell.keys():
+        var buying := buy.has(id)
+        var unit := unit_price_cp(trader,id,buying)
+        var grams := mass_of(id)
+        if unit <= 0 or unit > 100000000 or grams < 1:
+            return {"error":"Unavailable price or weight."}
+        q.units_cp[id] = unit
+        q.masses_g[id] = grams
+        var delta: int = buy.get(id,0)-sell.get(id,0)
+        bags[id] = bags.get(id,0)+delta
+        stock[id] = stock.get(id,0)-delta
+        if not _valid_count(bags[id]) or not _valid_count(stock[id]):
+            return {"error":"Invalid projected quantity."}
+        if bags[id] == 0:
+            bags.erase(id)
+        if stock[id] == 0:
+            stock.erase(id)
+        if buying:
+            q.cost_cp += unit*delta
+        else:
+            q.credit_cp -= unit*delta
+    q.net_cp = q.cost_cp-q.credit_cp
+    var goods := _measure(owner,bags,wallet)
+    if goods.is_empty():
+        return {"error":"Unknown item weight."}
+    var a := Payment.counts(wallet)
+    var b := Payment.counts(person)
+    var plan := Payment.plan(a,b,q.cost_cp,q.credit_cp,before.load_g,
+        goods.load_g-before.load_g,before.limit_g)
+    q.merge(plan,true)
+    if plan.status != "OK":
+        q.error = _reason(plan,trader,owner)
+        return q
+    var cash := wallet.duplicate()
+    for i in 3:
+        if plan.carrier_after[i]+plan.merchant_after[i] != a[i]+b[i]:
+            return {"error":"Coin counts changed."}
+        cash[Payment.NAMES[i]] = plan.carrier_after[i]
+    var after := _measure(owner,bags,cash)
+    if after.is_empty() or after.excess_g > 0 or after.load_g != plan.after_g or \
+            Payment.value(a)-Payment.value(plan.carrier_after) != q.net_cp:
+        return {"error":"Cannot reconcile the final load or payment."}
     return {"trader":trader, "owner":owner, "buy":buy.duplicate(), "sell":sell.duplicate(),
         "revision":_revision, "store":gear.get_instance_id(), "market":market.get_instance_id(),
-        "previous":market.traders[trader].duplicate(true), "protected":market.protected_items.duplicate(),
+        "previous":person.duplicate(true), "protected":market.protected_items.duplicate(true),
         "equipment":gear.equipment.duplicate(true), "food":gear.provisions.duplicate(true),
-        "before":before, "after":after, "bags":next_bags, "cash":next_cash,
-        "merchant":simulated.traders[trader], "quote":q, "error":""}
+        "original_purse":a,"original_bag":gear.bags.duplicate(),"before":before,
+        "after":after,"bags":bags,"cash":cash,"stock":stock,"quote":q,"error":""}
 
 
 func quote(trader: String, owner: String, buy: Dictionary, sell: Dictionary) -> Dictionary:
     _pending.clear()
-    var deal := _proposal(trader, owner, buy, sell)
+    var deal := _proposal(trader,owner,buy,sell)
     if deal.error != "":
-        return {"error":deal.error, "token":"", "net":deal.get("net",0),
-            "credit":deal.get("credit",0), "cost":deal.get("cost",0)}
+        deal.merge({"token":"","net":0,"credit":0,"cost":0,"cost_cp":0,"credit_cp":0,"net_cp":0})
+        return deal
     _serial += 1
     var token := "%d/%d" % [get_instance_id(), _serial]
     _pending[token] = deal
-    var result: Dictionary = deal.quote.duplicate()
+    var result: Dictionary = deal.quote.duplicate(true)
     result.token = token
     result.load_g = deal.after.load_g
     return result
 
 
+func cancel_quote(token: String) -> void:
+    _pending.erase(token)
+
+
 func exchange(trader: String, owner: String, buy: Dictionary, sell: Dictionary, token: String) -> String:
-    if not _pending.has(token):
+    if _committing or not _pending.has(token):
         return "Review the offer again."
+    _committing = true
     var original: Dictionary = _pending[token]
     _pending.clear()
-    var deal := _proposal(trader, owner, buy, sell)
+    var deal := _proposal(trader,owner,buy,sell)
     if deal != original:
+        _committing = false
         return "The offer changed. Review it again."
-    _session.inventory_for(owner).bags.assign(deal.bags)
-    coins(owner).assign(deal.cash)
-    _state.market.traders[trader].assign(deal.merchant)
+    var bags: Dictionary = _session.inventory_for(owner).bags
+    var wallet := coins(owner)
+    var till: Dictionary = _state.market.traders[trader]
+    if bags.is_read_only() or wallet.is_read_only() or till.is_read_only() or till.stock.is_read_only():
+        _committing = false
+        return "One store is locked. No trade made."
+    # Only validated native dictionary writes, with no yields or callbacks.
+    bags.assign(deal.bags)
+    wallet.assign(deal.cash)
+    till.stock.assign(deal.stock)
+    for i in 3:
+        till[Payment.NAMES[i]] = deal.quote.merchant_after[i]
     invalidate()
+    trade_completed.emit(trader,owner)
+    _committing = false
     return ""
 
 
@@ -267,6 +344,8 @@ func treasury() -> Dictionary:
         if not present(id):
             continue
         var wallet := coins(id)
+        if not Payment.valid(Payment.counts(wallet)):
+            return {}
         for denomination in total:
             total[denomination] += wallet.get(denomination, 0)
     return total
@@ -275,6 +354,8 @@ func treasury() -> Dictionary:
 func treasury_value_copper() -> int:
     # A denomination-independent display value, never a settlement operation.
     var totals := treasury()
+    if totals.is_empty():
+        return -1
     return totals.gold * 10000 + totals.silver * 100 + totals.copper
 
 
