@@ -6,6 +6,15 @@ on:
       - main
       - godot-*
     paths:
+      - "index.html"
+      - "history/**"
+      - "releases/**"
+      - "[Ii][Nn][Dd][Ee][Xx].[Hh][Tt][Mm][Ll]"
+      - "[Ii][Nn][Dd][Ee][Xx].[Hh][Tt][Mm][Ll]/**"
+      - "[Hh][Ii][Ss][Tt][Oo][Rr][Yy]"
+      - "[Hh][Ii][Ss][Tt][Oo][Rr][Yy]/**"
+      - "[Rr][Ee][Ll][Ee][Aa][Ss][Ee][Ss]"
+      - "[Rr][Ee][Ll][Ee][Aa][Ss][Ee][Ss]/**"
       - "godot/**"
       - "tools/cinematics/**"
       - ".github/workflows/godot-windows.yml"
@@ -31,6 +40,17 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify frozen browser v0.13 against pinned main snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reviewed main snapshot. Never trust the current tip as the reference.
+          frozen=0227a38e7a78fe2e3a103d3ca4c53742fe321d10
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$frozen"
+          # Compare committed trees, including file modes and Windows case aliases.
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code --name-status --no-renames "$frozen" HEAD -- \
+            ':(top,icase,literal)index.html' ':(top,icase,literal)history' ':(top,icase,literal)releases'
 
       - name: Set up Godot and Windows export templates
         shell: bash
