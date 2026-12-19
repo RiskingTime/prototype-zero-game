@@ -6,6 +6,9 @@ on:
       - main
       - godot-*
     paths:
+      - "index.html"
+      - "history/**"
+      - "releases/**"
       - "godot/**"
       - "tools/cinematics/**"
       - ".github/workflows/godot-windows.yml"
@@ -31,6 +34,20 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify frozen browser v0.13 against main
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # On a push to main, compare with main before the push.
+          baseline=refs/heads/main
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            baseline="$BEFORE_SHA"
+          fi
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$baseline"
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code --name-status --no-renames FETCH_HEAD HEAD -- index.html history releases
 
       - name: Set up Godot and Windows export templates
         shell: bash
