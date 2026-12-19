@@ -162,7 +162,8 @@ func encounter_request() -> Dictionary:
     var loads := {}
     var refs := {}
     var actors: Dictionary = _state.roster.snapshot().members
-    var revision: int = _state.packing._revision
+    # Combat events share the expedition revision. Equipment can change at the stream.
+    var revision: int = active.revision
     for id in active.party:
         var actor: Dictionary = actors[id]
         # WS-10 fresh party only. Never backfill partial casualty records.
@@ -176,8 +177,16 @@ func encounter_request() -> Dictionary:
     var request := {"encounter_id":Ford.ENCOUNTER,"campaign_id":active.campaign_id,
         "expedition_id":_expedition,"event_id":_token,"day":active.day,"route":"oak",
         "member_ids":active.party,"actors":actors,"loadout_refs":refs,
-        "revision":revision,"seed":_state.dice_seed,"wolves_seen":_wolves_seen,
+        "revision":revision,"packing_revision":_state.packing._revision,"seed":_state.dice_seed,"wolves_seen":_wolves_seen,
         "stream_choice":_state.character_class(_state.character),"gift":_state.gift.snapshot(),
         "agreement":active.agreement,"watch_due":_state.questing_day.snapshot().watch_due,
         "character":_state.character.duplicate(true),"loads":loads}
     return request if Ford.valid_entry(request,active) else {}
+
+
+func begin_battle(entry: Dictionary) -> bool:
+    if entry.is_empty() or entry != encounter_request():
+        return false
+    _phase = "battle"
+    _token = ""
+    return true
