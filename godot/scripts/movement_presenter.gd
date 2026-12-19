@@ -284,11 +284,21 @@ func clip_sample() -> Dictionary:
         var step_px := _motion.stride_px / 32.0
         var k := floori(_projected / step_px + 0.5)
         pose.sample = (k + _launch_sample) % 32
-        pose.registration_px = k * step_px - _projected
+        # Leave room for the normalized screen vector's float32 error.
+        var limit_px := 0.9375 if _motion.gait == &"walk" else 1.49999
+        pose.registration_px = clampf(k * step_px - _projected, -limit_px, limit_px)
         var at := _projected
         if _motion.gait == &"walk" and k % 16 < 4:
             at = maxf(0.0, (k - k % 16 - 0.5) * step_px - 0.0001)
+        # Running contacts span twelve samples, then four in flight.
+        # Choose the facing at the centre of stance once per plant.
+        # A turn inside the stance cannot move a fixed toe to a new clip.
+        if _motion.gait == &"run" and pose.sample % 16 < 12:
+            var centre: float = k - int(pose.sample) % 16 + 5.5
+            at = clampf(centre * step_px, 0.0, _motion.lengths[-1])
         var part := _segment
+        while part + 2 < _display_path.size() and at >= _motion.lengths[part+1]:
+            part += 1
         while part > 0 and at < _motion.lengths[part]:
             part -= 1
         var delta := _display_path[part + 1] - _display_path[part]
@@ -296,6 +306,10 @@ func clip_sample() -> Dictionary:
         pose["session"] = _record.battle_session
         pose["serial"] = _record.serial
         pose["screen"] = Vector2(delta.dot(basis.x), -delta.dot(basis.y))
+        if _motion.gait == &"run":
+            pose["support_screen"] = pose.screen
+            var tangent := _display_path[_segment+1] - _display_path[_segment]
+            pose.screen = Vector2(tangent.dot(basis.x), -tangent.dot(basis.y))
         pose["pivot_wait"] = part != _segment
     pose["gait"] = _motion.gait
     pose["heading"] = _motion.headings[_segment]

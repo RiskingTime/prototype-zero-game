@@ -1,6 +1,9 @@
 extends RefCounted
 # External diagnostic bank. Install after scene.new_battle(4), before playback.
 var layers := {}
+var samples := {}
+var directions := {}
+var axes := {}
 var previous := {}
 var session := []
 var texture: ImageTexture
@@ -53,6 +56,9 @@ static func install(scene, folder: String) -> bool:
                                 frame[foot+"_foot_px"]=xy
                                 frame.contact_foot = foot if frame.contact_foot=="none" else "both"
                     frames.append(frame)
+                bank.limb_provider.samples[key] = frames
+                bank.limb_provider.directions[heading] = i
+                bank.limb_provider.axes[heading] = axis.normalized()
                 var stride := 60.0 if gait=="walk" else 96.0
                 var screen := axis.normalized()
                 var world: float = stride * Vector2(screen.x,screen.y*2).length()/scene.PIXELS_PER_UNIT
@@ -89,9 +95,30 @@ func apply(actor: String, sprite: Sprite3D, camera: Camera3D, pose: Dictionary, 
     var near := "left" if meta.face>4 and meta.face<12 else "right"
     meta["leg_shift_px"]={}
     meta["pivot_wait"]=pose.pivot_wait
+    meta["leg_sources"] = {}
+    meta["body_tracks"] = meta.tracks.duplicate(true)
+    var support_key: String = meta.bank_key
+    if pose.has("support_screen") and meta.contact_foot != "none":
+        var best := -INF
+        for heading in axes:
+            var score: float = axes[heading].dot(pose.support_screen)
+            if score > best:
+                best = score
+                support_key = ("Knight" if actor == "K" else "Archer") + "Run" + str(directions[heading])
     for part in [("right" if near=="left" else "left"),near,"body"]:
-        var source: Image=layers[meta.bank_key][part].get_region(rect)
+        var key: String = support_key if meta.contact_foot == part else meta.bank_key
+        var source: Image=layers[key][part].get_region(rect)
+        if key != meta.bank_key:
+            var sample: Dictionary = samples[key][k]
+            meta.joints[part] = sample.joints[part].duplicate(true)
+            for point in ["heel","toe"]:
+                var marker: String = part+"_"+point
+                meta.tracks[marker] = sample.tracks[marker].duplicate(true)
+                if sample.tracks[marker].ground_contact:
+                    meta.support_points[marker] = sample.tracks[marker].xy
+                    meta[part+"_foot_px"] = sample.tracks[marker].xy
         if part!="body":
+            meta.leg_sources[part] = key
             var shift := pin(part,root,meta)
             meta.leg_shift_px[part]=shift
             if not shift.is_zero_approx():
