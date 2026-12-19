@@ -28,7 +28,7 @@ const FROZEN := {
 	"res://tests/movement_parity_acceptance_test.gd": "a8b113a7e8a1bcfebd83e9abafc15d89acc8c3094ff6d1ce0f37fb796c1efa4f",
 	"res://tests/movement_presentation_acceptance_test.gd": "afbfb069d58fd604b6a0574ff5f99d1007603d37c9df700efc018b8c9f4d9fcc",
 	"res://tests/movement_phase_b_interface_acceptance_test.gd": "a4dd9132be52feb807e517b758ef4a30ca1c1f72961ed8bf047bf71c57f7daaf",
-	"res://tests/empty_start_acceptance_test.gd": "7bb0b02cd38aa08df621cdf2f3e550cc5a623a8ce77908e19818665ed897dca4",
+	"res://tests/empty_start_acceptance_test.gd": "08d61c44dc7e7dd796133eac9677a94b8ac3d5553e10a124267958712016d60e",  # Stage 30B reviewer amendment
 }
 const EQUIPMENT_KEYS := ["mainHand", "offHand", "armor", "helm", "helmet_visible", "body", "carry", "shield"]
 const NEW_SNAPSHOT_KEYS := ["record_cost", "gait", "frames_per_cycle", "stride_native_px",
