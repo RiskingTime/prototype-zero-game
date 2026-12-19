@@ -372,11 +372,12 @@ func live_route() -> void:
     await press("Settings")
     if not await arrive(CREATOR): return
     expect(state.story.read(DONE) and State.inventory == bag,"Settings keeps campaign")
+    # Stage 30B decision 1 (James, 19 Dec 2026; reviewer amendment): Continue after confirmation
+    # returns to Camp without the rescue film or the completed introduction.
     await press("Begin")
-    if not await arrive(FILM): return
-    await press("Skip")
     if not await arrive(CAMP): return
-    expect(visits == [TITLE,CREATOR,FILM,CAMP],"Completed introduction skipped on Settings")
+    expect(visits == [TITLE,CREATOR,CAMP],"Completed introduction and rescue film skipped on Settings Continue " + str(visits))
+    expect(State.character == saved and State.inventory == bag and state.story.read(DONE),"Continue keeps the campaign")
     State.start_new_game()
     expect(not state.story.read(DONE) and state.story.read(MEMORY) == "unresolved","Fresh campaign")
 

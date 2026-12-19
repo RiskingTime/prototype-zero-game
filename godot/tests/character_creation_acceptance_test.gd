@@ -340,12 +340,15 @@ func ac6_settings_shortcut_and_cancel() -> void:
     await click(c.option_button("ancestry", "Elf"))
     await key(KEY_ESCAPE)
     check(await wait_for_scene(OPENING), "Esc returns to the opening screen")
-    check(GameState.character == record and GameState.draft.get("ancestry") == "Elf",
-        "Esc keeps the record and the unfinished choice")
+    check(GameState.character == record, "Esc keeps the confirmed record")
     await click(current_scene.find_child("Settings", true, false))
     check(await wait_for_scene(CREATOR), "Settings reopens the creator")
-    check(current_scene.draft().get("ancestry") == "Elf"
-        and pressed(current_scene, "ancestry") == ["Elf"], "The unfinished choice is still selected")
+    # Stage 30B decision 2 (James, 19 Dec): after confirmation every Settings visit starts from the
+    # confirmed character; the abandoned Elf preview is discarded.
+    check(current_scene.draft().get("ancestry") == record["ancestry"]
+        and pressed(current_scene, "ancestry") == [record["ancestry"]]
+        and current_scene.begin_button().text == "Continue",
+        "Settings re-entry starts from the confirmed character, not the abandoned preview")
     completed += 1
 
 
@@ -384,10 +387,19 @@ func ac7_layout_and_window_sizes() -> void:
         await click(creator.hair_button(10), true)
         check(creator.draft()["hair_slot"] == 10, "Click chooses hairstyle 10 at %s" % window)
     var begin: Button = current_scene.begin_button()
+    var confirmed: Dictionary = GameState.character.duplicate(true)
     await click(begin, true)
-    await skip_film(FOUND, "window_click")
-    # Stage 21A: this session finished the evening by the fire in AC6, so it is not repeated.
-    check(await wait_for_scene(CAMP), "Begin clicked at the reference size")
+    # Stage 30B decision 1 (James, 19 Dec): Continue after confirmation returns to the campaign
+    # without replaying Where They Found You (or the evening by the fire).
+    var direct := true
+    for i in 120:
+        if current_scene != null and current_scene.scene_file_path in [CINEMATIC, DIALOGUE]:
+            direct = false
+        if current_scene != null and current_scene.scene_file_path == CAMP and current_scene.is_node_ready():
+            break
+        await process_frame
+    check(direct and await wait_for_scene(CAMP), "Continue clicked at the reference size returns to Camp without the film")
+    check(GameState.character == confirmed, "Continue keeps the confirmed identity")
     var camp = current_scene
     await process_frame
     check_layout(camp, "camp")

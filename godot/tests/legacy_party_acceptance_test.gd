@@ -65,7 +65,7 @@ const FROZEN := {
     "causeway_stability_suite.gd": "db164ee9709e3bfe266a2fd54dc1eab89235ab992baedc8c7add6f892746e717",
     "empty_campaign_start_test.gd": "dda5e09b2e681cf6e92e307be1f898893c925799c7da35a122d30d33a39e59b7",  # Stage 30B reviewer amendment (Simple Robe start)
     "empty_start_acceptance_test.gd": "08d61c44dc7e7dd796133eac9677a94b8ac3d5553e10a124267958712016d60e",  # Stage 30B reviewer amendment (Simple Robe start)
-    "character_creation_acceptance_test.gd": "2439f045a790d390ef2eb63f86e862858dacfcb0e9aac522b63f5a9a52d490bf",  # Stage 30B reviewer amendment (Simple Robe start)
+    "character_creation_acceptance_test.gd": "1c7ea3f6a7cc27e85e8cf42b9b92c659476b1e241602b97cd0a738e41189c948",  # Stage 30B reviewer amendment (Simple Robe start; Settings decisions)
     "profile_inventory_acceptance_test.gd": "26d9b59ca694e706986a427ad6b77c9bae8967a415a3520761499332f1f94ffc",  # Stage 30B reviewer amendment (Simple Robe start)
     "character_sheet_test.gd": "861674015310b39dc0f5802159a61f96379d23d56afeecc7c274009892cb4158",
     "trading_acceptance_test.gd": "74969f4d2f9c6ab80c22de3d42eb14b13a6ce9f13e350dbf2186821c3004c70a",

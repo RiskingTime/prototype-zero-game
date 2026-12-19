@@ -4,10 +4,10 @@ extends Control
 # from the selected design (Unknown-v2.svg over bedside-v2.png). The protagonist was found in
 # the forest and remembers nothing, so the only choices are gender, ancestry and hairstyle.
 # There is no name, class, score, skin, separate beard or extra page. Portraits come from the
-# data-driven registry (portrait_registry.gd): five styles per ancestry and gender today, room
-# for ten. Begin records the identity once and plays Where They Found You (Stage 20), then the
-# first evening by the fire (MG01, Stage 21A) before Camp. Esc or the controller's cancel button
-# returns to the opening screen and keeps the choices.
+# data-driven registry (portrait_registry.gd): ten styles per ancestry and gender.
+# Begin records the identity once and plays Where They Found You (Stage 20), then the
+# first evening by the fire (MG01, Stage 21A) before Camp. Continue returns directly to Camp.
+# Cancel preserves only unfinished creation drafts.
 
 const GameState = preload("res://scripts/game_state.gd")
 const Options = preload("res://scripts/character_options.gd")
@@ -47,6 +47,9 @@ var _begun := false
 
 
 func _ready() -> void:
+    # A confirmed preview is disposable. An unfinished first character is still editable.
+    if not GameState.character.is_empty():
+        GameState.draft = {}
     var choice := GameState.ensure_draft()
     _normalise(choice)
     _build()
@@ -148,12 +151,16 @@ func _begin_pressed() -> void:
         return
     _begun = true
     _begin.disabled = true
+    var confirmed := not GameState.character.is_empty()
     if GameState.finish_draft().is_empty():
         _begun = false
         _refresh()
         return
-    # Stage 21A: after the film, the first evening by the fire (MG01) unless this session has
-    # already finished it; Settings reaches here too, so a finished introduction is not repeated.
+    if confirmed:
+        get_tree().change_scene_to_file(CAMP)
+        return
+
+    # Only first confirmation starts the rescue film and queues the introduction.
     var next := CAMP
     if Dialogue.should_play(INTRODUCTION):
         Dialogue.request(INTRODUCTION, {"camp": CAMP})
@@ -164,6 +171,8 @@ func _begin_pressed() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("ui_cancel") and not _begun:
         get_viewport().set_input_as_handled()
+        if not GameState.character.is_empty():
+            GameState.draft = {}
         get_tree().change_scene_to_file(OPENING)
 
 
