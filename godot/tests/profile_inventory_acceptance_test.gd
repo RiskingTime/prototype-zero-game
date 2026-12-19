@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
 const Supplies = preload("res://tests/support/sample_supplies.gd")
 
 # Stage 24 acceptance (reviewer-authored, Claude, 13 Dec 2026): Character Profile A and Inventory.
@@ -281,7 +283,8 @@ func gear_const(key: String):
 # Everything a sheet must not change merely by being looked at.
 func snapshot(board = null) -> String:
     var parts := PackedStringArray([JSON.stringify(State.inventory.bags), JSON.stringify(State.inventory.equipment),
-        JSON.stringify(State.inventory.prepared)])
+        JSON.stringify(State.inventory.prepared), JSON.stringify(Legacy.inventory.bags),
+        JSON.stringify(Legacy.inventory.equipment), JSON.stringify(Legacy.inventory.prepared)])
     if board != null and is_instance_valid(board):
         var b = board.battle
         parts.append("round %d active %s outcome %s log %d" % [b.round_number, b.active.id if b.active else "", b.outcome, b.log.size()])
@@ -460,7 +463,7 @@ func no_demo_items(sheet, where: String) -> void:
     for name in DEMO:
         if name in texts(page_of(sheet)):
             bad.append(name)
-    for id in State.inventory.bags:
+    for id in State.inventory.bags.keys() + Legacy.inventory.bags.keys():
         if not Gear.ITEMS.data.has(id):
             bad.append(id)
     check(bad.is_empty(), where + ": no demonstration garments, scrolls or unknown items " + str(bad))
@@ -759,7 +762,7 @@ func statuses(board) -> void:
 
 func equipment() -> void:
     State.start_new_game()
-    Supplies.stock_bag()
+    Legacy.inventory.bags = Supplies.GOODS.duplicate()
     var board = await new_board()
     var cleric = board.battle.unit("C")
     var sheet = await open_member(board, "C")
@@ -772,7 +775,7 @@ func equipment() -> void:
         var b = slot_named(sheet, title)
         check(b != null and b.disabled, "Cleric %s slot is empty" % title)
     # A sparse eight-slot dictionary, as Godot stored it before Stage 24, still opens.
-    State.inventory.equipment["A"] = {"mainHand": "longbow", "armor": "leatherArmor"}
+    Legacy.inventory.equipment["A"] = {"mainHand": "longbow", "armor": "leatherArmor"}
     no_demo_items(sheet, "Cleric Inventory")
     await filters_and_sorting(sheet)
     await holy_staff(board, sheet, cleric)
@@ -801,8 +804,8 @@ func filters_and_sorting(sheet) -> void:
     for name in FILTERS:
         await press_named(sheet, "Filter" + name)
         var expected := []
-        for id in State.inventory.bags:
-            if State.inventory.bags[id] > 0 and Gear.ITEMS.data.has(id) and (name == "All" or Gear.ITEMS.data[id].category == name.to_lower()):
+        for id in Legacy.inventory.bags:
+            if Legacy.inventory.bags[id] > 0 and Gear.ITEMS.data.has(id) and (name == "All" or Gear.ITEMS.data[id].category == name.to_lower()):
                 expected.append(id)
         if name in ["All", "Spells"]:
             expected.append_array(Gear.SPELLBOOK[job])
@@ -895,10 +898,10 @@ func holy_staff(board, sheet, cleric) -> void:
         await frames(2)
     check(live(first(page_of(sheet), "ApplyItem")), "The Holy Staff can be equipped")
     await press_named(sheet, "ApplyItem")
-    var bags: Dictionary = State.inventory.bags
+    var bags: Dictionary = Legacy.inventory.bags
     check(bags.get("blessedMace", 0) == 1 and bags.get("roundShield", 0) == 2 and bags.get("holyStaff", 0) == 0,
         "Mace and shield return; the Round Shield count becomes 2: %s" % str([bags.get("blessedMace"), bags.get("roundShield"), bags.get("holyStaff")]))
-    var gear: Dictionary = State.inventory.equipment["C"]
+    var gear: Dictionary = Legacy.inventory.equipment["C"]
     check(gear.get("mainHand", "") == "holyStaff" and gear.get("offHand", "") == "", "Holy Staff in Main Hand, Off Hand empty")
     var weapon: Dictionary = cleric.weapon
     check(weapon.get("name") == "Holy Staff" and weapon.get("range") == 6 and weapon.get("ap") == 2 and weapon.get("stat") == "wis"
@@ -918,7 +921,7 @@ func holy_staff(board, sheet, cleric) -> void:
     await frames(2)
     sheet.equip_selected()
     await frames(2)
-    check(State.inventory.bags.get("holyStaff", 0) == 0 and State.inventory.equipment["C"].get("mainHand") == "holyStaff",
+    check(Legacy.inventory.bags.get("holyStaff", 0) == 0 and Legacy.inventory.equipment["C"].get("mainHand") == "holyStaff",
         "A depleted item cannot be equipped again")
     await press_named(sheet, "Profile")
     check(tile(sheet, "Attack").get("value", "") == "+7" and tile(sheet, "AC").get("value", "") == "+2", "Profile shows Attack +7 and AC +2")
@@ -926,14 +929,14 @@ func holy_staff(board, sheet, cleric) -> void:
     check(battle.action(cleric, battle.actions_for(cleric)[0]).get("name") == "Holy Staff", "Combat actions use the Holy Staff")
     await press_named(sheet, "Inventory")
     await press(slot_named(sheet, "Main Hand"), "Main Hand slot (unequip)")
-    check(State.inventory.equipment["C"].get("mainHand", "") == "" and State.inventory.bags.get("holyStaff", 0) == 1,
+    check(Legacy.inventory.equipment["C"].get("mainHand", "") == "" and Legacy.inventory.bags.get("holyStaff", 0) == 1,
         "Unequipping returns the staff to the party")
     check(cleric.weapon.get("name") != "Holy Staff" and battle.action(cleric, battle.actions_for(cleric)[0]).get("name") != "Holy Staff",
         "Unequipping updates combat immediately")
     check(slot_named(sheet, "Main Hand") != null and slot_named(sheet, "Main Hand").disabled, "The Main Hand slot reads empty")
-    State.inventory.equip("C", "Cleric", "blessedMace")
-    State.inventory.equip("C", "Cleric", "roundShield")
-    State.inventory.apply_to(cleric)
+    Legacy.inventory.equip("C", "Cleric", "blessedMace")
+    Legacy.inventory.equip("C", "Cleric", "roundShield")
+    Legacy.inventory.apply_to(cleric)
     sheet.render()
     await frames(3)
 
@@ -942,7 +945,7 @@ func consumables(board, sheet, cleric) -> void:
     var battle = board.battle
     var ap: int = cleric.ap
     var active = battle.active
-    var potions := func(): return State.inventory.bags.get("healingPotion", 0)
+    var potions := func(): return Legacy.inventory.bags.get("healingPotion", 0)
     var start: int = potions.call()
     for case in [[9, 6], [2, 2]]:
         cleric.hp = cleric.max_hp - case[0]
@@ -963,7 +966,7 @@ func consumables(board, sheet, cleric) -> void:
     await press_named(sheet, "Item_healingPotion")
     check(not visible_reason(sheet).is_empty() and cleric.hp == 0 and potions.call() == start, "A defeated hero cannot drink a potion")
     cleric.hp = cleric.max_hp - 5
-    State.inventory.bags["healingPotion"] = 0
+    Legacy.inventory.bags["healingPotion"] = 0
     await press_named(sheet, "FilterAll")
     await press_named(sheet, "FilterConsumables")
     check(not "healingPotion" in item_ids(sheet) and not texts(first(page_of(sheet), "Items")).is_empty(),
@@ -972,7 +975,7 @@ func consumables(board, sheet, cleric) -> void:
     await frames(2)
     check(cleric.hp == cleric.max_hp - 5 and potions.call() == 0, "No potion can be used from an empty supply")
     cleric.hp = hp
-    State.inventory.bags["healingPotion"] = start
+    Legacy.inventory.bags["healingPotion"] = start
 
 
 # --- AC11 Prepared spells ---------------------------------------------------------------------------------
@@ -990,12 +993,12 @@ func spells() -> void:
         names.append(slot.text.strip_edges() if slot is Button else "")
     check(names == ["Arcane Dart", "Arcane Bolt", "Force Push", "Slow"], "The Wizard's four prepared spells fill four slots: " + str(names))
     for i in 4:
-        var first_spell: String = State.inventory.prepared["W"][0] if State.inventory.prepared.get("W", []).size() > 0 else ""
+        var first_spell: String = Legacy.inventory.prepared["W"][0] if Legacy.inventory.prepared.get("W", []).size() > 0 else ""
         await press_named(sheet, "Spell0")
-        check(not first_spell in State.inventory.prepared["W"] and not battle.actions_for(wizard).has(first_spell),
+        check(not first_spell in Legacy.inventory.prepared["W"] and not battle.actions_for(wizard).has(first_spell),
             "Selecting a prepared spell removes %s from the slots and combat" % first_spell)
         check(not sheet.inventory_page, "Removing a spell stays on Profile")
-    check(State.inventory.prepared["W"].is_empty() and battle.actions_for(wizard).has("basic")
+    check(Legacy.inventory.prepared["W"].is_empty() and battle.actions_for(wizard).has("basic")
         and battle.action(wizard, "basic").get("name") == "Arcane Staff", "With no spells the Wizard falls back to the Arcane Staff")
     await press_named(sheet, "Spell0")
     check(sheet.inventory_page and sheet.category == "Spells", "An empty slot opens Inventory filtered to Spells")
@@ -1008,12 +1011,12 @@ func spells() -> void:
     check(listed == known, "The Spells filter lists the Wizard's spells: " + str(listed))
     await press_named(sheet, "Item_arcane_dart")
     await press_named(sheet, "ApplyItem")
-    check(State.inventory.prepared["W"] == ["arcane_dart"] and battle.actions_for(wizard).has("arcane_dart")
+    check(Legacy.inventory.prepared["W"] == ["arcane_dart"] and battle.actions_for(wizard).has("arcane_dart")
         and not battle.actions_for(wizard).has("basic"), "Preparing Arcane Dart updates combat immediately")
     sheet.toggle_spell("arcane_dart")
     sheet.toggle_spell("arcane_dart")
     await frames(2)
-    var prepared: Array = State.inventory.prepared["W"]
+    var prepared: Array = Legacy.inventory.prepared["W"]
     var unique := {}
     for id in prepared:
         unique[id] = true
@@ -1029,23 +1032,23 @@ func spells() -> void:
     var slot1 = first(page_of(sheet), "Spell1")
     check(slot0 is Button and slot0.text.contains("Healing Light") and slot1 is Button and not slot1.text.contains("Healing Light"),
         "The Cleric shows Healing Light and an empty second slot")
-    var before: Array = State.inventory.prepared["C"].duplicate()
+    var before: Array = Legacy.inventory.prepared["C"].duplicate()
     sheet.toggle_spell("arcane_dart")
     await frames(2)
-    check(State.inventory.prepared["C"] == before and not battle.actions_for(cleric).has("arcane_dart"), "A Cleric cannot prepare a Wizard spell")
+    check(Legacy.inventory.prepared["C"] == before and not battle.actions_for(cleric).has("arcane_dart"), "A Cleric cannot prepare a Wizard spell")
     await press_named(sheet, "Spell0")
-    check(State.inventory.prepared["C"].is_empty() and not battle.actions_for(cleric).has("healing_light"), "Removing Healing Light updates combat")
+    check(Legacy.inventory.prepared["C"].is_empty() and not battle.actions_for(cleric).has("healing_light"), "Removing Healing Light updates combat")
     await press_named(sheet, "Spell1")
     var cleric_spells := item_ids(sheet)
     check(cleric_spells == ["healing_light"], "The Cleric's Spells filter lists only Cleric spells: " + str(cleric_spells))
     await press_named(sheet, "Item_healing_light")
     await press_named(sheet, "ApplyItem")
-    check(State.inventory.prepared["C"] == ["healing_light"] and battle.actions_for(cleric).has("healing_light"), "Healing Light prepared again")
-    for member in State.inventory.prepared:
+    check(Legacy.inventory.prepared["C"] == ["healing_light"] and battle.actions_for(cleric).has("healing_light"), "Healing Light prepared again")
+    for member in Legacy.inventory.prepared:
         var holder = battle.unit(str(member))
         var job: String = str(holder.name) if holder != null else ""
         var capacity: int = gear_const("CAPACITY").get(job, 0) if gear_const("CAPACITY") is Dictionary else 0
-        check(State.inventory.prepared[member].size() <= capacity or capacity == 0 and State.inventory.prepared[member].is_empty(),
+        check(Legacy.inventory.prepared[member].size() <= capacity or capacity == 0 and Legacy.inventory.prepared[member].is_empty(),
             "%s stays within spell capacity" % member)
     board.close_character()
     await frames(3)
@@ -1165,9 +1168,9 @@ func layer_rules() -> void:
 
 func causeway() -> void:
     State.start_new_game()
-    State.inventory.bags["holyStaff"] = 1
+    Legacy.inventory.bags["holyStaff"] = 1
     var board = await new_board()
-    State.inventory.equip("C", "Cleric", "holyStaff")
+    Legacy.inventory.equip("C", "Cleric", "holyStaff")
     await drop(board)
     var field = await new_board(CAUSEWAY)
     var cleric = field.battle.unit("C")

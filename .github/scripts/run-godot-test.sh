@@ -31,6 +31,8 @@ case "$name" in
   encounter_hud_test.gd) marker='ENCOUNTER HUD TEST PASSED' ;;
   encounter_rules_test.gd) marker='ENCOUNTER RULES TEST PASSED' ;;
   encounter_units_test.gd) marker='ENCOUNTER UNITS TEST PASSED' ;;
+  legacy_party_acceptance_test.gd) marker='LEGACY PARTY ACCEPTANCE PASSED' ;;
+  legacy_party_writer_test.gd) marker='LEGACY PARTY WRITER PASSED' ;;
   initiative_cursor_acceptance_test.gd) marker='INITIATIVE CURSOR PASSED' ;;
   movement_parity_acceptance_test.gd) marker='MOVEMENT PARITY PASSED' ;;
   movement_phase_b_checkpoint_acceptance_test.gd) marker='PHASE B CHECKPOINT PASSED' ;;

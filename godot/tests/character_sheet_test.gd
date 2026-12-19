@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
 const Supplies = preload("res://tests/support/sample_supplies.gd")
 
 const State = preload("res://scripts/game_state.gd")
@@ -74,6 +76,7 @@ func run() -> void:
     check(camp.open_destination_name().is_empty() and root.gui_get_focus_owner() == camp.profile_button, "Pad Back restores origin")
     State.character.erase("name")
     camp.queue_free()
+    Legacy.inventory.bags = Supplies.GOODS.duplicate()
     var board = load("res://scenes/encounter.tscn").instantiate()
     board.auto_enemy = false
     root.add_child(board)
@@ -89,41 +92,41 @@ func run() -> void:
     check(sheet.inventory_page and sheet.category == "Spells", "Empty slot goes to Spells")
     sheet.filter_items("All")
     check(not sheet.page.has_node("ApplyItem"), "Selection resets")
-    var before := State.inventory.equipment.duplicate(true)
-    var counts := State.inventory.bags.duplicate()
+    var before := Legacy.inventory.equipment.duplicate(true)
+    var counts := Legacy.inventory.bags.duplicate()
     sheet.choose("greatsword")
     check(sheet.page.get_node("ApplyItem").disabled, "Proficiency restriction")
     sheet.equip_selected()
     sheet.choose("holyStaff")
     var comparison := str(sheet.comparison("holyStaff"))
     check("Attack +1 to +7" in comparison and "AC +3 to +2" in comparison, "Calculated comparison")
-    check(State.inventory.equipment == before and counts == State.inventory.bags and cleric.gear_ac == 3,
+    check(Legacy.inventory.equipment == before and counts == Legacy.inventory.bags and cleric.gear_ac == 3,
         "Blocked item and preview leave both inventories and hero untouched")
     sheet.equip_selected()
     check(cleric.weapon.name == "Holy Staff" and cleric.weapon.range == 6, "weapon updates combat")
-    check(State.inventory.bags.roundShield == 2 and cleric.gear_ac == 2, "two-handed staff stows shield")
+    check(Legacy.inventory.bags.roundShield == 2 and cleric.gear_ac == 2, "two-handed staff stows shield")
     sheet.choose("roundShield")
     check(sheet.page.get_node("ApplyItem").disabled, "Staff blocks a shield")
     sheet.equip_selected()
-    check(State.inventory.bags.roundShield == 2, "Blocked attempt does not spend shield")
+    check(Legacy.inventory.bags.roundShield == 2, "Blocked attempt does not spend shield")
     sheet.switch_page()
     check(sheet._stats(cleric).Attack == 7 and sheet._stats(cleric).AC == 2, "Live totals on Profile")
     sheet.page.get_node("Spell0").pressed.emit()
     check(not board.battle.actions_for(cleric).has("healing_light"), "unprepared spell removed")
     sheet.toggle_spell("healing_light")
     sheet.toggle_spell("arcane_bolt")
-    check(State.inventory.prepared.C == ["healing_light"], "No cross-class preparation")
+    check(Legacy.inventory.prepared.C == ["healing_light"], "No cross-class preparation")
     sheet.use_potion()
     cleric.hp = 0
     sheet.use_potion()
-    check(State.inventory.bags.healingPotion == 3, "No potion for full HP or defeated heroes")
+    check(Legacy.inventory.bags.healingPotion == 3, "No potion for full HP or defeated heroes")
     cleric.hp = cleric.max_hp - 9
     sheet.use_potion()
-    check(cleric.hp == cleric.max_hp - 3 and State.inventory.bags.healingPotion == 2, "potion use")
+    check(cleric.hp == cleric.max_hp - 3 and Legacy.inventory.bags.healingPotion == 2, "potion use")
     board.close_character()
     check(root.gui_get_focus_owner().get_meta("member","") == "C", "Battlefield focus restored")
     check(board.battle.round_number == round_before and board.sheet_panel == null, "resume encounter")
-    check(State.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
+    check(Legacy.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
     var brute = board.battle.unit("S")
     cleric.cell = Vector2i(1,4)
     brute.cell = Vector2i(7,4)
@@ -142,8 +145,8 @@ func run() -> void:
     check(board.battle.unit("C").weapon.name == "Holy Staff", "loadout survives next encounter")
     State.start_new_game()
     board.restart_same_seed()
-    check(State.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
-    check(board.battle.unit("C").weapon.name == "Blessed Mace" and State.inventory.bags.is_empty(),
+    check(Legacy.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
+    check(board.battle.unit("C").weapon.name == "Blessed Mace" and Legacy.inventory.bags.is_empty(),
         "New Game clears supplies and restores the Cleric loadout")
     if failures == 0:
         print("CHARACTER SHEET PASSED: ",checks," checks")
@@ -214,7 +217,7 @@ func check_members(board) -> void:
         sheet.rotate_preview(-2)
         check(sheet.direction == 7,"Reverse wrap")
         sheet._set_preference(2,"helmet")
-        check(State.inventory.appearance[id].helmet == 2, "Member preference")
+        check(Legacy.inventory.appearance[id].helmet == 2, "Member preference")
         check(State.inventory.appearance.created.helmet == 0, "Independent Camp preference")
         for group in sheet.FILTERS:
             sheet.filter_items(group)

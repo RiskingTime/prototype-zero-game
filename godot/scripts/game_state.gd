@@ -30,6 +30,7 @@ static var dice_seed: int = randi()
 
 # New Game: discard any earlier draft, character and story so no choice carries over.
 static func start_new_game() -> void:
+    preload("res://scripts/legacy_battle_state.gd").reset()
     inventory = preload("res://scripts/party_inventory.gd").new()
     market = preload("res://scripts/trade.gd").new()
     draft = Options.default_draft()
