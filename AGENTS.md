@@ -46,19 +46,31 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 ## Review rules
 
 - Review the exact full commit SHA, not the branch name.
-- Any new push to the branch voids the review. The writer reports the new SHA and the reviewer reviews it again.
 - Don't rewrite history (force-push, rebase) on a branch under review.
-- The reviewer checks the change against the approved scope and acceptance criteria, runs the checks independently where possible, and states which checks were run and which weren't.
+- The reviewer checks the change against the approved scope and acceptance criteria at the stage's review level, and states which checks were run and which weren't.
+- CI runs the tests. Include the run link, tested headSha, conclusion and "Run Godot tests" summary table in every report. Claude relies on CI for Light and Standard stages.
+- Any new push voids the review. The writer reports the new SHA. Review the delta from the last reviewed SHA and CI on the new SHA. Repeat the full review only if the delta touches Deep files.
+- Trial merge only when the base moved and both sides changed the same file among `game_state.gd`, `party_inventory.gd`, `character_options.gd`, `encounter_rules.gd`, `encounter_units.gd`, `catalogue.json`, `equipment.json`, `README-PLAYTEST.md` or a workflow.
+- The merging agent verifies every merge and reports the merge SHA and parents, tree equality with the reviewed tree or `git merge-tree` result, passing post-merge CI and unchanged frozen v0.13 files. Claude independently verifies merges only for Deep stages.
+- For flaky tests, use the workflow's `repeat_battlefields` option instead of repeated local runs.
 - Docs-only stages are reviewed against a written checklist.
-- Code stages: the reviewer drafts acceptance tests from the approved acceptance criteria and hands them to the writer. The writer commits them unmodified, and the reviewer confirms that at review.
+- Standard and Deep code stages: the reviewer drafts acceptance tests from the approved acceptance criteria and hands them to the writer. The writer commits them unmodified, and the reviewer confirms that at review.
+
+### Review levels
+
+James sets the review level when approving the stage. The default is Standard.
+
+- **Light** covers content data, UI layout and copy, approved art hookups, docs-only and test-only stages. Claude checks the diff and CI.
+- **Standard** covers gameplay features that leave core state and rules unchanged. Review acceptance tests, code and CI.
+- **Deep** requires full independent verification. It applies to `game_state.gd`, `party_inventory.gd`, the fact store, saves, `encounter_rules.gd`, `character_options.gd`, trading, the narrative runner and validators, the character-generation compiler, CI workflows, the test runner and anything near the frozen v0.13 files.
 
 ## Continuity review
 
-Writers and reviewers independently check continuity during proposals, implementation, content exports and reviews. Trace every reachable path for player and speaker knowledge. Check setups and payoffs, observable consequences, identity, environment and assets against established canon.
+Each stage that changes story, dialogue, characters or art has one continuity owner, ChatGPT unless James names another agent. The owner checks continuity during proposals, implementation, content exports and reviews. Other agents report only findings they notice. Claude or Gemini runs a full sweep before a playtest build or a promotion to main. Trace every reachable path for player and speaker knowledge. Check setups and payoffs, observable consequences, identity, environment and assets against established canon.
 
-Consult the Character and Story Continuity Register, Art Asset Register and Content Production Procedure Manual. The writer updates **Threads and issues** with new findings and records resolutions with supporting evidence. Read-only reviewers report proposed updates to the writer. Verify runtime persistence with a named commit and test. Identify design intent separately.
+Consult the Character and Story Continuity Register, Art Asset Register and Content Production Procedure Manual. The continuity owner updates **Threads and issues** with new findings and records resolutions with supporting evidence. Read-only reviewers report proposed updates to the continuity owner. Verify runtime persistence with a named commit and test. Identify design intent separately.
 
-Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James.
+Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James. A stage that changes no narrative content states 'No narrative content changed.'
 
 ## Reports and handoffs
 
@@ -68,7 +80,7 @@ Every Prototype Zero response and update, whether to James or to the other agent
 - **James's approved work:** the stage and its approved scope, the writer and the reviewer, and which approvals are still pending (for example, merge or release).
 - **Branch**, **full commit SHA** and its parent.
 - **PR** and **CI** links, or "no CI run" with the reason.
-- **Evidence:** checks actually run, with their results, vs. checks not run.
+- **Evidence:** checks actually run, with their results, vs. checks not run. Include the CI run link, the headSha it ran on, its conclusion and the 'Run Godot tests' summary table.
 - **Caveats.**
 - **Open questions** and decisions needed from James.
 - **Action requested** of the receiving agent.
@@ -83,6 +95,7 @@ godot --headless --path godot --editor --import
 timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 ```
 
+- Rerun flaky tests with the workflow's repeat_battlefields option rather than repeated local runs.
 - Test scripts live in `godot/tests/`. They extend `SceneTree`, print a `... PASSED` line and call `quit(0)` on success, and `printerr` a `... FAILED: <reason>` line and call `quit(1)` on failure.
 - Name a new test script with the `_test.gd` suffix to include it in CI automatically.
 - Always run tests with a timeout. On Godot 4.7.2 a script runtime error or a missing `quit()` leaves Godot running instead of exiting.
