@@ -34,6 +34,8 @@ func run() -> void:
         view = day.resolve(view.token,action)
     var receipt: Dictionary = day.confirm(view.token)
     check(receipt.party==Ford.IDS and receipt.day_spent,"committed patrol")
+    for id in Ford.IDS:
+        check(State.roster.member(id).get("capable")== (id!=Ford.Roster.BRACKEN),"explicit rescue capability "+id)
     var original := receipt.duplicate(true)
     State.packing.invalidate()
     check(day.snapshot().active==original,"packing cannot revise departure")
@@ -57,6 +59,12 @@ func stream(journey, receipt: Dictionary) -> void:
         var view: Dictionary = journey.preview()
         check(not journey.resolve(view.token,action).is_empty(),action)
     var entry: Dictionary = journey.encounter_request()
+    var mara: Dictionary = State.roster._people[Ford.Roster.MARA]
+    mara.erase("capable")
+    check(journey.encounter_request().is_empty(),"unknown capability cannot deploy")
+    mara.capable = false
+    check(journey.encounter_request().actors[Ford.Roster.MARA].capable==false,"explicit restriction preserved")
+    mara.capable = true
     check(entry.stream_choice=="Ranger" and entry.character["class"]=="Ranger","applied class")
     check(entry.revision==receipt.revision and entry.packing_revision!=entry.revision,"separate revisions")
     check(entry.packing_revision==State.packing._revision,"live equipment version")

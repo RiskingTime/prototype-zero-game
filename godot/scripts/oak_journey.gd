@@ -166,6 +166,8 @@ func encounter_request() -> Dictionary:
     var revision: int = active.revision
     for id in active.party:
         var actor: Dictionary = actors[id]
+        if not actor.get("capable") is bool or (id == Roster.BRACKEN and actor.capable):
+            return {}
         # WS-10 fresh party only. Never backfill partial casualty records.
         if not actor.has("hp") and not actor.has("normal_max_hp") and not actor.has("effective_max_hp"):
             if active.day != 1 or not actor.get("injuries",[]).is_empty():
