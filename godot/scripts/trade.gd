@@ -30,7 +30,20 @@ const PROFILES := {
     },
 }
 
-var gold := 0
+# The old gold field remains an alias for the lead's physical gold.
+# Detached merchant simulations use their own purse.
+var _purse := {"gold":0}
+var gold: int:
+    get:
+        return _purse.gold
+    set(value):
+        _purse.gold = value
+
+
+func _init(purse: Dictionary = {}) -> void:
+    if not purse.is_empty():
+        _purse = purse
+
 var traders := PROFILES.duplicate(true)
 var protected_items := {}
 

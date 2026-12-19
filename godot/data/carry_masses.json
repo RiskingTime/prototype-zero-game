@@ -1,0 +1,47 @@
+{
+  "equipment_g": {
+    "longsword": 1400,
+    "greatsword": 2800,
+    "warhammer": 3000,
+    "shortsword": 900,
+    "longbow": 1200,
+    "shortbow": 900,
+    "crossbow": 3200,
+    "dagger": 300,
+    "arcaneStaff": 1800,
+    "holyStaff": 1800,
+    "blessedMace": 1500,
+    "kiteShield": 4000,
+    "roundShield": 2500,
+    "plateArmor": 22000,
+    "chainShirt": 9000,
+    "leatherArmor": 4500,
+    "simpleRobe": 800,
+    "robes": 1000,
+    "enchantedRobes": 1000,
+    "sunAmulet": 50,
+    "moonAmulet": 50,
+    "ironHelm": 1600,
+    "fencerGloves": 200,
+    "swiftBoots": 1000,
+    "ironRing": 15,
+    "sageRing": 15,
+    "healingPotion": 250
+  },
+  "future_only_g": {
+    "Club": 900,
+    "Handaxe": 800,
+    "Spear": 1600,
+    "Mace": 1400,
+    "Quarterstaff": 1700
+  },
+  "coins_g": {
+    "copper": 5,
+    "silver": 5,
+    "gold": 5
+  },
+  "trial_portion_g": {
+    "dry_trail": 125,
+    "hound": 125
+  }
+}

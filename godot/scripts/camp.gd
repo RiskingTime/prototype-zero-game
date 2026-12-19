@@ -145,7 +145,10 @@ func open_destination(destination: String) -> bool:
         _destination_panel.move_child(sheet, _back_to_camp.get_index())
         sheet.page_changed.connect(func(inventory: bool):
             _destination_title.text = "Character Inventory" if inventory else "Character Profile")
-        sheet.configure(destination == "Character Inventory")
+        var owner := GameState.packing.selected_owner
+        if not GameState.packing.present(owner):
+            owner = "created"
+        sheet.configure(destination == "Character Inventory", null, null, GameState.roster.inventory_for(owner), owner)
         sheet.attach_back(_back_to_camp)
     profile_button.disabled = true
     if _town_square.visible:
@@ -193,7 +196,7 @@ func _start_trade() -> void:
     _trade = TradeScreen.new()
     add_child(_trade)
     _trade.finished.connect(_end_trade)
-    _trade.configure(id)
+    _trade.configure(id, GameState.packing.selected_owner)
 
 
 func _end_trade() -> void:

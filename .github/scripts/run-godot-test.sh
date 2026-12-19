@@ -34,6 +34,8 @@ case "$name" in
   identity_continuity_writer_test.gd) marker='IDENTITY CONTINUITY PASSED' ;;
   campaign_roster_acceptance_test.gd) marker='CAMPAIGN ROSTER ACCEPTANCE PASSED' ;;
   camp_party_writer_test.gd) marker='CAMP PARTY WRITER PASSED' ;;
+  packing_writer_test.gd) marker='PACKING WRITER PASSED' ;;
+  inventory_capacity_acceptance_test.gd) marker='INVENTORY CAPACITY ACCEPTANCE PASSED' ;;
   settings_mg01_acceptance_test.gd) marker='SETTINGS MG01 ACCEPTANCE PASSED' ;;
   settings_decisions_acceptance_test.gd) marker='SETTINGS DECISIONS ACCEPTANCE PASSED' ;;
   identity_continuity_acceptance_test.gd) marker='IDENTITY CONTINUITY ACCEPTANCE PASSED' ;;

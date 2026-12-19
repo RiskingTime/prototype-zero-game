@@ -13,6 +13,8 @@ var appearance := {}
 const START := {"Knight":["longsword","kiteShield","plateArmor"], "Archer":["longbow","leatherArmor"],
     "Wizard":["arcaneStaff","robes"], "Cleric":["blessedMace","roundShield","chainShirt","sunAmulet"]}
 const SPELLBOOK := {"Wizard":["arcane_dart","arcane_bolt","force_push","slow"], "Cleric":["healing_light"]}
+var purse := {"gold":0, "silver":0, "copper":0}
+var provisions: Array = []
 var bags := {}
 var equipment := {}
 var prepared := {}
@@ -20,6 +22,7 @@ var prepared := {}
 # Legacy boards share one pack. Each expedition companion has a private pack.
 var _owner: String
 var _wearable: bool
+var trial_kit: Array = []
 
 func _init(owner := "", wearable := true) -> void:
     _owner = owner
@@ -49,7 +52,13 @@ func can_wear(member: String, job: String, item: Dictionary) -> bool:
     if not _wearable or not _accepts(member):
         return false
     var allowed: Array = item.allowed
-    return item.slot != null and (job in allowed or allowed.size() == 4) and not (
+    # Allow a companion to put their own trial kit back on, without job or combat grants.
+    var own_kit := false
+    for id in trial_kit:
+        if ITEMS.data[id] == item:
+            own_kit = true
+            break
+    return item.slot != null and (own_kit or job in allowed or allowed.size() == 4) and not (
         item.slot == "offHand" and ITEMS.data.get(equipment[member].get("mainHand",""),{}).get("twoHanded",false))
 
 # Keep the protagonist dressed. Equipping a replacement is a single transaction.

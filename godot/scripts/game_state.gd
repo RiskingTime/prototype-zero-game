@@ -20,7 +20,8 @@ const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 # The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
 static var roster := Roster.new(inventory)
-static var market := preload("res://scripts/trade.gd").new()
+static var market := preload("res://scripts/trade.gd").new(inventory.purse)
+static var packing := preload("res://scripts/campaign_packing.gd").new(roster)
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
 # "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
@@ -36,7 +37,8 @@ static func start_new_game() -> void:
     inventory = preload("res://scripts/party_inventory.gd").new()
     inventory.equipment["created"] = {"clothing":"simpleRobe"}
     roster = Roster.new(inventory)
-    market = preload("res://scripts/trade.gd").new()
+    market = preload("res://scripts/trade.gd").new(inventory.purse)
+    packing = preload("res://scripts/campaign_packing.gd").new(roster)
     draft = Options.default_draft()
     character = {}
     story = Dialogues.new_story()
