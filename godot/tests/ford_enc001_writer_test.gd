@@ -66,7 +66,48 @@ func start_battle() -> Battle:
 func _initialize() -> void:
     call_deferred("_run")
 
+func campaign_loadout() -> void:
+    var f := fixture()
+    var data: Dictionary = f[0]
+    var scores := Battle.Options.starting_scores("Knight")
+    scores.CON = 9
+    scores.STR = 10
+    data.character = {"class":"Knight","attributes":scores}
+    var b := Battle.new()
+    b.queue_rolls([10,1,1,1,1,1,1])
+    check(b.deploy(data,f[1]),"progressed character")
+    settle(b)
+    scores.CON = 1
+    f[1].day_spent = false
+    check(b.unit("created").stats.str == 10 and b.unit("created").initiative == 19,"progression retained")
+    check(b.entry.departure_receipt.day_spent and not data.has("departure_receipt"),"detached receipt")
+    f[1].day_spent = true
+    for bad in [null,{},{"class":"Wizard","attributes":scores},{"class":"Knight","attributes":{}}]:
+        check(not Battle.new().deploy(data.merged({"character":bad},true),f[1]),"invalid record")
+    for bad in [0,-1,11,2.5,"7",true]:
+        scores.CON = bad
+        check(not Battle.new().deploy(data,f[1]),"invalid score")
+    for id in Battle.Items.data:
+        var item: Dictionary = Battle.Items.data[id]
+        if item.get("slot") != "mainHand":
+            continue
+        f = fixture()
+        f[0].stream_choice = item.allowed[0]
+        f[0].actors.created.equipment.mainHand = id
+        b = Battle.new()
+        check(b.deploy(f[0],f[1]),"catalogue "+id)
+        var hero := b.unit("created")
+        var w: Dictionary = hero.weapon
+        check(w.name == item.name and w.stat == item.attackStat and w.type == item.type
+            and w.ap == item.cost and w.range == item.range and w.dice == Vector2i(item.dmg[0],item.dmg[1])
+            and hero.gear_attack == item.get("attackBonus",0),"weapon profile "+id)
+    for bad in ["unknown","roundShield","longbow",null]:
+        f = fixture()
+        f[0].actors.created.equipment = {"mainHand":bad,"offHand":"roundShield"}
+        check(not Battle.new().deploy(f[0],f[1]),"invalid hand")
+
 func _run() -> void:
+    campaign_loadout()
     var f := fixture()
     f[0].actors.created.hp = 0
     check(not Battle.new().deploy(f[0],f[1]),"no zero HP entry")

@@ -29,8 +29,36 @@ static func cell_at(label: String) -> Vector2i:
 static func label_at(cell: Vector2i) -> String:
     return String.chr(65+cell.x)+str(cell.y+1)
 
+static func _campaign_scores(data: Dictionary) -> Dictionary:
+    if not data.has("character"):
+        return Options.starting_scores(data.stream_choice)
+    var record = data.character
+    if not record is Dictionary or record.get("class") != data.stream_choice:
+        return {}
+    var scores = record.get("attributes")
+    if not scores is Dictionary or scores.size() != Options.ATTRIBUTE_ORDER.size():
+        return {}
+    for code in Options.ATTRIBUTE_ORDER:
+        if not scores.get(code) is int or scores[code] < 1 or scores[code] > 10:
+            return {}
+    return scores
+
+static func _valid_hand(kit: Dictionary) -> bool:
+    var hand = kit.get("mainHand","")
+    if not hand is String:
+        return false
+    if hand == "":
+        return true
+    # Campaign owns wear permissions. Validate the already equipped item and slots.
+    var item: Dictionary = Items.data.get(hand,{})
+    return item.get("slot") == "mainHand" and item.get("category") == "weapons" \
+        and not (item.get("twoHanded",false) and kit.get("offHand","") != "")
+
 func deploy(data: Dictionary, receipt: Dictionary) -> bool:
     if not entry.is_empty() or not Contract.valid_entry(data,receipt) or data.get("revision",-1) != receipt.get("revision",data.get("revision",-2)):
+        return false
+    var hero_scores := _campaign_scores(data)
+    if hero_scores.is_empty():
         return false
     var positions := {}
     for row in Config.data.actors:
@@ -42,10 +70,11 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
             return false
         if row.controller == "player" and row.id != HOUND:
             var kit: Dictionary = data.actors[row.id].equipment
-            if kit.get("mainHand","") not in ["","longsword","longbow","dagger"]:
+            if not _valid_hand(kit):
                 return false
     layout.spawns = positions
     entry = data.duplicate(true)
+    entry.departure_receipt = receipt.duplicate(true)
     seed = data.seed
     _rng.seed = seed
     battle_session += 1
@@ -54,7 +83,8 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
         var actor: Dictionary = data.actors.get(row.id,{})
         var kit: Dictionary = actor.get("equipment",{})
         var hp := int(actor.get("hp",row.fresh_trial_hp))
-        var scores = Options.starting_scores(data.stream_choice) if row.id == "created" else row.scores
+        var scores = hero_scores if row.id == "created" else row.scores
+        var gear_attack := 0
         var speed := 4
         var weapon := _weapon("Bite",trial.bite_stat.to_lower(),"physical",1,1,
             Vector2i(1,8 if row.id == "ford.large" else 6))
@@ -68,9 +98,10 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
                 weapon = _weapon("Unarmed","str","physical",1,1,Vector2i(1,3))
                 var item: Dictionary = Items.data.get(kit.get("mainHand",""),{})
                 if not item.is_empty():
-                    weapon = _weapon(item.name,item.attackStat,"physical",int(item.cost),
+                    gear_attack = int(item.get("attackBonus",0))
+                    weapon = _weapon(item.name,item.attackStat,item.type,int(item.cost),
                         int(item.range),Vector2i(int(item.dmg[0]),int(item.dmg[1])))
-        _add(row.id,NAMES[units.size()],"enemy" if enemy else "hero",hp,scores,weapon,0,
+        _add(row.id,NAMES[units.size()],"enemy" if enemy else "hero",hp,scores,weapon,gear_attack,
             1 if kit.get("armor") == "leatherArmor" else 0,0,speed)
         unit(row.id).max_hp = int(actor.get("effective_max_hp",hp))
     _next_round()
