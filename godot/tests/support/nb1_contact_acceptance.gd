@@ -35,6 +35,19 @@ extends SceneTree
 #   C7 G8 cruise on-screen speed per facing within 10% of 93.75 / 180 native px/s.
 #   C8 G11 the same route twice gives identical frame sequences; G12 Normal, 2x and Instant end in
 #      the same state, and 2x shows the same sample for the same projected distance.
+# Revision 19 Dec 2026 (PR #51 1bf6234, intermediate bearings; James: exact bearings, 3 px per foot
+# per 60 Hz frame at Normal and 2x, body alignment <= 0.94 walk / 1.5 run, heels and toes every frame):
+#   Any kit path containing KnightWalk0.png is installed with tests/support/intermediate_kit.gd
+#   (Engineering's study16 layout). Several kit paths may be given.
+#   H1 the drawn clip's heading equals its exact projected bearing (1e-4 deg).
+#   A1 stable body anchor: |alignment| <= stride/64 and the sprite offset equals the base offset plus
+#      the alignment exactly (1e-4 px): no contact correction moves the body.
+#   F1 HARD per-foot correction cap, from the exact (integer) leg shifts: <= 3 px between rendered
+#      frames AND <= 3 px over any 1/60 s of wall time (so 144 Hz cannot take 3 px three times).
+#   Transfer: when a foot's contact passes from heel to toe, the toe's rendered position in the frame
+#      before seeds its contact run, so a toe that slides into place fails C1.
+#   C1 failures are tagged with their context: unsmoothed-zigzag (smoothing rejected), clip-vs-path
+#      heading, end-segment, both-feet-planted, heel-toe-transfer, leg-shift-saturated.
 #   C9 G5 after arrival the unit must settle within the ready limit into a rest clip. Without rest
 #      art it shows a temporary still; that is reported as UNVERIFIED and fails final acceptance.
 
@@ -55,6 +68,10 @@ var speed_seen := {}     # "walk east" -> [min, max]
 var kit_name := ""
 var map_name := ""
 var seen_paths := {}
+var limb_stats := {}     # class -> [max leg step, max leg per 1/60 s, max leg shift, max body alignment, max heading mismatch outside pivots]
+var cause_counts := {}
+var heading_fail := 0
+var unsmoothed_count := {}
 
 
 func _initialize() -> void:
@@ -70,8 +87,8 @@ func fail(gate: String, detail: String) -> void:
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var kits := ["synthetic"]
-	if args.size() >= 1:
-		kits.append(args[0])
+	for a in args:
+		kits.append(a)
 	var exit := 0
 	for kit in kits:
 		failures.clear()
@@ -80,7 +97,12 @@ func run() -> void:
 		coverage.clear()
 		speed_seen.clear()
 		seen_paths.clear()
-		kit_name = "synthetic" if kit == "synthetic" else "direction-kit"
+		limb_stats.clear()
+		cause_counts.clear()
+		heading_fail = 0
+		unsmoothed_count.clear()
+		var limb_kit: bool = kit != "synthetic" and FileAccess.file_exists(str(kit).path_join("KnightWalk0.png"))
+		kit_name = "synthetic" if kit == "synthetic" else ("study16" if limb_kit else "direction-kit")
 		for map in [ROAD, CAUSEWAY]:
 			map_name = "road" if map == ROAD else "causeway"
 			var scene = load(map).instantiate()
@@ -89,7 +111,13 @@ func run() -> void:
 			await process_frame
 			scene.movement_presenter.manual_clock = true
 			scene.new_battle(4)
-			var ok: bool = install_synthetic(scene) if kit == "synthetic" else load("res://tests/support/direction_kit.gd").install(scene, kit)
+			var ok: bool
+			if kit == "synthetic":
+				ok = install_synthetic(scene)
+			elif limb_kit:
+				ok = load("res://tests/support/intermediate_kit.gd").install(scene, kit)
+			else:
+				ok = load("res://tests/support/direction_kit.gd").install(scene, kit)
 			if not ok:
 				fail("INSTALL", "%s: could not install the %s" % [map_name, kit_name])
 			else:
@@ -104,6 +132,18 @@ func run() -> void:
 		classes.sort()
 		for c in classes:
 			print("  %-16s cases %3d  failed %3d  worst pairwise marker drift %7.3f px  worst display-vs-clip heading %6.2f deg" % [c, stats[c][0], stats[c][1], stats[c][2], stats[c][3]])
+		var lclasses := limb_stats.keys()
+		lclasses.sort()
+		for c in lclasses:
+			var v: Array = limb_stats[c]
+			print("  limb %-16s max leg step %.6f px  max per 1/60 s %.6f px  max leg shift %.3f px  max body alignment %.4f px  max heading off (outside pivots) %.3f deg" % [c, v[0], v[1], v[2], v[3], v[4]])
+		print("  staircase routes whose display path was left unsmoothed (smoothing rejected): ", unsmoothed_count)
+		if not lclasses.is_empty():
+			print("  staircase routes with drawn heading off the display heading outside pivots: ", heading_fail)
+		var ckeys := cause_counts.keys()
+		ckeys.sort()
+		for c in ckeys:
+			print("  C1 failure context %-48s %d" % [c, cause_counts[c]])
 		var dirs := speed_seen.keys()
 		dirs.sort()
 		for d in dirs:
@@ -282,6 +322,15 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 	var display: Array = snap.get("display_path", [])
 	check_display(scene, path, display, where)
 	var gait: String = str(snap.get("gait", ""))
+	# A staircase whose display path still runs through every cell centre (smoothing rejected).
+	var unsmoothed := false
+	if classify(path) == "staircase" and display.size() == path.size():
+		unsmoothed = true
+		for i in display.size():
+			if (display[i] as Vector3).distance_to(scene.cell_to_world(path[i])) > 1e-4:
+				unsmoothed = false
+		if unsmoothed:
+			unsmoothed_count[str(snap.get("gait", ""))] = int(unsmoothed_count.get(str(snap.get("gait", "")), 0)) + 1
 	var runs := {}          # marker key -> Array of positions (current run)
 	var run_start := {}     # marker key -> frame
 	var foot_keys := {}     # foot -> keys present at foot-run start
@@ -299,6 +348,24 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 	var dbl := 0
 	var sides := {}
 	var cls := key.split(" ")[0]
+	var wall := 0.0
+	var limb_frames := 0
+	var max_align := 0.0
+	var max_shift := 0.0
+	var max_leg_step := 0.0
+	var max_leg_60 := 0.0
+	var shift_hist := {}
+	var torso_hist := {}
+	var max_torso_step := 0.0
+	var max_torso_60 := 0.0
+	var leg_swaps := 0
+	var pivot_frames := 0
+	var mismatch_free := 0.0
+	var prev_tracks := {}
+	var prev_feet := {}
+	var worst_ctx := ""
+	var transfers := 0
+	var seeded := {}
 	while presenter.busy() and frame < 20000:
 		var step := dt
 		if extra == "mixed":
@@ -323,7 +390,73 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 		# and is not a correction; the 3 px cap applies to the contact correction only.
 		var reg: Vector2 = m.get("registration_px", Vector2.ZERO)
 		max_reg = maxf(max_reg, reg.length())
-		var axis: Vector2 = (scene.motion_clips.AXES.get(str(m.get("direction", "east")), Vector2.RIGHT) as Vector2).normalized()
+		var axes_all: Dictionary = scene.motion_clips.AXES.duplicate()
+		if "EXTRA" in scene.motion_clips:
+			axes_all.merge(scene.motion_clips.EXTRA)
+		var axis: Vector2 = (axes_all.get(str(m.get("direction", "east")), Vector2.RIGHT) as Vector2).normalized()
+		var limb: bool = m.has("leg_shift_px")
+		wall += step
+		if limb:
+			limb_frames += 1
+			# Exact heading: the drawn clip's heading is one of the projected bearings.
+			var hd := float(m.get("clip_heading_deg", 999.0))
+			if absf(wrapf(rad_to_deg(axis.angle()) - hd, -180.0, 180.0)) > 1e-4:
+				fail("H1", "%s frame %d: clip %s heading %.5f deg is not its projected bearing %.5f" % [where, frame, m.get("direction"), hd, rad_to_deg(axis.angle())])
+			# Stable body anchor: only sample alignment, never a contact correction.
+			var half := (60.0 if gait == "walk" else 96.0) / 64.0
+			max_align = maxf(max_align, reg.length())
+			if reg.length() > half + 1e-6:
+				fail("A1", "%s frame %d: body alignment %.4f px exceeds %.4f" % [where, frame, reg.length(), half])
+			var off_err := (sprite.offset - (Vector2(0.0, 43.0) + Vector2(reg.x, -reg.y))).length()
+			if off_err > 1e-4:
+				fail("A1", "%s frame %d: body moved %.4f px beyond sample alignment" % [where, frame, off_err])
+			# Per-foot correction cap, exact (integer shifts), per rendered frame and per 1/60 s.
+			var shifts: Dictionary = m.leg_shift_px
+			for foot in shifts:
+				var sh: Vector2 = shifts[foot]
+				max_shift = maxf(max_shift, sh.length())
+				var h: Array = shift_hist.get(foot, [])
+				if not h.is_empty():
+					var d1: float = Vector2(sh - (h[-1][1] as Vector2)).length()
+					max_leg_step = maxf(max_leg_step, d1)
+					var ref = null
+					for e in h:
+						if wall - float(e[0]) >= 1.0 / 60.0 - 1e-9:
+							ref = e
+					if ref == null:
+						ref = h[0]
+					var d60: float = Vector2(sh - (ref[1] as Vector2)).length()
+					max_leg_60 = maxf(max_leg_60, d60)
+				h.append([wall, sh])
+				if h.size() > 8:
+					h.pop_front()
+				shift_hist[foot] = h
+			if m.has("body_tracks") and m.has("tracks"):
+				for marker in m.tracks:
+					var tr: Dictionary = m.tracks[marker]
+					var bt: Dictionary = (m.body_tracks as Dictionary).get(marker, {})
+					if bt.is_empty():
+						continue
+					var cvec: Vector2 = Vector2(tr.get("rendered_xy", tr.xy)) - Vector2(bt.xy)
+					var hb: Array = torso_hist.get(marker, [])
+					if not hb.is_empty():
+						max_torso_step = maxf(max_torso_step, (cvec - (hb[-1][1] as Vector2)).length())
+						var refb = null
+						for e in hb:
+							if wall - float(e[0]) >= 1.0 / 60.0 - 1e-9:
+								refb = e
+						if refb == null:
+							refb = hb[0]
+						max_torso_60 = maxf(max_torso_60, (cvec - (refb[1] as Vector2)).length())
+					hb.append([wall, cvec])
+					if hb.size() > 8:
+						hb.pop_front()
+					torso_hist[marker] = hb
+				for part in (m.get("leg_sources", {}) as Dictionary):
+					if str(m.leg_sources[part]) != str(m.get("bank_key", "")):
+						leg_swaps += 1
+			if m.get("pivot_wait", false):
+				pivot_frames += 1
 		var pose_shift: Vector2 = axis * float((s.get("cycle_pose", {}) as Dictionary).get("registration_px", 0.0))
 		var corr: Vector2 = reg - pose_shift
 		if last_reg != null:
@@ -344,7 +477,10 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 		var b3: Basis = scene.get_camera().global_basis
 		var sdir := Vector2(b3.x.dot(dseg), -b3.y.dot(dseg))
 		if m.get("clip_heading_deg") != null and sdir.length() > 1e-6:
-			mismatch = maxf(mismatch, absf(wrapf(rad_to_deg(sdir.angle()) - float(m.clip_heading_deg), -180.0, 180.0)))
+			var mm_now := absf(wrapf(rad_to_deg(sdir.angle()) - float(m.clip_heading_deg), -180.0, 180.0))
+			mismatch = maxf(mismatch, mm_now)
+			if not m.get("pivot_wait", false):
+				mismatch_free = maxf(mismatch_free, mm_now)
 		# C7 cruise speed per facing (rendered origin, camera-independent).
 		var basis3: Basis = scene.get_camera().global_basis
 		var o := Vector2(basis3.x.dot(sprite.global_position), -basis3.y.dot(sprite.global_position)) / sprite.pixel_size
@@ -373,17 +509,57 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 			var hist: Array = runs.get(marker, [])
 			if hist.is_empty():
 				run_start[marker] = frame
+				# Heel -> toe transfer: the new landmark must not slide into place. Seed its run with
+				# its rendered position in the previous frame (needs every-sample tracks).
+				if prev_feet.has(foot) and prev_tracks.has(marker):
+					hist.append(prev_tracks[marker])
+					seeded[marker] = true
+					transfers += 1
 			for earlier in hist:
 				var d := pos.distance_to(earlier)
 				if d > worst:
 					worst = d
 					worst_at = "%s frames %d-%d" % [marker, run_start[marker], frame]
+					var flags := []
+					if m.get("pivot_wait", false):
+						flags.append("pivot-hold")
+					if seeded.has(marker):
+						flags.append("heel-toe-transfer")
+					if feet.size() >= 2 or points.size() > 0 and m.get("contact_foot", "") == "both":
+						flags.append("double-support")
+					if limb:
+						var shv: Vector2 = (m.leg_shift_px as Dictionary).get(foot, Vector2.ZERO)
+						if shv.length() >= 7.99:
+							flags.append("leg-shift-saturated(8px)")
+					var segi := clampi(floori(polyline_param(display, scene.unit_node(id).position).x), 0, display.size() - 2)
+					if segi == 0 or segi == display.size() - 2:
+						flags.append("end-segment")
+					var seg_dir: Vector3 = display[segi + 1] - display[segi]
+					var bb: Basis = scene.get_camera().global_basis
+					var sd := Vector2(bb.x.dot(seg_dir), -bb.y.dot(seg_dir))
+					var off := absf(wrapf(rad_to_deg(sd.angle()) - float(m.get("clip_heading_deg", 0.0)), -180.0, 180.0))
+					if off > 0.01:
+						flags.append("clip-vs-path %.2fdeg" % off)
+					if unsmoothed:
+						flags.append("unsmoothed-zigzag")
+					if (m.get("contact_foot", "") == "both"):
+						flags.append("both-feet-planted")
+					worst_ctx = ",".join(flags)
 			hist.append(pos)
 			now[marker] = hist
 		for marker in runs:
 			if not now.has(marker):
 				run_start.erase(marker)
+				seeded.erase(marker)
 		runs = now
+		prev_feet = feet.duplicate()
+		prev_tracks.clear()
+		if m.has("tracks"):
+			var shv_all: Dictionary = m.get("leg_shift_px", {})
+			for tk in m.tracks:
+				var tr: Dictionary = m.tracks[tk]
+				var xy: Vector2 = tr.get("rendered_xy", tr.xy)
+				prev_tracks[tk] = marker_native(scene, sprite, xy)
 		if feet.size() >= 2:
 			dbl += 1
 		for foot in feet:
@@ -395,7 +571,9 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 				foot_keys[foot] = present
 			else:
 				for marker in present:
-					if marker not in foot_keys[foot]:
+					if marker not in foot_keys[foot] and m.has("tracks"):
+						(foot_keys[foot] as Array).append(marker)  # transfer measured through the seeded run (C1)
+					elif marker not in foot_keys[foot]:
 						fail("C3", "%s frame %d: %s contact switched to %s mid-contact; whole-foot plant UNVERIFIED (no earlier track for that landmark)" % [where, frame, foot, marker])
 						(foot_keys[foot] as Array).append(marker)
 		for foot in foot_keys.keys():
@@ -408,11 +586,25 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 	var goal: Vector3 = scene.cell_to_world(path[-1])
 	if Vector2(end_at.x, end_at.z).distance_to(Vector2(goal.x, goal.z)) > 0.001:
 		fail("C5", where + ": the unit does not end on its destination")
-	if max_reg > 2.0 + 1e-6:
+	if limb_frames > 0:
+		limb_stats[cls + " " + gait] = [maxf(float(limb_stats.get(cls + " " + gait, [0.0, 0.0, 0.0, 0.0, 0.0])[0]), max_leg_step),
+			maxf(float(limb_stats.get(cls + " " + gait, [0.0, 0.0, 0.0, 0.0, 0.0])[1]), max_leg_60),
+			maxf(float(limb_stats.get(cls + " " + gait, [0.0, 0.0, 0.0, 0.0, 0.0])[2]), max_shift),
+			maxf(float(limb_stats.get(cls + " " + gait, [0.0, 0.0, 0.0, 0.0, 0.0])[3]), max_align),
+			maxf(float(limb_stats.get(cls + " " + gait, [0.0, 0.0, 0.0, 0.0, 0.0])[4]), mismatch_free)]
+		if max_leg_step > STEP_CAP:
+			fail("F1", "%s: a leg correction moved %.6f px in one rendered frame (cap 3)" % [where, max_leg_step])
+		if max_leg_60 > STEP_CAP:
+			fail("F1", "%s: a leg correction moved %.6f px within 1/60 s of wall time (cap 3 per 60 Hz frame)" % [where, max_leg_60])
+		if max_torso_step > STEP_CAP or max_torso_60 > STEP_CAP:
+			fail("F2", "%s: foot moved %.6f px per rendered frame / %.6f px per 1/60 s relative to the drawn body's own leg landmarks (cap 3; leg-source swaps %d)" % [where, max_torso_step, max_torso_60, leg_swaps])
+		if cls == "staircase" and mismatch_free > 0.01:
+			heading_fail += 1
+	elif max_reg > 2.0 + 1e-6:
 		fail("C4", "%s: |registration| reached %.3f px" % [where, max_reg])
-	if max_step > STEP_CAP + 1e-6:
+	if limb_frames == 0 and max_step > STEP_CAP + 1e-6:
 		fail("C4", "%s: contact correction moved %.3f px in one frame (cap 3)" % [where, max_step])
-	if limited > 0:
+	if limb_frames == 0 and limited > 0:
 		fail("C4", "%s: registration_limited on %d frames (correction wanted beyond 2 px)" % [where, limited])
 	if gait == "walk" and path.size() > 2 and dbl == 0:
 		fail("C2", where + ": no double-support frame was observed")
@@ -424,8 +616,13 @@ func route(scene, battle_seed: int, id: String, path: Array, key: String, dt: fl
 	st[3] = maxf(st[3], mismatch)
 	if worst > SLIP_LIMIT:
 		st[1] += 1
-		fail("C1", "%s: drift %.3f px at %s (display vs clip heading up to %.2f deg)" % [where, worst, worst_at, mismatch])
+		fail("C1", "%s: drift %.3f px at %s [%s]" % [where, worst, worst_at, worst_ctx])
+		for flag in worst_ctx.split(","):
+			var tag := flag.split(" ")[0]
+			cause_counts[cls + " " + gait + " | " + tag] = int(cause_counts.get(cls + " " + gait + " | " + tag, 0)) + 1
 	stats[cls + " " + gait] = st
+	print("ROUTE|%s|%s|%s|%.4f|%s|%.4f|%.4f|%.4f|%.4f" % [kit_name, where, "FAIL" if worst > SLIP_LIMIT else "pass", worst,
+		worst_ctx if worst > SLIP_LIMIT else "", max_leg_step, max_leg_60, max_torso_step, max_torso_60])
 	settle_check(scene, id, where, mode)
 	scene.set_playback_speed(&"normal")
 
@@ -541,6 +738,9 @@ func parity(scene) -> void:
 func report_coverage(scene) -> void:
 	for id in ["K", "A"]:
 		for gait in ["walk", "run"]:
-			for facing in scene.FACINGS:
+			var facings: Array = scene.FACINGS
+			if scene.motion_clips.has_method("extended") and scene.motion_clips.extended(id):
+				facings = scene.motion_clips.clip_axes(id).keys()
+			for facing in facings:
 				if int(coverage.get("%s %s %s" % [id, gait, facing], 0)) == 0:
 					fail("C6", "%s %s %s: no clip frame drawn in the battery (combination not exercised or not registered)" % [id, gait, facing])

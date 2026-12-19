@@ -1,6 +1,7 @@
 extends SceneTree
 
-# Stage 29 Phase B checkpoint acceptance (reviewer-authored, Claude, 18 Dec 2026).
+# Stage 29 Phase B checkpoint acceptance (reviewer-authored, Claude, 18 Dec 2026; revised 19 Dec 2026
+# for the intermediate bearings at 1bf6234).
 # Runs in CI with NO directional clips installed (the shipped build has temporary stills only).
 # Covers the items Engineering answered on 18 Dec 2026 that do not need gait artwork:
 #   P1  ready_limit_seconds 0.25 / 0.125 / 0.0 for Normal / Fast / Instant, every unit (A9).
@@ -78,7 +79,7 @@ func run() -> void:
 		scene.queue_free()
 		await process_frame
 	for map in ["road", "causeway"]:
-		for need in ["metadata", "headings", "equipment", "ready limits", "readiness active",
+		for need in ["metadata", "headings", "intermediate bearings", "equipment", "ready limits", "readiness active",
 				"readiness threatened", "readiness handoff", "readiness relaxed",
 				"walk normal", "run normal", "walk fast", "run fast", "camera settle", "realtime"]:
 			check(covered.get(map + " " + need, 0) > 0, "fixture ran: %s %s" % [map, need])
@@ -198,6 +199,29 @@ func heading_table(scene, name: String) -> void:
 		var diff := absf(wrapf(got - want, -180.0, 180.0))
 		check(diff < 0.05, "%s: grid step %s projects at %.3f deg, clip %s is %.3f deg" % [name, step, got, facing, want])
 	cover(name + " headings")
+	# Intermediate bearings (James, 19 Dec 2026: exact projected headings). Every diagonal + axis
+	# staircase pair projects exactly onto one EXTRA bearing, and every EXTRA bearing is used.
+	if "EXTRA" in scene.motion_clips:
+		var extra: Dictionary = scene.motion_clips.EXTRA
+		check(extra.size() == 8, name + ": eight intermediate bearings")
+		var hit := {}
+		for d in [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			for a in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if Vector2(d).dot(Vector2(a)) <= 0.0:
+					continue
+				var w: Vector3 = scene.cell_to_world(d + a) - origin
+				var got := rad_to_deg(Vector2(basis3.x.dot(w), -basis3.y.dot(w)).angle())
+				var found := ""
+				for key in extra:
+					if absf(wrapf(rad_to_deg((extra[key] as Vector2).angle()) - got, -180.0, 180.0)) < 1e-4:
+						found = key
+				check(found != "", "%s: staircase %s + %s projects at %.5f deg onto an intermediate bearing" % [name, d, a, got])
+				hit[found] = true
+		check(hit.size() == 8, name + ": every intermediate bearing is a staircase heading (%d)" % hit.size())
+		for id in ["K", "A"]:
+			check(not scene.motion_clips.extended(id), name + ": no intermediate bank is installed in the shipped scene for " + id)
+		check(scene.motion_clips.limb_provider == null, name + ": no limb provider is installed in the shipped scene")
+		cover(name + " intermediate bearings")
 
 
 # --- A11 equipment -------------------------------------------------------------------------------
