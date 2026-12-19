@@ -638,13 +638,13 @@ func refresh_member(focus_id := "") -> void:
         _gear.apply_to(unit)
     render(focus_id)
 
-func equip_selected() -> void:
+func equip_selected(instance_id := "") -> void:
     if not _editable():
         return
     if not Gear.ITEMS.data.has(selected) or not _gear.can_wear(member,job,Gear.ITEMS.data[selected]) or _gear.bags.get(selected,0) <= 0:
         return
     var slot: String = Gear.ITEMS.data[selected].slot
-    _gear.equip(member,job,selected)
+    _gear.equip(member,job,selected,instance_id)
     selected = ""
     refresh_member("Slot_"+slot)
 
@@ -762,6 +762,14 @@ func _detail(y: int) -> void:
         var line := _label(lines[i],858,y+87+i*20,382,20,13,WHITE if i==0 else GOLD)
         line.tooltip_text = lines[i]
         line.mouse_filter = MOUSE_FILTER_STOP
+    if selected == "dagger" and _packing != null and _editable() and reason == "":
+        var tag: String = State.gift.unit_id(member)
+        if tag != "":
+            if _gear.bags.get("dagger",0) > 1:
+                caption = "Equip ordinary dagger"
+                _button("EquipGift","Equip Tovan’s dagger",856,676,384,36,equip_selected.bind(tag))
+            else:
+                caption = "Equip Tovan’s dagger"
     var commit := _button("ApplyItem",caption,856,718,384,36,action)
     commit.disabled = not reason.is_empty() or not _editable()
     commit.tooltip_text = reason

@@ -30,6 +30,7 @@ var lines: VBoxContainer
 var totals: Label
 var status: Label
 var confirm: Button
+var _gift_id := ""
 var clear: Button
 var back: Button
 
@@ -86,6 +87,7 @@ func select_carrier(id: String) -> bool:
     if _packing != State.packing or not _packing.select_owner(id):
         return false
     carrier = id
+    _gift_id = ""
     buy.clear()
     sell.clear()
     _token = ""
@@ -268,7 +270,18 @@ func _summary() -> void:
             label.size_flags_horizontal = SIZE_EXPAND_FILL
             label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             _button(row, "−", _adjust.bind(buying, item, -1)).accessibility_name = "Remove one " + Gear.ITEMS.data[item].name
-    var quote: Dictionary = _packing.quote(trader, carrier, buy, sell)
+    var buying_dagger := buy.has("dagger")
+    var amount: int = buy.get("dagger",0) + sell.get("dagger",0)
+    var source: Dictionary = State.market.traders[trader].stock if buying_dagger else _bags()
+    var tag: String = State.gift.unit_id(trader if buying_dagger else carrier,buying_dagger)
+    if amount == 0:
+        _gift_id = ""
+    elif tag != "" and amount < source.get("dagger",0):
+        var label := "Use ordinary daggers" if _gift_id != "" else "Include Tovan’s dagger"
+        _button(lines,label,_toggle_gift.bind(tag)).name = "ToggleGift"
+    if tag != "" and amount > 0 and (_gift_id != "" or amount == source.get("dagger",0)):
+        Style.label(lines,"Includes Tovan’s dagger",15,Ornate.GOLD)
+    var quote: Dictionary = _packing.quote(trader, carrier, buy, sell, _gift_id)
     _token = quote.token
     totals.text = "Purchases   %s\nSales   %s\n%s   %s" % [_price(quote.cost_cp), _price(quote.credit_cp),
         "You receive" if quote.net_cp < 0 else "You pay", _price(absi(quote.net_cp))]
@@ -281,6 +294,13 @@ func _summary() -> void:
     confirm.disabled = quote.error != ""
     clear.disabled = buy.is_empty() and sell.is_empty()
 
+
+func _toggle_gift(tag: String) -> void:
+    _gift_id = tag if _gift_id == "" else ""
+    _summary()
+    var button := lines.find_child("ToggleGift",true,false)
+    if button != null:
+        button.grab_focus()
 
 func _price(cp: int) -> String:
     return "%d gold" % (cp / 10000) if cp % 10000 == 0 else "%d copper" % cp
