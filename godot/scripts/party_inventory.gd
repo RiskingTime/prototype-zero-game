@@ -17,21 +17,37 @@ var bags := {}
 var equipment := {}
 var prepared := {}
 
+# Legacy boards share one pack. Each expedition companion has a private pack.
+var _owner: String
+var _wearable: bool
+
+func _init(owner := "", wearable := true) -> void:
+    _owner = owner
+    _wearable = wearable
+
+func _accepts(member: String) -> bool:
+    return _owner.is_empty() or _owner == member
+
 func ensure(member: String, job: String) -> void:
+    if not _accepts(member):
+        return
+    # Only the fixed regression heroes receive job-derived equipment or spells.
+    var legacy := member in ["K", "A", "W", "C"]
     if not appearance.has(member):
         appearance[member] = {"body":0, "helmet":0, "portrait":0}
     if not prepared.has(member):
-        prepared[member] = [] if member == "created" else SPELLBOOK.get(job, []).duplicate()
+        prepared[member] = SPELLBOOK.get(job, []).duplicate() if legacy else []
     if equipment.has(member):
         return
     equipment[member] = {}
-    # The protagonist acquires equipment through play. Preserve NPC loadouts.
-    if member == "created":
+    if not legacy:
         return
-    for item in START.get(job, ["dagger"]):
+    for item in START.get(job, []):
         equipment[member][ITEMS.data[item].slot] = item
 
 func can_wear(member: String, job: String, item: Dictionary) -> bool:
+    if not _wearable or not _accepts(member):
+        return false
     var allowed: Array = item.allowed
     return item.slot != null and (job in allowed or allowed.size() == 4) and not (
         item.slot == "offHand" and ITEMS.data.get(equipment[member].get("mainHand",""),{}).get("twoHanded",false))
@@ -44,7 +60,7 @@ func requires_replacement(member: String, slot: String) -> bool:
     return worn.has(slot) and not worn.has("armor" if slot == "clothing" else "clothing")
 
 func stow(member: String, slot: String) -> void:
-    if not requires_replacement(member, slot):
+    if _accepts(member) and equipment.has(member) and not requires_replacement(member, slot):
         _return_to_pack(member, slot)
 
 func _return_to_pack(member: String, slot: String) -> void:
@@ -65,6 +81,9 @@ func equip(member: String, job: String, id: String) -> void:
     equipment[member][item.slot] = id
 
 func apply_to(who) -> void:
+    # Companion trial kits are ownership data only. No conversion to legacy combat stats.
+    if not _owner.is_empty():
+        return
     ensure(who.id, who.name)
     who.gear_attack = 0
     who.gear_ac = 0
