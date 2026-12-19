@@ -30,14 +30,26 @@ var sort_mode := 0
 var direction := 0
 var scroll: ScrollContainer
 var _gear
+var _packing
+var _transfer_serial := 0
 
-func configure(inventory_first: bool, encounter = null, hero = null, inventory_source = null) -> void:
+func configure(inventory_first: bool, encounter = null, hero = null, inventory_source = null, owner := "created") -> void:
     battle = encounter
     unit = hero
     var class_id := State.character_class(State.character)
     job = (class_id if not class_id.is_empty() else "Traveller") if hero == null else str(hero.name)
     member = "created" if hero == null else str(hero.id)
-    _gear = inventory_source if inventory_source != null else State.inventory
+    if hero == null and encounter == null:
+        _packing = State.packing
+        if not _packing.select_owner(owner):
+            return
+        member = owner
+        _gear = State.roster.inventory_for(owner)
+        if owner != "created":
+            job = "Traveller"
+    else:
+        # Battle sheets only operate on their explicitly supplied store.
+        _gear = inventory_source if inventory_source != null else preload("res://scripts/legacy_battle_state.gd").inventory
     _gear.ensure(member,job)
     inventory_page = inventory_first
     _build_frame()
@@ -93,6 +105,8 @@ func render(focus_id := "") -> void:
     var identity := _label(subtitle,29,45,705,24,14,MUTED)
     identity.tooltip_text = subtitle
     identity.mouse_filter = MOUSE_FILTER_STOP
+    if _packing != null:
+        _camp_controls()
     _button("Profile","Character Profile",750,17,176,44,_open_tab.bind(false),not inventory_page)
     _button("Inventory","Inventory",936,17,128,44,_open_tab.bind(true),inventory_page)
     if inventory_page:
@@ -107,10 +121,108 @@ func render(focus_id := "") -> void:
         if inventory_page and scroll.is_ancestor_of(target):
             scroll.ensure_control_visible.call_deferred(target)
 
+func _camp_controls() -> void:
+    var picker := MenuButton.new()
+    picker.focus_mode = Control.FOCUS_ALL
+    picker.name = "InventoryOwner"
+    picker.clip_text = true
+    picker.tooltip_text = _packing.display_name(member)
+    picker.text = _packing.display_name(member) + "  ▾"
+    picker.flat = false
+    var owners := PackedStringArray()
+    for id in _packing.CARRIERS:
+        if _packing.present(id):
+            owners.append(id)
+            picker.get_popup().add_item(_packing.display_name(id))
+    picker.get_popup().index_pressed.connect(func(i: int): select_carrier(owners[i]))
+    _place(picker, 372, 8, 155, 36)
+    if not inventory_page:
+        return
+    var purse: Dictionary = _packing.coins(member)
+    var menu := MenuButton.new()
+    menu.focus_mode = Control.FOCUS_ALL
+    menu.name = "Redistribute"
+    menu.flat = false
+    menu.text = "Transfer  ▾" if _packing.permitted(member) else "Inspect only"
+    menu.tooltip_text = "Select a packed item or move a coin. Transfers require permission."
+    var actions := []
+    if _packing.permitted(member):
+        for dest in _packing.CARRIERS:
+            if dest == member or not _packing.permitted(dest):
+                continue
+            for item in [selected, "copper", "silver", "gold"]:
+                var cash: bool = purse.has(item)
+                var count: int = purse.get(item,0) if cash else _gear.bags.get(item,0)
+                if count < 1 or (not cash and not Gear.ITEMS.data.has(item)):
+                    continue
+                var label: String = item if cash else Gear.ITEMS.data[item].name
+                var target: Dictionary = _packing.load_details(dest)
+                var grams: int = _packing.mass_of(item)
+                if target.is_empty() or grams < 1:
+                    continue
+                for qty in ([1,count] if count > 1 else [1]):
+                    actions.append([dest,item,qty])
+                    var projected: int = target.load_g + qty * grams
+                    var forecast := "%.3f kg" % (projected / 1000.0)
+                    if projected > target.limit_g:
+                        forecast += " (%.3f kg over)" % ((projected - target.limit_g) / 1000.0)
+                    menu.get_popup().add_item("%d × %s → %s · %s" % [qty,label,_packing.display_name(dest),forecast])
+    menu.disabled = actions.is_empty()
+    _transfer_serial += 1
+    var request := "%d-%d" % [get_instance_id(),_transfer_serial]
+    var source := member
+    menu.get_popup().index_pressed.connect(func(i: int):
+        if member != source or _packing != State.packing or _packing.selected_owner != source or menu.get_parent() != page:
+            return
+        var a: Array = actions[i]
+        var err: String = _packing.transfer(source,a[0],a[1],a[2],request)
+        if err != "":
+            hint.text = err
+            return
+        selected = ""
+        render("InventoryOwner")
+        hint.text = "%s  ·  %s" % [_packing.display_name(a[0]),_packing.load_text(a[0])])
+    _place(menu, 538, 8, 191, 36)
+    var d: Dictionary = _packing.load_details(member)
+    var info := _label(_packing.load_text(member), 29, 66, 915, 20, 14,
+        GOLD if d.get("excess_g",1) > 0 else MUTED)
+    info.name = "CarryLoad"
+    if not d.is_empty():
+        var total: Dictionary = _packing.treasury()
+        _explain(info, "Worn %d g · Pack %d g · Food %d g · Coins %d g\nPurse %d gold / %d silver / %d copper\nPresent carriers %d gold / %d silver / %d copper\nCombined value in copper: %d" % [
+            d.worn_g,d.packed_g,d.food_g,d.coins_g,purse.gold,purse.silver,purse.copper,
+            total.gold,total.silver,total.copper,_packing.treasury_value_copper()])
+
+
+func select_carrier(id: String) -> bool:
+    if _packing == null or _packing != State.packing or not _packing.select_owner(id):
+        return false
+    member = id
+    _gear = State.roster.inventory_for(id)
+    job = State.character_class(State.character) if id == "created" else ""
+    if job.is_empty():
+        job = "Traveller"
+    _gear.ensure(member,job)
+    selected = ""
+    category = "All"
+    direction = 0
+    render("InventoryOwner")
+    return true
+
+
+func _editable() -> bool:
+    return _packing == null or (_packing == State.packing and _packing.selected_owner == member and
+        _packing.permitted(member) and State.roster.inventory_for(member) == _gear)
+
+
 func _name() -> String:
+    if _packing != null:
+        return _packing.display_name(member)
     return State.character_name(State.character) if unit == null else job
 
 func protagonist_identity(include_class := true) -> String:
+    if _packing != null and member != "created":
+        return "Camp companion" if _packing.permitted(member) else "Camp companion · Inspect only"
     var parts := PackedStringArray()
     for key in ["ancestry","gender"]:
         if not str(State.character.get(key,"")).is_empty():
@@ -121,6 +233,8 @@ func protagonist_identity(include_class := true) -> String:
     return "  ·  ".join(parts)
 
 func _portrait() -> Texture2D:
+    if _packing != null and member != "created":
+        return null
     if unit == null:
         return Art.Portraits.for_record(State.character)
     # No illustrated portrait is assigned to a generic battle ID. Crop its
@@ -180,7 +294,7 @@ func _profile() -> void:
     who.name = "MemberName"
     var role := str(ROLES.get(job,""))
     if unit == null:
-        role = State.character_class(State.character)
+        role = State.character_class(State.character) if member == "created" else "Camp companion"
         if role.is_empty():
             role = "Class not yet determined."
     if unit != null and job == "Cleric" and not unit.weapon.is_empty():
@@ -221,7 +335,7 @@ func _profile() -> void:
         score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _label("Attributes",494,90,300,38,26,GOLD,true)
     _label("Score       Modifier",1087,90,165,38,14,MUTED)
-    var scores: Dictionary = State.character.get("attributes",{}) if unit == null else unit.stats
+    var scores: Dictionary = _packing.attributes(member) if _packing != null else unit.stats
     for i in ATTRIBUTES.size():
         var key: String = ATTRIBUTES.keys()[i]
         var y := 134+i*57
@@ -301,6 +415,8 @@ func _spell_slot(id: String,index: int) -> void:
         page.get_node("Spell%d" % index).grab_focus()
 
 func toggle_spell(id: String) -> void:
+    if not _editable():
+        return
     if id not in Gear.SPELLBOOK.get(job,[]):
         return
     var spells: Array = _gear.prepared[member]
@@ -312,6 +428,8 @@ func toggle_spell(id: String) -> void:
 
 func _inventory() -> void:
     hint.text = "Select an item to compare. Select an equipped slot to return its item to the party."
+    if _packing != null:
+        hint.text = "Stow gear in this carrier’s pack or select a packed item to transfer." if _editable() else "Inspect only. Moving equipment requires permission."
     for i in Gear.SLOTS.size():
         var slot: String = Gear.SLOTS.keys()[i]
         var id: String = _gear.equipment[member].get(slot,"")
@@ -320,7 +438,7 @@ func _inventory() -> void:
             398,42,remove_item.bind(slot))
         b.alignment = HORIZONTAL_ALIGNMENT_LEFT
         var locked: bool = _gear.requires_replacement(member, slot)
-        b.disabled = item.is_empty() or locked
+        b.disabled = item.is_empty() or locked or not _editable()
         _icon(b,id,6,5,32)
         b.add_theme_constant_override("h_separation",9)
         var style := _box(PANEL if b.disabled else FIELD,EDGE)
@@ -334,6 +452,8 @@ func _inventory() -> void:
         detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         if locked:
             b.tooltip_text = item.name + " • Equip another torso item before removing this one."
+        elif b.disabled and not item.is_empty():
+            b.tooltip_text = item.name + " • Inspect only"
         elif b.disabled:
             b.tooltip_text = Gear.SLOTS[slot]+" • Empty"
         else:
@@ -356,9 +476,12 @@ func _inventory() -> void:
         for option in Gear.OPTIONS[key]:
             picker.add_item(option)
         picker.select(prefs[key])
+        picker.disabled = not _editable()
         picker.item_selected.connect(_set_preference.bind(key))
         _place(picker,x+width,384,182,36)
     var note := "Base sprite  ·  Layers pending" if unit != null else "Original portrait  ·  Layers pending"
+    if _packing != null and member != "created":
+        note = "Companion equipment"
     _label(note,947,380,295,44,14,MUTED)
     _spells(28,435,1224,62)
     var y := 505 if Gear.CAPACITY.has(job) else 440
@@ -393,6 +516,8 @@ func _icon(parent: Control,id: String,x,y,side) -> void:
         icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _set_preference(index: int,key: String) -> void:
+    if not _editable():
+        return
     _gear.appearance[member][key] = index
     render("Preference_"+key)
 
@@ -494,6 +619,8 @@ func _items(y: int) -> void:
         selected = ""
 
 func remove_item(slot: String) -> void:
+    if not _editable():
+        return
     if _gear.requires_replacement(member, slot):
         return
     var id: String = _gear.equipment[member].get(slot,"")
@@ -505,11 +632,15 @@ func remove_item(slot: String) -> void:
     refresh_member("Item_"+id)
 
 func refresh_member(focus_id := "") -> void:
+    if _packing != null:
+        _packing.invalidate()
     if unit != null:
         _gear.apply_to(unit)
     render(focus_id)
 
 func equip_selected() -> void:
+    if not _editable():
+        return
     if not Gear.ITEMS.data.has(selected) or not _gear.can_wear(member,job,Gear.ITEMS.data[selected]) or _gear.bags.get(selected,0) <= 0:
         return
     var slot: String = Gear.ITEMS.data[selected].slot
@@ -616,6 +747,8 @@ func _detail(y: int) -> void:
                 reason = "Requires " + " or ".join(item.allowed)
             else:
                 reason = "Remove the two-handed weapon first."
+    if _packing != null and Gear.ITEMS.data.has(selected):
+        lines.append("Unit weight   %d g" % _packing.mass_of(selected))
     _label(title,858,y+2,380,30,22,GOLD,true)
     var desc := _label(description,858,y+30,380,56,13,MUTED)
     desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -630,7 +763,7 @@ func _detail(y: int) -> void:
         line.tooltip_text = lines[i]
         line.mouse_filter = MOUSE_FILTER_STOP
     var commit := _button("ApplyItem",caption,856,718,384,36,action)
-    commit.disabled = not reason.is_empty()
+    commit.disabled = not reason.is_empty() or not _editable()
     commit.tooltip_text = reason
     if not commit.disabled:
         commit.add_theme_stylebox_override("normal",_box(Color("#21554a"),GOLD))

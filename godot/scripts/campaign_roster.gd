@@ -30,6 +30,7 @@ func ensure_member(id: String) -> bool:
         return true
     if id != LEAD:
         var possessions := Inventory.new(id, id != BRACKEN)
+        possessions.trial_kit = KITS[id].values()
         possessions.equipment[id] = KITS[id].duplicate(true)
         possessions.prepared[id] = []
         possessions.appearance[id] = {"body": 0, "helmet": 0, "portrait": 0}
@@ -56,6 +57,8 @@ func snapshot() -> Dictionary:
     for id in IDS:
         var gear := inventory_for(id)
         var record := member(id)
+        record["purse"] = gear.purse.duplicate(true)
+        record["provisions"] = gear.provisions.duplicate(true)
         record["bags"] = gear.bags.duplicate(true)
         record["equipment"] = gear.equipment.get(id, {}).duplicate(true)
         record["prepared"] = gear.prepared.get(id, []).duplicate(true)

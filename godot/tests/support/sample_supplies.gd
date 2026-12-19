@@ -13,3 +13,12 @@ static func trade_session() -> void:
     State.start_new_game()
     stock_bag()
     State.market.gold = 40
+
+    # Only this stocked trade fixture is shared out. Keep stock_bag() and GOODS
+    # intact for inventory coverage. All three packs must support legal trades.
+    var mara = State.roster.inventory_for("camp.mara")
+    var tovan = State.roster.inventory_for("camp.tovan")
+    for id in ["chainShirt", "holyStaff", "crossbow", "enchantedRobes", "shortsword"]:
+        var carrier = mara if id in ["chainShirt", "holyStaff"] else tovan
+        carrier.bags[id] = State.inventory.bags[id]
+        State.inventory.bags.erase(id)

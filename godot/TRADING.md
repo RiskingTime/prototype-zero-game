@@ -1,3 +1,19 @@
+# Camp trade · Stage 30C.2
+
+The selected carrier owns the pack and pays from their own purse. The treasury shows the value carried by present characters. It cannot fund an exchange. Each physical coin weighs 5 g. One gold equals 100 silver or 10,000 copper. Round each unit in the original gold schedule before multiplying by quantity and 10,000.
+
+| Fresh Alpha 1A session | Gold | Silver | Copper | Total in copper |
+| --- | ---: | ---: | ---: | ---: |
+| Bera | 89 | 99 | 100 | 900,000 |
+| Daro | 44 | 98 | 200 | 450,000 |
+| Iven | 14 | 99 | 100 | 150,000 |
+
+Opening counts apply once. Returning to Camp, Settings or a shop does not replenish funds. The separate gold, silver and copper fields in each live trader record are the physical counts.
+
+Use GameState.packing.quote and exchange for Camp. Review the selected owner, prices, actual coins paid and returned, projected purse and load before confirming. Either side can give change using its own coins. Do not mint, convert, pool or embed a money swap. Where several plans are possible, first discard those that leave the carrier over capacity, including pure sales. Prefer exact payment, then the smallest change value, then the fewest coins moved, then more high denominations in tender and change. Preparation transfers may overload temporarily. Stale or failed confirmations move nothing.
+
+The payment service and the payment writer tests use integer copper and grams. The legacy table below documents historical Stage 25 behavior and the retained whole-gold prices. Its original shared bag and starting gold apply only to legacy controls. Use the repository test runner for trading, empty-start and identity regression pairs. It explicitly selects the original opening balances for those six standalone scripts in editor builds. Production exports ignore that fixture setting. All other scripts use the live Alpha profile.
+
 # Trading · Stage 25
 
 Approved design for Camp Services (06) and Dialogue (08). This branch implements session trading. All starting amounts, prices, lists and service lines below are tuning choices for review. See [the playtest](README-PLAYTEST.md) and [the executable rules](scripts/trade.gd).
