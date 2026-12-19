@@ -80,6 +80,14 @@ func run() -> void:
             observe(board, false)
             board.queue_free()
             await process_frame
+        # A misrouted battle may have initialized only the campaign. Fail
+        # before mutating missing members or leaving the process waiting.
+        var initialized: bool = Legacy.inventory == party and party.equipment.has("C") \
+            and party.appearance.has("C") and party.prepared.get("W", []).size() == 4
+        check(initialized, "same legacy session owns the Cleric and Wizard")
+        if not initialized:
+            quit(1)
+            return
         party.bags["holyStaff"] = 1
         party.equip("C","Cleric","holyStaff")
         party.appearance.C.body = 1
