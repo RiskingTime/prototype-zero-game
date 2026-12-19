@@ -266,6 +266,8 @@ func _summary() -> void:
     totals.text = "Purchases   %d g\nSales   %d g\n%s   %d gold" % [quote.cost, quote.credit,
         "You receive" if quote.net < 0 else "You pay", absi(quote.net)]
     status.text = quote.error if quote.error != "" else "Your gold after trade   %d" % (_packing.coins(carrier).get("gold",0) - quote.net)
+    if quote.error == "":
+        status.text += "\nLoad after trade   %.3f kg" % (quote.load_g / 1000.0)
     confirm.disabled = quote.error != ""
     clear.disabled = buy.is_empty() and sell.is_empty()
 

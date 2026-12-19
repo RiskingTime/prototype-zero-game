@@ -156,9 +156,17 @@ func _camp_controls() -> void:
                 if count < 1 or (not cash and not Gear.ITEMS.data.has(item)):
                     continue
                 var label: String = item if cash else Gear.ITEMS.data[item].name
+                var target: Dictionary = _packing.load_details(dest)
+                var grams: int = _packing.mass_of(item)
+                if target.is_empty() or grams < 1:
+                    continue
                 for qty in ([1,count] if count > 1 else [1]):
                     actions.append([dest,item,qty])
-                    menu.get_popup().add_item("%d × %s → %s" % [qty,label,_packing.display_name(dest)])
+                    var projected: int = target.load_g + qty * grams
+                    var forecast := "%.3f kg" % (projected / 1000.0)
+                    if projected > target.limit_g:
+                        forecast += " (%.3f kg over)" % ((projected - target.limit_g) / 1000.0)
+                    menu.get_popup().add_item("%d × %s → %s · %s" % [qty,label,_packing.display_name(dest),forecast])
     menu.disabled = actions.is_empty()
     _transfer_serial += 1
     var request := "%d-%d" % [get_instance_id(),_transfer_serial]
@@ -420,6 +428,8 @@ func toggle_spell(id: String) -> void:
 
 func _inventory() -> void:
     hint.text = "Select an item to compare. Select an equipped slot to return its item to the party."
+    if _packing != null:
+        hint.text = "Stow gear in this carrier’s pack or select a packed item to transfer." if _editable() else "Inspect only. Moving equipment requires permission."
     for i in Gear.SLOTS.size():
         var slot: String = Gear.SLOTS.keys()[i]
         var id: String = _gear.equipment[member].get(slot,"")
@@ -442,6 +452,8 @@ func _inventory() -> void:
         detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         if locked:
             b.tooltip_text = item.name + " • Equip another torso item before removing this one."
+        elif b.disabled and not item.is_empty():
+            b.tooltip_text = item.name + " • Inspect only"
         elif b.disabled:
             b.tooltip_text = Gear.SLOTS[slot]+" • Empty"
         else:

@@ -130,6 +130,7 @@ func check_camp() -> void:
     verify(menu != null and not menu.disabled, "active transfer menu")
     if menu != null and not menu.disabled:
         var popup = menu.get_popup()
+        verify("16.750 kg" in popup.get_item_text(0), "projected recipient weight")
         popup.index_pressed.emit(0)
         popup.index_pressed.emit(0)
         verify(State.inventory.bags.healingPotion == 2 and State.roster.inventory_for(Mara).bags.get("healingPotion") == 1, "one transfer per menu")
@@ -152,6 +153,7 @@ func check_camp() -> void:
             verify(button != null and button.disabled == (item not in ["chainShirt","shortsword","crossbow"]), "offer "+item)
     screen.select_carrier(Lead)
     screen._adjust(true,"ironHelm",1)
+    verify("Load after trade" in screen.status.text, "projected trade weight")
     screen.select_carrier(Mara)
     verify(screen.buy.is_empty() and screen.sell.is_empty() and screen.confirm.disabled, "clear on switch")
     screen.back.pressed.emit()
