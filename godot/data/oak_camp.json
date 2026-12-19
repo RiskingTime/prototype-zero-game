@@ -1,0 +1,90 @@
+{
+  "C01": {
+    "speaker": "You",
+    "text": "Where was I when you found me?"
+  },
+  "C02": {
+    "speaker": "Mara",
+    "text": "Under a fallen oak, past the ford. Alden had your shoulders. I had your feet. I was glad when you kicked me."
+  },
+  "C03": {
+    "speaker": "You",
+    "text": "Would you take me back there?"
+  },
+  "C04": {
+    "speaker": "Mara",
+    "text": "I can get you there. It’s getting away from here that’s the trouble."
+  },
+  "C05": {
+    "speaker": "Tovan",
+    "text": "East watch. Two people on it. By a strange coincidence, both of us."
+  },
+  "C06": {
+    "speaker": "You",
+    "text": "When I asked about the bell, Alden stopped eating. I want to know what frightened him."
+  },
+  "C07": {
+    "speaker": "You",
+    "text": "Bracken wouldn’t go near those roots. Will you show me where he stopped?"
+  },
+  "C08": {
+    "speaker": "You",
+    "text": "I don’t know another place in the world I can say I’ve been. Please."
+  },
+  "C09": {
+    "speaker": "You",
+    "text": "I’ll let you get on."
+  },
+  "C10": {
+    "speaker": "Mara",
+    "text": "I’ll ask for the early watch instead. Meet us here when you’re ready."
+  },
+  "C11": {
+    "speaker": "Tovan",
+    "text": "Bring your feet. I’ve no intention of carrying you both ways."
+  },
+  "C12": {
+    "speaker": "Mara",
+    "text": "Last week someone came in from the east after dark. They’d have slept outside if we hadn’t been there. Find us cover and I’ll come."
+  },
+  "C13": {
+    "speaker": "Orra",
+    "text": "I’ll take the east side. You give me one night on that wall when you’re fit. Fair?"
+  },
+  "C14": {
+    "speaker": "You",
+    "text": "Fair."
+  },
+  "C15": {
+    "speaker": "You",
+    "text": "I can’t promise that."
+  },
+  "C16": {
+    "speaker": "Orra",
+    "text": "Give Mara this. She knows my hand."
+  },
+  "C17": {
+    "speaker": "Mara",
+    "text": "That’s Orra’s mark. All right. We’ll take you."
+  },
+  "C18": {
+    "speaker": "Mara",
+    "text": "Feel that wind? We’ve got rain coming. It’ll take the prints first."
+  },
+  "C19": {
+    "speaker": "Tovan",
+    "text": "Step where the stones show. Brown water’s a poor judge of depth."
+  },
+  "C20": {
+    "speaker": "You",
+    "text": "How far is it back?"
+  },
+  "C21": {
+    "speaker": "Mara",
+    "text": "Far enough that we turn for home before the light goes. If we get split up, the cart road east goes to a village. Follow the wheel ruts downhill."
+  },
+  "C21b": {
+    "speaker": "Mara",
+    "text": "Look for the broken post where the bank gives way. The oak’s beside it."
+  }
+}

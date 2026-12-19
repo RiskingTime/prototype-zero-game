@@ -1,0 +1,23 @@
+{
+  "oak.C02": "res://voice/pz/oak_c02_mara_a.ogg",
+  "oak.C04": "res://voice/pz/oak_c04_mara_a.ogg",
+  "oak.C05": "res://voice/pz/oak_c05_tovan_a.ogg",
+  "oak.C10": "res://voice/pz/oak_c10_mara_a.ogg",
+  "oak.C11": "res://voice/pz/oak_c11_tovan_a.ogg",
+  "oak.C12": "res://voice/pz/oak_c12_mara_a.ogg",
+  "oak.C13": "res://voice/pz/oak_c13_orra_a.ogg",
+  "oak.C16": "res://voice/pz/oak_c16_orra_a.ogg",
+  "oak.C17": "res://voice/pz/oak_c17_mara_a.ogg",
+  "oak.C18": "res://voice/pz/oak_c18_mara_a.ogg",
+  "oak.C19": "res://voice/pz/oak_c19_tovan_a.ogg",
+  "oak.C21": "res://voice/pz/oak_c21_mara_a.ogg",
+  "oak.C21b": "res://voice/pz/oak_c21b_mara_a.ogg",
+  "bridge.C02": "res://voice/pz/bridge_c02_tovan_a.ogg",
+  "bridge.C04": "res://voice/pz/bridge_c04_tovan_a.ogg",
+  "bridge.C05": "res://voice/pz/bridge_c05_tovan_a.ogg",
+  "bridge.C07": "res://voice/pz/bridge_c07_tovan_a.ogg",
+  "bridge.C08": "res://voice/pz/bridge_c08_tovan_a.ogg",
+  "bridge.C11": "res://voice/pz/bridge_c11_tovan_a.ogg",
+  "bridge.C12": "res://voice/pz/bridge_c12_tovan_a.ogg",
+  "bridge.C13": "res://voice/pz/bridge_c13_tovan_a.ogg"
+}

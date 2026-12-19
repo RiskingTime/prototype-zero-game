@@ -65,3 +65,23 @@ func snapshot() -> Dictionary:
         record["appearance"] = gear.appearance.get(id, {}).duplicate(true)
         members[id] = record
     return {"version": 1, "members": members}
+
+
+# Validate the whole travelling party before moving anyone. This is an assignment,
+# never permanent recruitment or a transfer of possessions.
+func can_assign(id: String) -> bool:
+    var who: Dictionary = _people.get(id, {})
+    return not who.is_empty() and who.alive and who.available and who.location == "camp" \
+        and who.expedition == "" and who.get("hp", 1) > 0
+
+
+func assign_expedition(ids: Array, expedition_id: String) -> bool:
+    if expedition_id.is_empty() or ids.count(LEAD) != 1:
+        return false
+    for id in ids:
+        if not id is String or ids.count(id) != 1 or not can_assign(id):
+            return false
+    for id in ids:
+        _people[id].expedition = expedition_id
+        _people[id].location = "expedition"
+    return true
