@@ -122,10 +122,12 @@ func pin(foot: String, root: Vector2, meta: Dictionary) -> Vector2:
     var change: Vector2 = align-state.get("align",align)
     var offset := last
     var best := desired.distance_squared_to(last)
+    # Reserve 0.001 px for projecting and subtracting world coordinates.
+    const SAFE_STEP := 2.999
     for dx in range(-3,4):
         for dy in range(-3,4):
             var delta := Vector2(dx,dy)
-            if delta.length_squared()>9 or (delta+change).length_squared()>9:
+            if delta.length_squared()>SAFE_STEP*SAFE_STEP or (delta+change).length_squared()>SAFE_STEP*SAFE_STEP:
                 continue
             var candidate := last+delta
             if candidate.length_squared()>64:

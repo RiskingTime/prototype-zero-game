@@ -6,6 +6,7 @@ signal move_finished(serial: int)
 signal move_cancelled(serial: int)
 
 var _motion := preload("res://scripts/locomotion.gd").new()
+var _launch_sample := 0
 var _projected := 0.0
 var _segment := 0
 var _deviation := 0.0
@@ -110,6 +111,9 @@ func play(record: Dictionary, done: Callable) -> void:
     var camera: Camera3D = scene.get_camera()
     _motion.configure(_record.cost, _record.path, _display_path, camera.global_basis,
         1.0 / scene.SPRITE_PIXEL_SIZE, scene.UNIT_ART.get(_record.actor_id, {}).get("scale", 1.0))
+    _launch_sample = 0
+    if scene.motion_clips.extended(_record.actor_id) and _motion.gait == &"run":
+        _launch_sample = _motion.run_entry(_display_path, camera.global_basis)
     _done = done
     if not manual_clock and _speed != &"instant":
         _watchdog.start(watchdog_seconds())
@@ -226,7 +230,7 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "world_position": visual_cell_position(actor_id),
         "travelled_distance": distance,
         "total_distance": _total_distance if active else 0.0,
-        "gait_phase": _motion.phase(_projected) if active and stride > 0.0 else 0.0,
+        "gait_phase": fposmod(_motion.phase(_projected) + _launch_sample / 32.0, 1.0) if active and stride > 0.0 else 0.0,
         "frame_index": meta.frame_index, "facing": meta.direction,
         "motion_state": "moving" if active else "idle",
         "display_velocity": _velocity if active else Vector3.ZERO,
@@ -238,7 +242,8 @@ func movement_snapshot(actor_id: String) -> Dictionary:
         "gait": _motion.gait if active else &"idle",
         "projected_px": _projected if active else 0.0,
         "projected_total_px": _motion.lengths[-1] if active else 0.0,
-        "cycle_phase": _motion.phase(_projected) if active else 0.0,
+        "launch_sample": _launch_sample if active else 0,
+        "cycle_phase": fposmod(_motion.phase(_projected) + _launch_sample / 32.0, 1.0) if active else 0.0,
         "cycle_pose": clip_sample() if active else {},
         "clip_heading": _motion.headings[_segment] if active else Vector2i.ZERO,
         "duration": _motion.duration if active else 0.0,
@@ -278,7 +283,7 @@ func clip_sample() -> Dictionary:
         # a skipped render frame cannot change the pivot decision.
         var step_px := _motion.stride_px / 32.0
         var k := floori(_projected / step_px + 0.5)
-        pose.sample = k % 32
+        pose.sample = (k + _launch_sample) % 32
         pose.registration_px = k * step_px - _projected
         var at := _projected
         if _motion.gait == &"walk" and k % 16 < 4:

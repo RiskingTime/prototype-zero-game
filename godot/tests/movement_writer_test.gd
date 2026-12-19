@@ -12,6 +12,7 @@ func check(ok: bool, label: String) -> void:
         printerr("MOVEMENT WRITER FAILED: ", label)
 
 func _run() -> void:
+    check_pair_safety()
     for map in ["causeway", "encounter"]:
         var scene = load("res://scenes/" + map + ".tscn").instantiate()
         scene.auto_enemy = false
@@ -276,3 +277,49 @@ func check_stall(scene, map: String, p) -> void:
     check(calls[0] == 1 and events == [["start",1],["finish",1]], "stall continuation exactly once")
     check(rules.last_move == receipt and p.visual_cell_position(receipt.actor_id).is_equal_approx(scene.cell_to_world(dest)), "recovery preserves committed move")
     print("Stall recovery ", map, " continuations ", calls[0])
+
+
+class CornerBoard:
+    var layout:
+        get: return self
+    var blocked := Vector2i(99,99)
+    var occupied := Vector2i(99,99)
+    var wall := []
+    func contains(cell: Vector2i) -> bool:
+        return cell != blocked
+    func allows_step(a: Vector2i,b: Vector2i) -> bool:
+        return [a,b] != wall
+    func unit_at(cell: Vector2i):
+        return {"id":"opponent"} if cell==occupied else null
+
+func check_pair_safety() -> void:
+    var motion = load("res://scripts/locomotion.gd").new()
+    var board := CornerBoard.new()
+    var none := Vector2i(99,99)
+    for axis in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+        for sign_value in [-1,1]:
+            var other := Vector2i(-axis.y,axis.x) * int(sign_value)
+            var end: Vector2i = axis * 2 + other
+            for mid in [axis,axis+other]:
+                var cells := [Vector2i.ZERO,mid,end]
+                var points: Array[Vector3] = []
+                for cell in cells:
+                    points.append(Vector3(cell.x,0,cell.y))
+                var smooth: Array = motion.smooth_stairs(cells,points,board,"K",1.0,true)
+                check(smooth.front()==points.front() and smooth.back()==points.back(), "pair endpoints")
+                check(absf(smooth[1].distance_to(points[1])-0.499)<0.00001, "mixed pair inside half cell")
+                board.occupied=end-mid
+                check(motion.smooth_stairs(cells,points,board,"K",1.0,true)==points,"occupied crossing preserved")
+                board.occupied=none
+                board.blocked=end-mid
+                check(motion.smooth_stairs(cells,points,board,"K",1.0,true)==points,"hole preserved")
+                board.blocked=none
+                board.wall=[axis,axis+other]
+                check(motion.smooth_stairs(cells,points,board,"K",1.0,true)==points,"wall preserved")
+                board.wall=[]
+    var route: Array[Vector3] = [Vector3.ZERO,Vector3(28,0,0),Vector3(28,32,0)]
+    var cells := [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.ONE]
+    motion.configure(2,cells,route,Basis.IDENTITY,1.0)
+    var entry: int = motion.run_entry(route,Basis.IDENTITY)
+    check(entry>=0 and entry<12 and (roundi(28.0/3.0)+entry)%16>=12,"choose flight at run corner")
+    check(motion.rate==180 and motion.stride_px==96 and motion.lengths[-1]==60,"entry preserves calibration")
