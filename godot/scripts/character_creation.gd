@@ -221,7 +221,12 @@ func _build() -> void:
 
     _begin = OrnateButton.new()
     _begin.name = "Begin"
-    _begin.text = "Begin"
+    _begin.text = "Begin" if GameState.character.is_empty() else "Continue"
+    if not GameState.character.is_empty():
+        var note := Ornate.label(self, "Preview only. Continue keeps your character.", Ornate.BODY_FONT, 18, Ornate.CREAM)
+        note.name = "PreviewNotice"
+        note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _place(note, Rect2(106, 535, 476, 40))
     _begin.look = OrnateButton.Look.BEGIN
     _begin.cut = 16
     _place(_begin, BEGIN_RECT)
