@@ -19,7 +19,8 @@ const ENEMY_TEXT := Color(1.0, 0.56, 0.48)
 const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 
 const Sheet = preload("res://scripts/character_sheet.gd")
-const State = preload("res://scripts/game_state.gd")
+# Inherited by both legacy maps and their directional equipment snapshots.
+const State = preload("res://scripts/legacy_battle_state.gd")
 var sheet_panel: PanelContainer
 var _inspected_id := ""
 
@@ -858,7 +859,7 @@ func open_character(who, inventory_first := false) -> void:
     var sheet := Sheet.new()
     sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
     column.add_child(sheet)
-    sheet.configure(inventory_first, battle, who)
+    sheet.configure(inventory_first, battle, who, State.inventory)
     var back := _button(column, "Back to battlefield", close_character)
     back.focus_mode = Control.FOCUS_ALL
     back.theme = null

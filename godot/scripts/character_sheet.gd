@@ -31,13 +31,13 @@ var direction := 0
 var scroll: ScrollContainer
 var _gear
 
-func configure(inventory_first: bool, encounter = null, hero = null) -> void:
+func configure(inventory_first: bool, encounter = null, hero = null, inventory_source = null) -> void:
     battle = encounter
     unit = hero
     var class_id := State.character_class(State.character)
     job = (class_id if not class_id.is_empty() else "Traveller") if hero == null else str(hero.name)
     member = "created" if hero == null else str(hero.id)
-    _gear = State.inventory
+    _gear = inventory_source if inventory_source != null else State.inventory
     _gear.ensure(member,job)
     inventory_page = inventory_first
     _build_frame()
