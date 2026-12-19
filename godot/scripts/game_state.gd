@@ -11,6 +11,7 @@ extends RefCounted
 # conversation can be closed and reopened without losing what it decided. dice_seed seeds the
 # d20 the conversations roll.
 
+const Roster = preload("res://scripts/campaign_roster.gd")
 const Options = preload("res://scripts/character_options.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Facts = preload("res://scripts/narrative/fact_store.gd")
@@ -18,6 +19,7 @@ const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 
 # The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
+static var roster := Roster.new(inventory)
 static var market := preload("res://scripts/trade.gd").new()
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
@@ -33,6 +35,7 @@ static func start_new_game() -> void:
     preload("res://scripts/legacy_battle_state.gd").reset()
     inventory = preload("res://scripts/party_inventory.gd").new()
     inventory.equipment["created"] = {"clothing":"simpleRobe"}
+    roster = Roster.new(inventory)
     market = preload("res://scripts/trade.gd").new()
     draft = Options.default_draft()
     character = {}

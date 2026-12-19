@@ -1,0 +1,64 @@
+extends RefCounted
+
+# Stable campaign identifiers. K/A/W/C are owned by LegacyBattleState.
+const Inventory = preload("res://scripts/party_inventory.gd")
+const LEAD := "created"
+const MARA := "camp.mara"
+const TOVAN := "camp.tovan"
+const BRACKEN := "camp.bracken"
+const IDS := [LEAD, MARA, TOVAN, BRACKEN]
+# Trial belongings only. These records never apply battlefield bonuses.
+const KITS := {
+    MARA: {"mainHand": "longbow", "armor": "leatherArmor"},
+    TOVAN: {"mainHand": "longsword", "offHand": "roundShield", "armor": "leatherArmor"},
+    BRACKEN: {},
+}
+
+var _people := {}
+var _inventories := {}
+
+func _init(protagonist: Inventory) -> void:
+    # Keep one source for the sheet, shops and Settings, including Settings-first play.
+    _inventories[LEAD] = protagonist
+    for id in IDS:
+        ensure_member(id)
+
+func ensure_member(id: String) -> bool:
+    if id not in IDS:
+        return false
+    if _people.has(id):
+        return true
+    if id != LEAD:
+        var possessions := Inventory.new(id, id != BRACKEN)
+        possessions.equipment[id] = KITS[id].duplicate(true)
+        possessions.prepared[id] = []
+        possessions.appearance[id] = {"body": 0, "helmet": 0, "portrait": 0}
+        _inventories[id] = possessions
+    # Presence does not imply consent, recruitment, or a travelling party.
+    _people[id] = {
+        "id": id, "kind": "hound" if id == BRACKEN else "humanoid",
+        "role": "protagonist" if id == LEAD else "expedition_companion",
+        "location": "camp", "alive": true, "available": true,
+        "recruited": false, "expedition": "",
+    }
+    return true
+
+func member(id: String) -> Dictionary:
+    return _people.get(id, {}).duplicate(true)
+
+# Authoritative inventory for one owner. No allocation on a lookup miss.
+func inventory_for(id: String) -> Inventory:
+    return _inventories.get(id)
+
+# Value-only ownership boundary. Identity, merchant and story state stay in GameState.
+func snapshot() -> Dictionary:
+    var members := {}
+    for id in IDS:
+        var gear := inventory_for(id)
+        var record := member(id)
+        record["bags"] = gear.bags.duplicate(true)
+        record["equipment"] = gear.equipment.get(id, {}).duplicate(true)
+        record["prepared"] = gear.prepared.get(id, []).duplicate(true)
+        record["appearance"] = gear.appearance.get(id, {}).duplicate(true)
+        members[id] = record
+    return {"version": 1, "members": members}
