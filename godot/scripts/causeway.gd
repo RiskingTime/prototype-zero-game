@@ -10,6 +10,11 @@ var press_position := Vector2.ZERO
 var press_cell := Vector2i.ZERO
 var camera_origin: Vector3
 var focus := Vector3.ZERO
+var _follow_start := Vector3.ZERO
+var _follow_end := Vector3.ZERO
+var _follow_elapsed := 0.0
+var _follow_seconds := 0.0
+var _follow_record := -1
 
 
 func _ready() -> void:
@@ -30,6 +35,8 @@ func _build_board() -> void:
 
 
 func _start(battle_seed: int) -> void:
+    _follow_record = -1
+    _follow_seconds = 0.0
     left_held = false
     super._start(battle_seed)
     if camera_origin != Vector3.ZERO:
@@ -51,6 +58,7 @@ func _set_focus(point: Vector3) -> void:
 
 # Convert screen-relative pan to ground-plane travel at the current camera angle.
 func _pan(direction: Vector2) -> void:
+    _follow_seconds = 0.0
     camera_follow = false
     var right := get_camera().basis.x
     var down := Vector3(-right.z, 0, right.x)
@@ -140,12 +148,41 @@ func _refresh_hud() -> void:
     super._refresh_hud()
     _build_label.text += " · Drag / arrows / WASD to pan · Wheel to zoom · F to centre"
 
-func track_movement(pos: Vector3, seconds: float) -> void:
-    if camera_follow and not _camera_interaction() and seconds > 0:
-        _set_focus(focus.lerp(pos, 1.0 - exp(-5.0 * seconds)))
+func track_movement(_pos: Vector3, seconds: float) -> void:
+    if not camera_follow or _camera_interaction() or seconds <= 0.0:
+        return
+    # Ease from the player's existing framing to the destination. This
+    # leaves visible travel across the screen instead of locking to the unit.
+    if movement_presenter.busy():
+        var plan := movement_presenter.camera_plan()
+        if _follow_record != plan.serial:
+            _follow_record = plan.serial
+            _follow_start = focus
+            _follow_end = plan.destination
+            _follow_elapsed = 0.0
+            _follow_seconds = maxf(plan.remaining + seconds, 0.25)
+        elif _follow_seconds > _follow_elapsed:
+            # Preserve normalized progress across a speed switch.
+            var left := maxf(plan.remaining + seconds, 0.001)
+            var f := _follow_elapsed / _follow_seconds
+            if absf(_follow_seconds - _follow_elapsed - left) > seconds + 0.001:
+                _follow_seconds = left / (1.0 - f)
+                _follow_elapsed = f * _follow_seconds
+    if _follow_seconds <= 0.0:
+        return
+    _follow_elapsed = minf(_follow_elapsed + seconds, _follow_seconds)
+    var t := _follow_elapsed / _follow_seconds
+    _set_focus(_follow_start.lerp(_follow_end, smoothstep(0.12, 1.0, t)))
+    if t >= 1.0:
+        _follow_seconds = 0.0
+
+func camera_settling() -> bool:
+    return camera_follow and _follow_seconds > 0.0
 
 func _camera_interaction() -> bool:
     return left_held or super._camera_interaction()
 
 func _recenter_visual(pos: Vector3) -> void:
+    _follow_seconds = 0.0
+    _follow_record = -1
     _set_focus(pos)
