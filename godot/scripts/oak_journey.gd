@@ -3,17 +3,13 @@ extends RefCounted
 # One instance per campaign day. Only the committed Oak party can enter the stream.
 const FILM := "res://assets/cinematics/MG09.pzpack"
 const STREAM := "res://scenes/oak_stream.tscn"
-const RULES := "res://scripts/oak_stream.gd"
-
+const Stream = preload("res://scripts/oak_stream.gd")
+const LINES = Stream.LINES
 
 static func stream_installed() -> bool:
-    return ResourceLoader.exists(RULES) and ResourceLoader.exists("res://data/oak_stream.json")
+    return ResourceLoader.exists("res://scripts/oak_stream.gd") and ResourceLoader.exists("res://data/oak_stream.json")
 
-
-static func lines() -> Dictionary:
-    return load(RULES).LINES.data if stream_installed() else {}
-
-
+const RETURN_LINES = preload("res://data/ford_return.json")
 const Options = preload("res://scripts/character_options.gd")
 const Roster = preload("res://scripts/campaign_roster.gd")
 const Ford = preload("res://scripts/ford_contract.gd")
@@ -27,11 +23,24 @@ var _token := ""
 var _error := ""
 var _offer := {}
 var _wolves_seen := false
+var _battle := {}
+var _result := {}
+var _lines := []
+var _return_receipt := {}
+const Extraction = preload("res://scripts/ford_extraction.gd")
+var _support := {}
+var _patients := []
+var _search := {}
+var _dispatch := {}
+var _contact := {}
+var _board_ref: WeakRef
+signal search_changed
 
 
 func snapshot() -> Dictionary:
     return {"phase":_phase,"cue":_cue,"expedition_id":_expedition,"revision":_serial,
-        "wolves_seen":_wolves_seen}
+        "wolves_seen":_wolves_seen,"arrival":_return_receipt.duplicate(true),
+        "dispatch":_dispatch.duplicate(true),"contact":_contact.duplicate(true)}
 
 
 func _active() -> Dictionary:
@@ -47,7 +56,7 @@ func _active() -> Dictionary:
 
 func _present() -> bool:
     var active := _active()
-    if active.is_empty() or not stream_installed():
+    if active.is_empty():
         return false
     for id in active.party:
         var who: Dictionary = _state.roster.member(id)
@@ -62,7 +71,7 @@ func _present() -> bool:
 
 func travel(tree: SceneTree) -> void:
     var active := _active()
-    if active.is_empty() or not stream_installed():
+    if active.is_empty():
         return
     if _phase == "":
         _expedition = active.expedition_id
@@ -111,9 +120,33 @@ func stream_context() -> Dictionary:
 
 
 func preview() -> Dictionary:
+    if self != _state.questing_day.journey:
+        return {}
+    if _phase in ["terminal","no_eligible_party"]:
+        return {"cue":_phase,"token":"","actions":[],"error":""}
+    if _phase=="escort_review":
+        var permitted := []
+        if _search_ready():
+            if _dispatch.is_empty():
+                permitted.append("DISPATCH")
+            elif _contact.is_empty():
+                permitted.append("CONTACT")
+            elif _search.get("arrival_day")==_battle.day and _search.get("evening_eligible")==true:
+                permitted.append("EXTRACT")
+        return {"cue":_cue,"actions":permitted,"token":_token,"error":_error}
+    if _phase in ["return_choice","assisted_review"]:
+        var choices := ["NEXT"]
+        if _cue == "WITHDRAW":
+            choices = []
+            if _support.size()==_patients.size():
+                if _phase=="return_choice" and _can_speak(Roster.LEAD):
+                    choices.append("F11")
+                elif _phase=="assisted_review":
+                    choices.append("ASSIST")
+        return {"cue":_cue,"actions":choices,"token":_token,"error":_error}
     if not _present() or _phase not in ["stream","encounter_ready"]:
         return {}
-    var actions: Array = load(RULES).actions(_cue, stream_context())
+    var actions := Stream.actions(_cue, stream_context())
     return {"cue":_cue,"token":_token,"actions":actions,"error":_error}
 
 
@@ -121,6 +154,26 @@ func resolve(token: String, action: String) -> Dictionary:
     var view := preview()
     if view.is_empty() or token != _token or action not in view.actions:
         return {}
+    if _phase=="escort_review":
+        if _board_ref.get_ref()==null or _board_ref.get_ref().disposition()!=_battle:
+            return {}
+        if action=="DISPATCH":
+            _dispatch = {"event_id":token,"report":_search.duplicate(true)}
+            _show("SEARCHING")
+        elif action=="CONTACT":
+            _contact = {"event_id":token,"dispatch":_dispatch.event_id}
+            _show("CONTACT")
+        elif action=="EXTRACT" and _withdraw(action):
+            return {"cue":"CAMP"}
+        return preview()
+    if _phase in ["return_choice","assisted_review"]:
+        if action in ["F11","ASSIST"]:
+            if _withdraw(action):
+                return {"cue":"CAMP"}
+            _show("WITHDRAW","The injured need safe transport before you can leave.")
+        else:
+            _show(_lines.pop_front() if not _lines.is_empty() else "WITHDRAW")
+        return preview()
     match _cue:
         "S02":
             var problem: String = _state.gift.answer_stream(token,action)
@@ -147,7 +200,7 @@ func resolve(token: String, action: String) -> Dictionary:
             _state.character["class"] = action
             _state.character["attributes"] = scores
             _state.packing.invalidate()
-    var following: String = load(RULES).next_cue(_cue,action,stream_context())
+    var following := Stream.next_cue(_cue,action,stream_context())
     if following.is_empty():
         return {}
     _show(following)
@@ -162,7 +215,6 @@ func encounter_request() -> Dictionary:
     var loads := {}
     var refs := {}
     var actors: Dictionary = _state.roster.snapshot().members
-    # Combat events share the expedition revision. Equipment can change at the stream.
     var revision: int = active.revision
     for id in active.party:
         var actor: Dictionary = actors[id]
@@ -193,3 +245,156 @@ func begin_battle(entry: Dictionary) -> bool:
     _phase = "battle"
     _token = ""
     return true
+
+
+func record_disposition(battle: Dictionary, survival: Dictionary, board=null) -> bool:
+    var active := _active()
+    if _phase != "battle" or not Ford.same_expedition(battle,active) or not Ford.same_expedition(survival,active):
+        return false
+    if battle.get("through") != survival.get("through") or survival.get("ok") != true:
+        return false
+    if battle.get("encounter_id")!=Ford.ENCOUNTER or battle.get("revision")!=survival.get("revision"):
+        return false
+    if board==null or board.disposition()!=battle or board.survival!=survival or survival.get("departure_receipt")!=active:
+        return false
+    var patients := []
+    for id in Ford.IDS:
+        var p = survival.actors.get(id)
+        if not p is Dictionary or not Ford.valid_actor(p,id) or battle.party[id].hp != p.hp:
+            return false
+        if p.state=="stable":
+            if not p.alive or p.hp!=0 or not p.stabilized or not p.serious_injury:
+                return false
+            patients.append(id)
+    if survival.terminal!=battle.terminal:
+        return false
+    if survival.terminal or battle.outcome=="no_eligible_party":
+        _battle = battle.duplicate(true)
+        _result = survival.duplicate(true)
+    if survival.terminal:
+        _phase = "terminal"
+        return true
+    if battle.outcome=="no_eligible_party":
+        _phase = "no_eligible_party"
+        return true
+    if not battle.crossing_clear or not survival.crossing_clear or survival.pending!=[] or battle.unresolved!=[] \
+            or battle.terminal or battle.wolves.size()!=3 or battle.wolves.values().any(func(v): return v not in ["fled","defeated"]):
+        return false
+    if survival.route=="escort_review" and Roster.LEAD in patients:
+        _phase = "escort_review"
+    elif Ford.return_ready(active,battle,survival) and survival.route in ["dialogue","assisted"]:
+        if (Roster.LEAD in patients)!=(survival.route=="assisted"):
+            return false
+        _phase = "return_choice" if survival.route=="dialogue" else "assisted_review"
+    else:
+        return false
+    _board_ref = weakref(board)
+    _patients = patients
+    _battle = battle.duplicate(true)
+    _result = survival.duplicate(true)
+    _support = Extraction.assign(_patients,Extraction.support(board,survival))
+    if _phase=="escort_review":
+        _show("OVERDUE")
+    else:
+        _post_battle()
+    return true
+
+
+# A changed report voids the open action, including a previously viable carry.
+func _search_ready() -> bool:
+    var day = _state.questing_day
+    if not day.senn_available or (_search.get("orra_present",false) and not day.orra_available):
+        return false
+    if not _dispatch.is_empty():
+        var original: Dictionary = _dispatch.report
+        for key in ["lead","orra_present","relieved_by","vehicle_id"]:
+            if original.get(key)!=_search.get(key):
+                return false
+    return Extraction.search_valid(_active(),_result,_search)
+
+
+func update_search(report: Dictionary) -> bool:
+    if _phase!="escort_review" or _active().is_empty() or not Ford.same_expedition(_active(),report):
+        return false
+    if report!=_search:
+        _search = report.duplicate(true)
+        _show(_cue)
+        search_changed.emit()
+    return _search_ready()
+
+
+func _can_speak(id: String) -> bool:
+    var person: Dictionary = _result.actors[id]
+    return person.alive and person.state=="up" and person.hp>0 and person.available and person.get("can_speak",true)
+
+
+func _return_lines() -> Array:
+    var lines := []
+    var hound: Dictionary = _result.actors[Roster.BRACKEN]
+    var tovan := _can_speak(Roster.TOVAN)
+    var mara := _can_speak(Roster.MARA)
+    var fled: bool = _battle.wolves.values().has("fled")
+    if _patients.is_empty() and tovan and hound.alive and hound.hp==hound.normal_max_hp and _result.losses.is_empty():
+        lines.append("F01")
+    if fled:
+        if mara:
+            lines.append("F02")
+        if tovan:
+            lines.append("F03")
+    elif mara:
+        lines.append("F04")
+    if tovan and not hound.alive:
+        lines.append("F06")
+    elif tovan and hound.hp<hound.normal_max_hp:
+        lines.append("F05")
+    if mara and not _result.actors[Roster.TOVAN].alive:
+        lines.append("F07")
+    if tovan and not _result.actors[Roster.MARA].alive:
+        lines.append("F08")
+    if mara and _result.actors[Roster.LEAD].state=="stable":
+        lines.append("F09")
+    return lines
+
+
+func _post_battle() -> void:
+    _lines = _return_lines()
+    _show(_lines.pop_front() if not _lines.is_empty() else "WITHDRAW")
+
+
+func _withdraw(action: String) -> bool:
+    var active := _active()
+    var board = _board_ref.get_ref()
+    if active.is_empty() or board==null or board.disposition()!=_battle or board.survival!=_result:
+        return false
+    var journal := "We crossed the ford, but turned back before the oak."
+    if action=="EXTRACT":
+        if _phase!="escort_review" or _contact.is_empty() or not _search_ready():
+            return false
+        journal = "We were overdue. They found us at the ford."
+    else:
+        if not Ford.return_ready(active,_battle,_result) or _support.size()!=_patients.size() \
+                or _support!=Extraction.assign(_patients,Extraction.support(board,_result)):
+            return false
+        if action=="ASSIST":
+            if _phase!="assisted_review" or Roster.LEAD not in _patients:
+                return false
+        elif action!="F11" or _phase!="return_choice" or not _can_speak(Roster.LEAD):
+            return false
+    if not _state.roster.return_from_ford(_expedition,_result.actors,_patients):
+        return false
+    for id in [Roster.MARA,Roster.TOVAN]:
+        _state.packing.set_permission(id,false)
+    _phase = "evening"
+    _return_receipt = {"expedition_id":_expedition,"event_id":_token,"return_choice":action,
+        "assisted":action!="F11","support":_support.duplicate(),"patients":_patients.duplicate(),
+        "search":_search.duplicate(true) if action=="EXTRACT" else {},
+        "day":_battle.day,"through":_battle.through,"wolves":_battle.wolves.duplicate(true),
+        "losses":_result.losses.duplicate(),"journal":journal}
+    _show("CAMP")
+    return true
+
+
+func morning() -> void:
+    if _phase=="evening" and _state.questing_day.snapshot().day==_return_receipt.day+1:
+        _phase = "morning"
+        _token = ""

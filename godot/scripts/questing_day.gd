@@ -15,6 +15,9 @@ var _state:
         return load("res://scripts/game_state.gd")
 var _campaign := "campaign-%d" % get_instance_id()
 var _day := 1
+const Night = preload("res://scripts/camp_night.gd")
+var night := Night.new()
+var _trial := false
 var _revision := 0
 var _step := "C01"
 var _appeal := ""
@@ -28,6 +31,8 @@ var _basis := {}
 var _serial := 0
 # Orra is a watch contact, not a roster member or an inventory owner.
 var orra_available := true
+var alden_available := true
+var senn_available := true
 
 
 func snapshot() -> Dictionary:
@@ -106,6 +111,7 @@ func preview() -> Dictionary:
 func cancel() -> void:
     _view = {}
     _basis = {}
+    _trial = false
 
 
 func begin_oak() -> Dictionary:
@@ -180,7 +186,15 @@ func _current(route: String) -> Dictionary:
     for id in _state.packing.departure_blockers(ids):
         if id not in blocked:
             blocked.append(id)
-    return {"route":route,"campaign_id":_campaign,"day":_day,"revision":_revision,
+    if _trial and route=="oak":
+        for id in [Roster.MARA,Roster.TOVAN]:
+            var gear = _state.roster.inventory_for(id)
+            var delta := 500 if id==Roster.MARA else 750
+            if not gear.provisions.is_empty() or gear.provisions.is_read_only() or loads[id].get("room_g",-1)<delta:
+                if id not in blocked:
+                    blocked.append(id)
+    return {"trial":_trial,"route":route,"campaign_id":_campaign,"day":_day,"revision":_revision,
+        "check_in":route=="oak" and alden_available and senn_available and _speaker("Mara"),
         "packing_revision":_state.packing._revision,
         "party":ids,"blocked":blocked,"loads":loads,"roster":_state.roster.snapshot(),
         "identity":_state.character.duplicate(true),"gift":_state.gift.snapshot(),
@@ -208,13 +222,37 @@ func confirm(token: String) -> Dictionary:
     var expedition := "%s/day-%d" % [_campaign,_day]
     if not _state.roster.assign_expedition(_basis.party,expedition):
         return {}
+    if _trial and _basis.route=="oak":
+        for id in [Roster.MARA,Roster.TOVAN]:
+            _state.roster.inventory_for(id).provisions.assign(Night.trial_lots(id))
+        _basis.roster = _state.roster.snapshot()
+        for id in [Roster.MARA,Roster.TOVAN]:
+            _basis.loads[id] = _state.packing.load_details(id)
     _revision += 1
     _receipt = {"campaign_id":_campaign,"expedition_id":expedition,"day":_day,
         "route":_basis.route,"party":_basis.party.duplicate(),"revision":_revision,
         "phase":"committed","choice":"oak.leave" if _basis.route=="oak" else "bridge.C14",
         "event_id":token,"day_spent":true,
+        "check_in":"ford_before_dusk" if _basis.route=="oak" and _basis.get("check_in",false) else "",
         "agreement":_basis.agreement,"departure":_basis.duplicate(true)}
     _state.gift.interrupt()
     _state.packing.invalidate()
     cancel()
     return _receipt.duplicate(true)
+
+func toggle_trial(token: String) -> Dictionary:
+    if _day!=1 or not _at_camp() or _basis.get("route")!="oak" or _view.get("token")!=token:
+        return {}
+    _trial = not _trial
+    return _propose("oak")
+
+
+func finish_night(source: Night) -> void:
+    if self!=_state.questing_day or source!=night or journey.snapshot().phase!="evening":
+        return
+    var receipt := night.receipt()
+    if receipt.get("day")!=_day or receipt.get("expedition_id")!=_receipt.expedition_id:
+        return
+    _day += 1
+    _revision += 1
+    journey.morning()

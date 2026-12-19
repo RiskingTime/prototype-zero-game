@@ -32,6 +32,8 @@ const Bridge = preload("res://scripts/campaign_gift.gd")
 var _bridge: Bridge
 const Expedition = preload("res://scripts/camp_expedition.gd")
 var _expedition: Expedition
+var _bedroll: Button
+var _night_panel
 var _answers: VBoxContainer
 var _trade: TradeScreen
 var _talk: HBoxContainer
@@ -64,7 +66,10 @@ func _ready() -> void:
     resized.connect(_fit_art)
     _fit_art()
     _show_character()
-    if GameState.questing_day.committed():
+    if _returned():
+        _build_bedroll()
+        close_destination()
+    elif GameState.questing_day.committed():
         _open = "Departure"
         _layout_panel(false,false)
         _expedition.checkpoint()
@@ -124,7 +129,7 @@ func open_destination_name() -> String:
 
 
 func open_destination(destination: String) -> bool:
-    if GameState.questing_day.committed():
+    if GameState.questing_day.committed() and (not _returned() or destination not in ["Character Profile","Character Inventory"]):
         return false
     if destination in CATEGORIES and _open in ["", "Blacksmith"]:
         _origin = "Blacksmith"
@@ -302,8 +307,11 @@ func _end_trade() -> void:
 
 
 func close_destination() -> void:
-    if GameState.questing_day.committed():
+    if GameState.questing_day.committed() and not _returned():
         return
+    if _night_panel != null:
+        _night_panel.close()
+        _night_panel = null
     _expedition.clear()
     _clear_answers()
     _answers.hide()
@@ -330,7 +338,11 @@ func close_destination() -> void:
     _open = ""
     _surface.hide()
     _choose.show()
-    _destination_buttons[previous if previous != "" else "Campfire"].grab_focus()
+    if _returned():
+        _bedroll.text = "Day 2   ·   Morning" if GameState.questing_day.snapshot().day==2 else "Bedroll   ·   Evening"
+        _bedroll.grab_focus()
+    else:
+        _destination_buttons[previous if previous != "" else "Campfire"].grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -553,3 +565,38 @@ func _show_character() -> void:
     _character_identity.text = "  ·  ".join(identity)
     var scores: Dictionary = record.get("attributes", {})
     _scores.text = "Scores: " + Options.scores_text(scores) if not scores.is_empty() else "No class yet"
+
+func _returned() -> bool:
+    return GameState.questing_day.journey.snapshot().phase in ["evening","morning"]
+
+
+func _build_bedroll() -> void:
+    for id in ROOT_STOPS:
+        if id not in ["Character Inventory","Character Profile"]:
+            destination_button(id).disabled = true
+            destination_button(id).focus_mode = Control.FOCUS_NONE
+    _bedroll = Button.new()
+    _bedroll.name = "Bedroll"
+    _bedroll.position = Vector2(490,550)
+    _bedroll.size = Vector2(260,58)
+    _choose.add_child(_bedroll)
+    _bedroll.pressed.connect(_open_bedroll)
+    var stops := [_bedroll,destination_button("Character Inventory"),destination_button("Character Profile")]
+    for i in stops.size():
+        var b: Button = stops[i]
+        b.focus_next = b.get_path_to(stops[(i+1)%3])
+        b.focus_previous = b.get_path_to(stops[i-1])
+        b.focus_neighbor_bottom = b.focus_next
+        b.focus_neighbor_right = b.focus_next
+        b.focus_neighbor_top = b.focus_previous
+        b.focus_neighbor_left = b.focus_previous
+
+
+func _open_bedroll() -> void:
+    if _open!="" or not _returned():
+        return
+    _open = "Bedroll"
+    _choose.hide()
+    _night_panel = preload("res://scripts/bedroll.gd").new()
+    add_child(_night_panel)
+    _night_panel.open(close_destination)

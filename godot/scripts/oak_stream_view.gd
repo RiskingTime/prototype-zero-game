@@ -22,14 +22,17 @@ const PORTRAITS := {
 
 func _ready() -> void:
     _journey = State.questing_day.journey
+    if _journey.snapshot().phase=="escort_review":
+        _journey.search_changed.connect(_render)
     theme = MenuTheme.build()
     var background := TextureRect.new()
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
     var pack := Pack.new()
-    if pack.load_path(Journey.FILM):
+    if _journey.snapshot().phase=="stream" and pack.load_path(Journey.FILM):
         background.texture = pack.frames.get("ridge.webp")
+    background.visible = _journey.snapshot().phase == "stream"
     add_child(background)
     _voice.name = "StreamVoice"
     add_child(_voice)
@@ -91,7 +94,47 @@ func _render() -> void:
         _text.text = "The patrol is unavailable. No further action was taken." if view.is_empty() else "The patrol has reached the ford. Combat is not connected in this build."
         _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
     else:
-        var line: Dictionary = Journey.lines()[view.cue]
+        if view.cue in ["terminal","no_eligible_party"]:
+            _voice.stop()
+            _speaker.text = "The ford"
+            _text.text = "You died at the ford." if view.cue=="terminal" else "No one can act. The patrol’s fate is unresolved."
+            _details.hide()
+            if view.cue=="terminal":
+                _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
+                _choices.get_child(0).grab_focus()
+            return
+        if view.cue in ["OVERDUE","SEARCHING","CONTACT"]:
+            _voice.stop()
+            _speaker.text = "The overdue patrol"
+            _text.text = "The patrol missed its check-in. Senn Vale can lead a search."
+            if view.cue=="SEARCHING":
+                _text.text = "The search party follows the patrol’s route to the ford."
+            elif view.cue=="CONTACT":
+                _text.text = "Senn checks the bank with his pole. A light falls across the wet stones."
+            if view.actions.is_empty():
+                _text.text = "No capable escort remains. The patrol needs a verified search party and safe transport."
+            else:
+                var action: String = view.actions[0]
+                var captions := {"DISPATCH":"Follow the search party","CONTACT":"At the ford","EXTRACT":"Return with the carter"}
+                _button(action,captions[action],_answer.bind(view.token,action))
+                _choices.get_child(0).grab_focus()
+            _details.hide()
+            return
+        if view.cue == "WITHDRAW":
+            _voice.stop()
+            _speaker.text = "The crossing is clear"
+            _text.text = "The oak lies farther on." if "F11" in view.actions else "The injured need safe transport."
+            if "F11" in view.actions:
+                _button("F11","We’ve done enough. Let’s go back.",_answer.bind(view.token,"F11"))
+                _choices.get_child(0).grab_focus()
+            elif "ASSIST" in view.actions:
+                _text.text = "The patrol can bring you back to Camp."
+                _button("ASSIST","Continue to Camp",_answer.bind(view.token,"ASSIST"))
+                _choices.get_child(0).grab_focus()
+            _details.text = view.error
+            _details.visible = view.error!=""
+            return
+        var line: Dictionary = Journey.RETURN_LINES.data[view.cue] if view.cue.begins_with("F") else Journey.LINES.data[view.cue]
         _speaker.text = "At the stream" if line.speaker == "Narration" else line.speaker
         _text.text = line.text
         if PORTRAITS.has(line.speaker):
@@ -111,7 +154,7 @@ func _render() -> void:
         if view.error != "":
             _details.text = view.error
         for action in view.actions:
-            var label: String = LABELS.get(action,Journey.lines().get(action,{}).get("text",action))
+            var label: String = LABELS.get(action,Journey.LINES.data.get(action,{}).get("text",action))
             _button(action,label,_answer.bind(view.token,action))
     _details.visible = _details.text != ""
     _choices.get_child(0).grab_focus()
@@ -119,5 +162,12 @@ func _render() -> void:
 
 func _answer(token: String, action: String) -> void:
     var next := _journey.resolve(token,action)
+    if next.get("cue") == "CAMP":
+        get_tree().change_scene_to_file("res://scenes/camp.tscn")
+        return
+    if next.get("cue") == "ENC-001" and not _journey.encounter_request().is_empty():
+        _voice.stop()
+        get_tree().change_scene_to_file("res://scenes/ford_session.tscn")
+        return
     if not next.is_empty() or _journey.preview().is_empty():
         _render()
