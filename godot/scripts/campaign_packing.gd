@@ -272,6 +272,12 @@ func treasury() -> Dictionary:
     return total
 
 
+func treasury_value_copper() -> int:
+    # A denomination-independent display value, never a settlement operation.
+    var totals := treasury()
+    return totals.gold * 10000 + totals.silver * 100 + totals.copper
+
+
 func display_name(owner: String) -> String:
     if owner == Roster.LEAD:
         return _state.character_name(_state.character)

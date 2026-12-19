@@ -181,9 +181,9 @@ func _camp_controls() -> void:
     info.name = "CarryLoad"
     if not d.is_empty():
         var total: Dictionary = _packing.treasury()
-        _explain(info, "Worn %d g · Pack %d g · Food %d g · Coins %d g\nPurse %d gold / %d silver / %d copper\nPresent carriers %d gold / %d silver / %d copper" % [
+        _explain(info, "Worn %d g · Pack %d g · Food %d g · Coins %d g\nPurse %d gold / %d silver / %d copper\nPresent carriers %d gold / %d silver / %d copper\nCombined value in copper: %d" % [
             d.worn_g,d.packed_g,d.food_g,d.coins_g,purse.gold,purse.silver,purse.copper,
-            total.gold,total.silver,total.copper])
+            total.gold,total.silver,total.copper,_packing.treasury_value_copper()])
 
 
 func select_carrier(id: String) -> bool:

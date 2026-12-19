@@ -64,6 +64,8 @@ func run() -> void:
     verify(p.exchange("Iven",Mara,cart,{},q.token) != "", "replay")
     verify(hunter.bags.healingPotion == 1 and p.coins(Mara).gold == 10 and market.gold == 20, "selected owner")
     verify(p.treasury().gold == 30 and p.treasury().copper == 50, "shared total")
+    p.coins(Mara).silver = 2
+    verify(p.treasury_value_copper() == 300250 and p.coins(Mara).silver == 2 and market.gold == 20, "value without conversion")
     lead.bags.plateArmor = 1
     verify(p.transfer(Lead,Mara,"plateArmor",1) == "" and p.departure_blockers() == [Mara], "overload")
     verify(p.transfer(Mara,Lead,"plateArmor",1) == "" and p.departure_blockers() == [Lead], "reverse")
@@ -122,6 +124,17 @@ func check_camp() -> void:
     sheet.equip_selected()
     verify(sheet._gear.equipment[Mara].get("mainHand") == "longbow", "restore own trial kit")
     verify(State.inventory.equipment.keys() == [Lead] and State.character == identity, "no lead contamination")
+    sheet.select_carrier(Lead)
+    sheet.choose("healingPotion")
+    var menu = sheet.find_child("Redistribute",true,false)
+    verify(menu != null and not menu.disabled, "active transfer menu")
+    if menu != null and not menu.disabled:
+        var popup = menu.get_popup()
+        popup.index_pressed.emit(0)
+        popup.index_pressed.emit(0)
+        verify(State.inventory.bags.healingPotion == 2 and State.roster.inventory_for(Mara).bags.get("healingPotion") == 1, "one transfer per menu")
+        verify(p.transfer(Mara,Lead,"healingPotion",1) == "", "return potion")
+    sheet.select_carrier(Mara)
     camp.close_destination()
     await process_frame
     camp.open_destination("Blacksmith")
