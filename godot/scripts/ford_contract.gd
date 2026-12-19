@@ -41,6 +41,15 @@ static func valid_entry(entry: Dictionary, active: Dictionary) -> bool:
         return false
     if not entry.get("loadout_refs") is Dictionary or not entry.get("revision") is int or entry.revision < 0:
         return false
+    # The committed day and the gear at deployment advance independently.
+    # Legacy isolated encounters have no departure event or packing ledger.
+    var live := active.has("event_id") or entry.has("packing_revision")
+    if active.has("revision") and active.revision!=entry.revision:
+        return false
+    if live and (not active.get("revision") is int or not entry.get("packing_revision") is int or entry.packing_revision<0):
+        return false
+    if entry.has("character") and (not entry.character is Dictionary or entry.character.get("class")!=entry.stream_choice):
+        return false
     for id in IDS:
         var actor = entry.actors.get(id)
         if not actor is Dictionary or not valid_actor(actor,id) or actor.hp == 0:
@@ -52,6 +61,8 @@ static func valid_entry(entry: Dictionary, active: Dictionary) -> bool:
         if id != Roster.BRACKEN:
             var ref = entry.loadout_refs.get(id)
             if not ref is Dictionary or ref.get("owner") != id or ref.get("revision") != entry.revision:
+                return false
+            if live and (not ref.get("packing_revision") is int or ref.packing_revision!=entry.packing_revision):
                 return false
             if ref.get("carry_ok") != true or not actor.get("equipment") is Dictionary:
                 return false

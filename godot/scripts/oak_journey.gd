@@ -175,7 +175,8 @@ func encounter_request() -> Dictionary:
             actor.merge({"hp":18,"normal_max_hp":18,"effective_max_hp":18})
         if id != Roster.BRACKEN:
             loads[id] = _state.packing.load_details(id)
-            refs[id] = {"owner":id,"revision":revision,"carry_ok":loads[id].get("excess_g",-1)==0}
+            refs[id] = {"owner":id,"revision":revision,"packing_revision":_state.packing._revision,
+                "carry_ok":loads[id].get("excess_g",-1)==0}
     var request := {"encounter_id":Ford.ENCOUNTER,"campaign_id":active.campaign_id,
         "expedition_id":_expedition,"event_id":_token,"day":active.day,"route":"oak",
         "member_ids":active.party,"actors":actors,"loadout_refs":refs,

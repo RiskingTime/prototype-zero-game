@@ -71,6 +71,9 @@ func stream(journey, receipt: Dictionary) -> void:
     var stale := entry.duplicate(true)
     stale.loadout_refs.created.revision += 1
     check(not Ford.valid_entry(stale,receipt) and not journey.begin_battle(stale),"wrong loadout ref")
+    var old_ref := entry.duplicate(true)
+    old_ref.loadout_refs.created.packing_revision -= 1
+    check(not Ford.valid_entry(old_ref,receipt) and not journey.begin_battle(old_ref),"stale carrier version")
     State.packing.invalidate()
     check(not journey.begin_battle(entry),"stale equipment snapshot")
     entry = journey.encounter_request()
@@ -94,6 +97,16 @@ func stream(journey, receipt: Dictionary) -> void:
             var reply: Dictionary = service.resolve(initial,event,battle.pending)
             check(reply.ok and reply.through==1 and battle.acknowledge(reply),"first event accepted")
             check(not battle.acknowledge(reply),"duplicate acknowledgement refused")
-            print("ENC-001 event 1 accepted. Expedition %d, packing %d." % [entry.revision,entry.packing_revision])
+            for seq in [2,3]:
+                if battle.pending.is_empty():
+                    battle.end_turn()
+                var pending: Dictionary = battle.pending.duplicate(true)
+                check(pending.get("seq")==seq and reply.departure_receipt==receipt,"preserve receipt across turns")
+                var invalid := reply.duplicate(true)
+                invalid.departure_receipt.revision += 1
+                check(not service.resolve(invalid,pending,battle.pending).ok,"tampered receipt rejected")
+                reply = service.resolve(reply,pending,battle.pending)
+                check(reply.ok and reply.through==seq and battle.acknowledge(reply),"later event accepted")
+            print("ENC-001 through event 3. Expedition %d, packing %d." % [entry.revision,entry.packing_revision])
     unload_current_scene()
     await process_frame
