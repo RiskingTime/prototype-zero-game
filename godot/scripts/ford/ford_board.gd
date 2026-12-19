@@ -7,6 +7,11 @@ signal casualty_selected(id: String)
 const Battle = preload("res://scripts/ford/ford_battle.gd")
 const Dice = preload("res://scripts/ford/ford_roll.gd")
 const MARKS = ["YOU","MA","TO","BR","G1","G2","LW"]
+const Presentation = preload("res://scenes/ford/presentation/ford_view.tscn")
+var _clip := Control.new()
+var _view = Presentation.instantiate()
+var _fit_side := 42.0
+var _home := Vector2.ZERO
 var battle := Battle.new()
 var dice := Dice.new()
 var end := Button.new()
@@ -26,6 +31,11 @@ var confirm := ConfirmationDialog.new()
 var _scheduled := false
 
 func _ready() -> void:
+    _clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _clip.clip_contents = true
+    add_child(_clip)
+    _clip.add_child(_view)
+    _view.zoom_requested.connect(_zoom)
     add_child(dice)
     end.text = "End turn    [Space]"
     end.pressed.connect(_end_turn)
@@ -50,6 +60,9 @@ func _fit() -> void:
     side = floorf(minf((size.x-320)/17.0,(size.y-76)/13.0))
     side = maxf(side,18)
     origin = Vector2(32,(size.y-13*side)*0.5)
+    _fit_side = side
+    _home = origin
+    _clip.size = Vector2(origin.x+17*side+12,size.y)
     info.position = Vector2(origin.x+17*side+24,32)
     info.size = Vector2(size.x-info.position.x-12,size.y-120)
     end.position = Vector2(info.position.x,size.y-70)
@@ -59,7 +72,7 @@ func _fit() -> void:
     leave.position = end.position
     for button in [helper,aid_button,leave]:
         button.size = end.size
-    queue_redraw()
+    _present()
 
 func _aid() -> void:
     if helper.selected < 0:
@@ -157,7 +170,7 @@ func _refresh() -> void:
     if selected != "":
         lines.append("\n"+selected)
     info.text = "\n".join(lines)
-    queue_redraw()
+    _present()
 
 func _end_turn() -> void:
     if _player():
@@ -171,8 +184,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
         _end_turn()
 
 func _gui_input(event: InputEvent) -> void:
-    if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        choose(Vector2i(((event.position-origin)/side).floor()))
+    if dice.is_open() or not event is InputEventMouse or not _clip.get_rect().has_point(event.position):
+        return
+    if event is InputEventMouseMotion:
+        if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+            origin += event.relative
+            _limit_camera()
+        return
+    if not event is InputEventMouseButton or not event.pressed:
+        return
+    match event.button_index:
+        MOUSE_BUTTON_LEFT:
+            choose(_pick(event.position))
+        MOUSE_BUTTON_WHEEL_UP:
+            _view.request_zoom(1.2,event.position)
+        MOUSE_BUTTON_WHEEL_DOWN:
+            _view.request_zoom(1.0/1.2,event.position)
+        MOUSE_BUTTON_RIGHT:
+            side = _fit_side
+            origin = _home
+            _present()
 
 func choose(cell: Vector2i) -> void:
     if dice.is_open() or not battle.pending.is_empty() or not battle.layout.contains(cell) or battle.outcome != "":
@@ -198,41 +229,47 @@ func choose(cell: Vector2i) -> void:
         battle.move(cell)
     _pump()
 
-func _text(at: Vector2, value: String, color := Color.WHITE) -> void:
-    var px := clampi(int(side*0.32),10,19)
-    draw_string(ThemeDB.fallback_font,at+Vector2(-side*0.5,px*0.34),value,HORIZONTAL_ALIGNMENT_CENTER,side,px,color)
+func _pick(point: Vector2) -> Vector2i:
+    return Vector2i(((point-origin)/side).floor())
+
+
+func _zoom(factor: float, anchor: Vector2) -> void:
+    var cell_point := (anchor-origin)/side
+    side = clampf(roundf(side*factor),_fit_side,_fit_side*2)
+    origin = anchor-cell_point*side
+    _limit_camera()
+
+
+func _limit_camera() -> void:
+    origin = origin.clamp(_home-Vector2(17,13)*(side-_fit_side),_home)
+    _present()
+
+
+func _present() -> void:
+    if battle.entry.is_empty():
+        _view.present({})
+        return
+    var units := []
+    for u in battle.units:
+        var actor: Dictionary = battle.entry.actors.get(u.id,{})
+        var condition: Dictionary = battle.survival.get("actors",{}).get(u.id,{})
+        var state: String = battle.wolves.get(u.id,condition.get("state","up"))
+        if state in ["fled","defeated"]:
+            continue
+        var appearance: Dictionary = actor.get("appearance",{})
+        if u.id=="created":
+            appearance = battle.entry.get("character",{}).get("appearance",appearance)
+        units.append({"id":u.id,"team":u.team,"hp":u.hp,"max_hp":u.max_hp,"state":state,
+            "cell":u.cell,"equipment":actor.get("equipment",{}),"appearance":appearance})
+    _view.present({"origin":origin,"side":side,"viewport_size":_clip.size,
+        "terrain":Battle.Config.data.grid.rows,"costs":costs,"units":units,
+        "active_id":battle.active.id if battle.active else "","rain":true})
+
 
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO,size),Color("121f21"))
-    if battle.entry.is_empty():
-        return
-    for y in 13:
-        _text(origin+Vector2(-0.38,y+0.5)*side,str(y+1))
-        for x in 17:
-            var c := Vector2i(x,y)
-            var center := origin+(Vector2(c)+Vector2(0.5,0.5))*side
-            if y == 0:
-                _text(center-Vector2(0,side*0.85),String.chr(65+x))
-            var tile := Rect2(center-Vector2.ONE*side/2,Vector2.ONE*side).grow(-1)
-            var t := battle.terrain(c)
-            var color := Color({"#":"243c34","~":"20536b","=":"488489","O":"947849"}.get(t,"59634c"))
-            draw_rect(tile,color)
-            if t == "#":
-                _text(center,"▲",Color("477358"))
-            elif t == "O":
-                _text(center,"Oak")
-            elif t == "=":
-                _text(center,"≈",Color("d7faff"))
-            if costs.has(c):
-                draw_rect(tile,Color("c5e59d"),false,2)
-                _text(center,str(costs[c]))
-    for i in battle.units.size():
-        var u = battle.units[i]
-        if battle.wolves.get(u.id,"active") != "active":
-            continue
-        var center := origin+(Vector2(u.cell)+Vector2(0.5,0.5))*side
-        if u == battle.active:
-            draw_circle(center,side*0.49,Color("ffe397"))
-        draw_circle(center,side*0.426,Color("184355") if u.team == "hero" else Color("79392c"))
-        _text(center,MARKS[i] if u.alive() else "+"+MARKS[i])
-        draw_rect(Rect2(center+Vector2(-0.35,0.34)*side,Vector2(0.7*side*u.hp/u.max_hp,3)),Color("b3e79a"))
+
+
+func _exit_tree() -> void:
+    if is_instance_valid(_view):
+        _view.present({})
