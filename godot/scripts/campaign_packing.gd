@@ -171,7 +171,7 @@ func dagger_capacity_error(owner: String) -> String:
     return "" if details.room_g >= mass_of("dagger") else "Make room for the dagger first."
 
 
-func transfer(source: String, destination: String, id: String, count, request_id := "") -> String:
+func transfer(source: String, destination: String, id: String, count, request_id := "", instance_id := "") -> String:
     if source == destination or not permitted(source) or not permitted(destination):
         return "Both carriers must be present and willing."
     if request_id != "" and _completed.has(request_id):
@@ -185,10 +185,17 @@ func transfer(source: String, destination: String, id: String, count, request_id
         return "Cannot verify both loads."
     if a.get(id, 0) < count or b.get(id, 0) > MAX_COUNT - count:
         return "Check the available quantity."
+    var tagged: bool = id == "dagger" and _state.gift.moves_unit(source,count,a[id],instance_id)
+    if instance_id != "" and not tagged:
+        return "That dagger is unavailable."
+    if a.is_read_only() or b.is_read_only():
+        return "A pack is locked."
     a[id] -= count
     if not money and a[id] == 0:
         a.erase(id)
     b[id] = b.get(id, 0) + count
+    if tagged:
+        _state.gift._place("pack",destination)
     if request_id != "":
         _completed[request_id] = true
     invalidate()
@@ -216,7 +223,7 @@ func _reason(plan: Dictionary, trader: String, owner: String) -> String:
     return "Cannot verify the purses or load."
 
 
-func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary) -> Dictionary:
+func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary, instance_id: String) -> Dictionary:
     if not permitted(owner) or selected_owner != owner:
         return {"error":"Select an eligible carrier."}
     var gear = _session.inventory_for(owner)
@@ -262,6 +269,11 @@ func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary)
         else:
             q.credit_cp -= unit*delta
     q.net_cp = q.cost_cp-q.credit_cp
+    var gift = _state.gift
+    var selling: bool = gift.moves_unit(owner,sell.get("dagger",0),gear.bags.get("dagger",0),instance_id)
+    var buying_gift: bool = gift.moves_unit(trader,buy.get("dagger",0),person.stock.get("dagger",0),instance_id,true)
+    if instance_id != "" and not (selling or buying_gift):
+        return {"error":"That dagger is unavailable."}
     var goods := _measure(owner,bags,wallet)
     if goods.is_empty():
         return {"error":"Unknown item weight."}
@@ -283,6 +295,8 @@ func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary)
             Payment.value(a)-Payment.value(plan.carrier_after) != q.net_cp:
         return {"error":"Cannot reconcile the final load or payment."}
     return {"trader":trader, "owner":owner, "buy":buy.duplicate(), "sell":sell.duplicate(),
+        "requested":instance_id,"selling_gift":selling,"buying_gift":buying_gift,
+        "locator":gift.snapshot().locator,
         "revision":_revision, "store":gear.get_instance_id(), "market":market.get_instance_id(),
         "previous":person.duplicate(true), "protected":market.protected_items.duplicate(true),
         "equipment":gear.equipment.duplicate(true), "food":gear.provisions.duplicate(true),
@@ -290,9 +304,9 @@ func _proposal(trader: String, owner: String, buy: Dictionary, sell: Dictionary)
         "after":after,"bags":bags,"cash":cash,"stock":stock,"quote":q,"error":""}
 
 
-func quote(trader: String, owner: String, buy: Dictionary, sell: Dictionary) -> Dictionary:
+func quote(trader: String, owner: String, buy: Dictionary, sell: Dictionary, instance_id := "") -> Dictionary:
     _pending.clear()
-    var deal := _proposal(trader,owner,buy,sell)
+    var deal := _proposal(trader,owner,buy,sell,instance_id)
     if deal.error != "":
         deal.merge({"token":"","net":0,"credit":0,"cost":0,"cost_cp":0,"credit_cp":0,"net_cp":0})
         return deal
@@ -315,7 +329,7 @@ func exchange(trader: String, owner: String, buy: Dictionary, sell: Dictionary, 
     _committing = true
     var original: Dictionary = _pending[token]
     _pending.clear()
-    var deal := _proposal(trader,owner,buy,sell)
+    var deal := _proposal(trader,owner,buy,sell,original.requested)
     if deal != original:
         _committing = false
         return "The offer changed. Review it again."
@@ -331,6 +345,10 @@ func exchange(trader: String, owner: String, buy: Dictionary, sell: Dictionary, 
     till.stock.assign(deal.stock)
     for i in 3:
         till[Payment.NAMES[i]] = deal.quote.merchant_after[i]
+    if deal.selling_gift:
+        _state.gift._place("merchant",trader)
+    elif deal.buying_gift:
+        _state.gift._place("pack",owner)
     invalidate()
     trade_completed.emit(trader,owner)
     _committing = false

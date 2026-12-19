@@ -12,7 +12,7 @@ const Marker = preload("res://scripts/camp_marker.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const BACKDROP = preload("res://assets/menu/Mossgate-Camp-Clean.png")
 const ROOT_STOPS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
-    "Town Square", "Character Profile", "Character Inventory"]
+    "Town Square", "Character Profile", "Character Inventory", "North road"]
 const CATEGORIES := ["Weapons", "Equipment"]
 # Plaque centre, pointer tip and clickable painted area in normalized artwork coordinates.
 const PLACES := {
@@ -26,6 +26,9 @@ const PLACES := {
 const COPY := {
     "Campfire": "The fire crackles softly. Your companions are gathered around it.",
 }
+const Bridge = preload("res://scripts/campaign_gift.gd")
+var _bridge: Bridge
+var _answers: VBoxContainer
 var _trade: TradeScreen
 var _talk: HBoxContainer
 var _trade_choice: Button
@@ -120,6 +123,14 @@ func open_destination(destination: String) -> bool:
     if destination == "Campfire" and Dialogue.should_play("MG01"):
         Dialogue.request("MG01", {"camp": "res://scenes/camp.tscn"})
         return get_tree().change_scene_to_file(Dialogue.SCENE) == OK
+    if destination == "North road":
+        _bridge = GameState.gift
+        var first := _bridge.begin_bridge()
+        if first.cue == "":
+            _bridge = null
+            _origin = ""
+            destination_button("Campfire").grab_focus()
+            return false
     _open = "Character Inventory" if destination == "Character Profile" else destination
     var missions := destination in ["Town Square", "The Bent Wren"]
     _destination_title.text = "Town Square  ·  The Bent Wren" if missions else destination
@@ -151,13 +162,71 @@ func open_destination(destination: String) -> bool:
         sheet.configure(destination == "Character Inventory", null, null, GameState.roster.inventory_for(owner), owner)
         sheet.attach_back(_back_to_camp)
     profile_button.disabled = true
-    if _town_square.visible:
+    if _bridge != null:
+        _render_bridge(_bridge.preview())
+    elif _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
     elif _talk.visible and not _trade_choice.disabled:
         _trade_choice.grab_focus()
     else:
         _back_to_camp.grab_focus()
     return true
+
+
+func bridge_view() -> Dictionary:
+    return _bridge.preview() if _bridge != null else {}
+
+
+func _exit_tree() -> void:
+    if _bridge != null:
+        _bridge.interrupt()
+
+
+func _clear_answers() -> void:
+    for button in _answers.get_children():
+        _answers.remove_child(button)
+        button.queue_free()
+
+
+func _render_bridge(view: Dictionary) -> void:
+    _clear_answers()
+    _back_to_camp.visible = view.cue != "CONFIRM"
+    _destination_body.show()
+    _destination_title.text = "North road"
+    if view.cue == "CONFIRM":
+        _destination_body.text = "You’re still at Camp. No journey has begun."
+        if GameState.gift.holds("created"):
+            _destination_body.text += "\nTovan’s dagger is with you."
+    else:
+        var line: Dictionary = Bridge.LINES.data[view.cue]
+        _destination_title.text = line.speaker
+        _destination_body.text = line.text
+        if view.cue == "C08":
+            _destination_body.text += "\n\nDagger   ·   300 g   ·   Goes into your pack"
+    if view.error != "":
+        _destination_body.text += "\n"+view.error
+    for action in view.actions:
+        var button := Button.new()
+        button.name = "Choice_"+action.to_lower()
+        button.text = "Continue" if action == "NEXT" else Bridge.LINES.data[action].text
+        button.custom_minimum_size.y = 48
+        _answers.add_child(button)
+        button.pressed.connect(_answer.bind(view.token,action))
+    _answers.show()
+    _answers.get_child(0).grab_focus()
+
+
+func _answer(token: String, action: String) -> void:
+    if _bridge == null or _bridge.preview().token != token:
+        return
+    if _bridge != GameState.gift:
+        close_destination()
+        return
+    var view := _bridge.resolve(token,action)
+    if view.cue == "":
+        close_destination()
+    else:
+        _render_bridge(view)
 
 
 func _conversation() -> void:
@@ -214,6 +283,12 @@ func _end_trade() -> void:
 
 
 func close_destination() -> void:
+    if _bridge != null:
+        _bridge.interrupt()
+        _bridge = null
+        _clear_answers()
+        _answers.hide()
+        _back_to_camp.show()
     if _trade != null:
         _end_trade()
         return
@@ -283,10 +358,23 @@ func _build_layout() -> void:
         button.mouse_entered.connect(_highlight.bind(destination))
         _register(destination, button)
     _build_card()
+    var north := Button.new()
+    north.name = "NorthRoad"
+    north.text = "North road"
+    north.position = Vector2(510,24)
+    north.size = Vector2(200,52)
+    north.tooltip_text = "Ask about the north road after the campfire conversation."
+    _choose.add_child(north)
+    _register("North road",north)
+    for i in ROOT_STOPS.size():
+        var current := destination_button(ROOT_STOPS[i])
+        current.focus_next = current.get_path_to(destination_button(ROOT_STOPS[(i+1) % ROOT_STOPS.size()]))
+        current.focus_previous = current.get_path_to(destination_button(ROOT_STOPS[i-1]))
     # Left, right, up, down. The noticeboard sits beside the tavern door.
     _neighbours("Campfire", "Character Inventory", "Potions", "Town Square", "Character Inventory")
     _neighbours("Town Square", "The Bent Wren", "Potions", "The Bent Wren", "Campfire")
-    _neighbours("The Bent Wren", "Supplies", "Town Square", "The Bent Wren", "Campfire")
+    _neighbours("The Bent Wren", "Supplies", "Town Square", "North road", "Campfire")
+    _neighbours("North road", "Supplies", "Potions", "North road", "The Bent Wren")
     _neighbours("Supplies", "Supplies", "The Bent Wren", "Supplies", "Blacksmith")
     _neighbours("Blacksmith", "Blacksmith", "Campfire", "Supplies", "Character Profile")
     _neighbours("Potions", "Town Square", "Potions", "The Bent Wren", "Campfire")
@@ -360,7 +448,7 @@ func _layout_panel(character_page: bool, missions: bool) -> void:
     if character_page:
         _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     else:
-        var half := Vector2(308, 246 if missions or _origin in Market.CAMP else 122)
+        var half := Vector2(308, 246 if missions or _origin in Market.CAMP or _bridge != null else 122)
         _surface.set_anchors_preset(Control.PRESET_CENTER)
         _surface.offset_left = -half.x
         _surface.offset_right = half.x
@@ -384,6 +472,9 @@ func _build_panel() -> void:
     _destination_body = Ornate.label(_destination_panel, "", Ornate.BODY_FONT, 21, Ornate.CREAM)
     _destination_body.name = "DestinationBody"
     _destination_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _answers = VBoxContainer.new()
+    _answers.hide()
+    _destination_panel.add_child(_answers)
     _talk = HBoxContainer.new()
     _destination_panel.add_child(_talk)
     _trade_choice = Button.new()

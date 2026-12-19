@@ -72,14 +72,27 @@ func stow(member: String, slot: String) -> void:
     if _accepts(member) and equipment.has(member) and not requires_replacement(member, slot):
         _return_to_pack(member, slot)
 
+# Ignore disposable sheet previews and all legacy battlefield stores.
+func _campaign_gift(member: String):
+    var state = load("res://scripts/game_state.gd")
+    return state.gift if state.roster.inventory_for(member) == self else null
+
 func _return_to_pack(member: String, slot: String) -> void:
     if equipment[member].has(slot):
         var id: String = equipment[member][slot]
         if ITEMS.data.has(id):
             bags[id] = bags.get(id, 0) + 1
         equipment[member].erase(slot)
+        if id == "dagger":
+            var gift = _campaign_gift(member)
+            if gift != null:
+                gift.stowed(member,slot)
 
-func equip(member: String, job: String, id: String) -> void:
+func equip(member: String, job: String, id: String, instance_id := "") -> void:
+    var gift = _campaign_gift(member) if id == "dagger" else null
+    var tagged: bool = gift != null and gift.moves_unit(member,1,bags.get(id,0),instance_id)
+    if instance_id != "" and not tagged:
+        return
     var item: Dictionary = ITEMS.data[id]
     if bags.get(id, 0) <= 0 or not can_wear(member, job, item):
         return
@@ -88,6 +101,8 @@ func equip(member: String, job: String, id: String) -> void:
     _return_to_pack(member, item.slot)
     bags[id] -= 1
     equipment[member][item.slot] = id
+    if tagged:
+        gift._place("slot",member,item.slot)
 
 func apply_to(who) -> void:
     # Companion trial kits are ownership data only. No conversion to legacy combat stats.
