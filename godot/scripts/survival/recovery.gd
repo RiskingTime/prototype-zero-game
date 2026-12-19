@@ -9,8 +9,10 @@ static func _reject(reason: String) -> Dictionary:
 # returned actors. Only the two Ford trial recipes are consumable here.
 static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
     if not C.same_expedition(s,q) or not C._named(q,"settlement_id") or not s.get("revision") is int \
-            or q.get("revision") != s.revision or s.get("settled",false):
+            or s.revision < 0 or q.get("revision") != s.revision or s.get("settled",false):
         return _reject("stale")
+    if q.get("source_revision",s.revision) != s.revision or q.get("encounter_id",s.get("encounter_id")) != s.get("encounter_id"):
+        return _reject("scope")
     if s.get("phase") != "evening" or s.get("arrived") != true or s.get("terminal") != false \
             or s.get("pending") != [] or not s.get("actors") is Dictionary or not s.actors.has(R.LEAD):
         return _reject("arrival")
@@ -70,11 +72,19 @@ static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
         calories[id] += 500*row.portions
         if calories[id] > _need(id):
             return _reject("excess")
+    var projected_hp := {}
     for id in calories:
         if not rates[id] is int or rates[id] < 0 or rates[id] > 100:
             return _reject("shelter")
         morning[id] = _morning(s.actors[id],calories[id],rates[id],s.day)
-    return {"ok":true,"campaign_id":s.campaign_id,"expedition_id":s.expedition_id,"day":s.day,
+        projected_hp[id] = morning[id].hp
+    # Use the caller's forecast token when supplied. Revalidation compares all values.
+    var forecast_id = q.get("forecast_id","%s/%d/%s" % [q.settlement_id,s.revision,
+        JSON.stringify([q.allocation,care]).sha256_text()])
+    if not forecast_id is String or forecast_id.strip_edges().is_empty():
+        return _reject("forecast_id")
+    return {"encounter_id":s.get("encounter_id"),"forecast_id":forecast_id,"source_revision":s.revision,"projected_hp":projected_hp,
+        "ok":true,"campaign_id":s.campaign_id,"expedition_id":s.expedition_id,"day":s.day,
         "settlement_id":q.settlement_id,"revision":s.revision,"allocation":q.allocation.duplicate(true),
         "remaining_portions":remaining,"resource_deltas":draws,"obligations":duties,"morning":morning,"care":care,"offer":offer,
         "first_fire_applied":lead.get("meal_source") == "MG01","shelter":rates}

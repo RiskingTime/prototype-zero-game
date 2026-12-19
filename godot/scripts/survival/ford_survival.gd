@@ -25,24 +25,138 @@ static func evaluate(entry: Dictionary, events: Array, receipt: Dictionary = {})
         p.stabilized = false
         p.fall_round = null
         p.rescue_through_round = null
-    var seen := {}
+    s.seen = {}
+    s.aid_cost = 0
     for event in events:
         if not event is Dictionary:
             return _error("event")
-        if seen.has(event.get("event_id")):
-            if seen[event.event_id] != event:
-                return _error("conflict")
-            continue
-        if s.terminal or not Contract.next_event(event,entry,s.through) or event.round != s.round:
-            return _error("order")
-        var reason := _apply(s,event)
-        if reason != "":
-            return _error(reason)
-        seen[event.event_id] = event
-        s.through = event.seq
-        if _helpers(s).is_empty():
-            for id in s.pending.duplicate():
-                _die(s,id,"no_helper")
+        var result := _advance(s,event,event)
+        if not result.ok:
+            return result
+    return _summary(s)
+
+# Live API. Start with a validated entry, then pass the last accepted result.
+# Board is the current action snapshot. Never trust rescue evidence from a request.
+static func resolve(state: Dictionary, event: Dictionary, board: Dictionary) -> Dictionary:
+    var s: Dictionary
+    if not state.has("seen"):
+        if state.get("through",0) != 0:
+            return _error("cursor")
+        s = evaluate(state,[])
+        if not s.ok:
+            return s
+    else:
+        if state.get("ok") != true or not state.seen is Dictionary or state.get("through") != state.seen.size():
+            return _error("cursor")
+        s = state.duplicate(true)
+    if not Contract.same_expedition(event,s) or event.get("encounter_id") != s.encounter_id:
+        return _error("foreign")
+    for key in ["campaign_id","expedition_id","day","encounter_id"]:
+        if board.has(key) and board[key] != s[key]:
+            return _error("board_scope")
+    # Never put historical AP debits in a live response.
+    s.costs = {}
+    if s.seen.has(event.get("event_id")):
+        return _replay(s,event)
+    if not Contract.next_event(event,s,s.through) or event.round != s.round:
+        return _error("order")
+    if board.has("through") and board.through not in [s.through,event.seq]:
+        return _error("board_cursor")
+    if board.get("round",s.round) != s.round or not board.get("crossing_clear") is bool:
+        return _error("board")
+    # ENC-001 exposes the authenticated board at battle.pending. disposition()
+    # deliberately withholds crossing_clear until after acknowledgement.
+    var pending := board.has("ap_by_id")
+    if board.get("revision",s.revision) != s.revision or event.get("revision",s.revision) != s.revision:
+        return _error("revision")
+    if pending and (board != event or not board.ap_by_id is Dictionary or not board.get("hp") is Dictionary):
+        return _error("pending")
+    if s.crossing_clear and not board.crossing_clear:
+        return _error("stale_board")
+    if event.kind == "round_end" and (board.crossing_clear or (not pending and board.get("round_end") != true)):
+        return _error("boundary")
+    if event.kind == "crossing_clear" and not board.crossing_clear:
+        return _error("crossing")
+    var e := event.duplicate(true)
+    e.crossing_clear = board.crossing_clear
+    if e.kind == "aid":
+        if board.crossing_clear != s.crossing_clear or not Contract._named(e,"actor") or not Contract._named(e,"target"):
+            return _error("aid_phase")
+        if pending:
+            # Battle.aid checks legal terrain/path before emitting this exact snapshot.
+            e.active = board.get("active")
+            e.ap = board.ap_by_id.get(e.actor)
+            e.actor_cell = board.get("actor_cell")
+            e.target_cell = board.get("target_cell")
+            e.path_accessible = board.get("path_accessible") == true
+            if not e.path_accessible:
+                return _error("path")
+        elif s.crossing_clear:
+            e.path_accessible = _pair(board.get("rescue_paths"),e.actor,e.target)
+        else:
+            if not board.get("cells") is Dictionary or not board.get("ap") is Dictionary:
+                return _error("board_actor")
+            e.active = board.get("active")
+            e.ap = board.ap.get(e.actor)
+            e.actor_cell = board.cells.get(e.actor)
+            e.target_cell = board.cells.get(e.target)
+            if board.has("adjacency") and not _pair(board.adjacency,e.actor,e.target):
+                return _error("adjacency")
+    if e.kind in ["damage","attack","collision_damage"] and s.actors.has(e.get("target")):
+        var before: int = s.actors[e.target].hp
+        if e.get("hp_before",before) != before:
+            return _error("stale_hp")
+        if e.has("hp_after"):
+            if not e.hp_after is int or e.hp_after < 0 or e.hp_after > before:
+                return _error("hp")
+            if not e.has("damage"):
+                e.damage = before-e.hp_after
+            if not e.damage is int or maxi(0,before-e.damage) != e.hp_after:
+                return _error("hp_delta")
+        if e.kind == "collision_damage" or e.has("damage"):
+            e.kind = "damage"
+    if e.kind in ["damage","attack","collision_damage"] and not Contract._named(e,"target"):
+        return _error("target")
+    var result := _advance(s,event,e)
+    if not result.ok:
+        return result
+    if pending:
+        for id in R.IDS:
+            if board.hp.get(id) != s.actors[id].hp:
+                return _error("board_hp")
+    s.crossing_clear = board.crossing_clear
+    return _summary(s)
+
+static func _pair(table: Variant, helper: String, target: String) -> bool:
+    return table is Dictionary and table.get(helper) is Dictionary and table[helper].get(target) == true
+
+static func _replay(s: Dictionary, event: Dictionary) -> Dictionary:
+    if s.seen[event.event_id] != event:
+        return _error("conflict")
+    s.replayed = true
+    s.aid_cost = 0
+    return s
+
+static func _advance(s: Dictionary, event: Dictionary, normalized: Dictionary) -> Dictionary:
+    if s.seen.has(event.get("event_id")):
+        return _replay(s,event)
+    if s.terminal or not Contract.next_event(event,s,s.through) or event.round != s.round:
+        return _error("order")
+    var reason := _apply(s,normalized)
+    if reason != "":
+        return _error(reason)
+    s.seen[event.event_id] = event.duplicate(true)
+    s.event_id = event.event_id
+    s.replayed = false
+    s.through = event.seq
+    s.aid_cost = s.costs.get(event.event_id,{}).get("ap",0)
+    if _helpers(s).is_empty():
+        for id in s.pending.duplicate():
+            _die(s,id,"no_helper")
+    return s
+
+static func _summary(s: Dictionary) -> Dictionary:
+    s.return_allowed = false
     var helpers := _helpers(s)
     for id in R.IDS:
         var p: Dictionary = s.actors[id]
@@ -61,6 +175,9 @@ static func evaluate(entry: Dictionary, events: Array, receipt: Dictionary = {})
             s.route = "assisted"
         s.phase = "escort_review" if s.route == "escort_review" else "resolved"
         s.return_allowed = s.phase == "resolved"
+    for id in R.IDS:
+        s.actors[id].disposition = s.actors[id].state
+    s.disposition = s.route if s.phase == "resolved" else s.phase
     return s
 
 static func _error(reason: String) -> Dictionary:
@@ -150,8 +267,8 @@ static func overdue_eligible(s: Dictionary, search: Dictionary) -> bool:
             return false
     return not search.get("orra_present",false) or search.get("orra_relieved") == true
 
-static func forecast(snapshot: Dictionary, choice: Dictionary) -> Dictionary:
-    return Recovery.forecast(snapshot,choice)
+static func forecast(state: Dictionary, allocation: Dictionary) -> Dictionary:
+    return Recovery.forecast(state,allocation)
 
 # Query against the current result before rendering a helper/target action.
 # Battlefield recomputes cells, remaining AP and path at commit.
