@@ -10,5 +10,11 @@
     "version": 1,
     "bytes": 2920269,
     "sha256": "e4c324d4110715185b9e27bf5a37a3e37bc74e4f4aee0136f4bb4f0933ac9495"
+  },
+  {
+    "id": "mg09",
+    "version": 1,
+    "bytes": 1027858,
+    "sha256": "396de2f2066085679a9c01d05fe517db7f6f20ea283f026d05dce09a5cf25f02"
   }
 ]
