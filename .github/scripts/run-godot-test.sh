@@ -6,6 +6,7 @@ case "$name" in
   atmosphere_acceptance_test.gd) marker='atmosphere_acceptance_test PASSED' ;;
   battle_rules_golden_trace_test.gd) marker='BATTLE RULES GOLDEN TRACE PASSED' ;;
   battlefield_rules_acceptance_test.gd) marker='battlefield_rules_acceptance_test PASSED' ;;
+  bridge_gift_acceptance_test.gd) marker='BRIDGE GIFT ACCEPTANCE PASSED' ;;
   bridge_writer_test.gd) marker='BRIDGE WRITER PASSED' ;;
   camera_acceptance_test.gd) marker='CAMERA ACCEPTANCE PASSED' ;;
   camp_landmarks_acceptance_test.gd) marker='camp_landmarks_acceptance_test PASSED' ;;
