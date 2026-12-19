@@ -6,10 +6,11 @@ const Recovery = preload("res://scripts/survival/recovery.gd")
 
 # Primary validates the committed receipt with Contract.valid_entry before dispatch.
 # Fold the authenticated history. Costs are proposals keyed by event_id, never writes.
-static func evaluate(entry: Dictionary, events: Array) -> Dictionary:
-    var active := entry.merged({"party":entry.get("member_ids"),"day_spent":true})
+static func evaluate(entry: Dictionary, events: Array, receipt: Dictionary = {}) -> Dictionary:
+    var active := receipt if not receipt.is_empty() else {"party":R.IDS,"day_spent":true,"route":"oak",
+        "campaign_id":entry.get("campaign_id"),"day":entry.get("day"),"expedition_id":entry.get("expedition_id")}
     if not Contract.valid_entry(entry,active):
-        return _error("entry")
+        return _error("receipt")
     var s := {"campaign_id":entry.campaign_id,"expedition_id":entry.expedition_id,
         "day":entry.day,"encounter_id":entry.encounter_id,"revision":entry.revision,
         "through":0,"round":1,"actors":entry.actors.duplicate(true),"pending":[],
@@ -114,20 +115,10 @@ static func _apply(s: Dictionary, e: Dictionary) -> String:
             if not s.terminal:
                 s.round += 1
         "aid":
-            if id not in s.pending or e.get("actor") not in _helpers(s):
-                return "helper_or_target"
-            if s.crossing_clear:
-                if e.get("path_accessible") != true:
-                    return "path"
-            else:
-                if e.get("active") != e.actor or not e.get("ap") is int or e.ap not in [2,3]:
-                    return "turn_or_ap"
-                if not e.get("actor_cell") is Vector2i or not e.get("target_cell") is Vector2i:
-                    return "cells"
-                var gap: Vector2i = (e.actor_cell-e.target_cell).abs()
-                if maxi(gap.x,gap.y) != 1:
-                    return "range"
-            s.costs[e.event_id] = {"actor":e.actor,"ap":0 if s.crossing_clear else 2}
+            var eligibility := rescue_eligibility(s,e)
+            if not eligibility.ok:
+                return eligibility.reason
+            s.costs[e.event_id] = {"actor":e.actor,"ap":eligibility.ap}
             p.state = "stable"
             p.stabilized = true
             p.serious_injury = true
@@ -161,3 +152,21 @@ static func overdue_eligible(s: Dictionary, search: Dictionary) -> bool:
 
 static func forecast(snapshot: Dictionary, choice: Dictionary) -> Dictionary:
     return Recovery.forecast(snapshot,choice)
+
+# Query against the current result before rendering a helper/target action.
+# Battlefield recomputes cells, remaining AP and path at commit.
+static func rescue_eligibility(s: Dictionary, e: Dictionary) -> Dictionary:
+    if s.get("ok") != true or s.terminal or e.get("target") not in s.pending or e.get("actor") not in _helpers(s):
+        return _error("helper_or_target")
+    if s.crossing_clear:
+        if e.get("path_accessible") != true:
+            return _error("path")
+        return {"ok":true,"ap":0}
+    if e.get("active") != e.actor or not e.get("ap") is int or e.ap not in [2,3]:
+        return _error("turn_or_ap")
+    if not e.get("actor_cell") is Vector2i or not e.get("target_cell") is Vector2i:
+        return _error("cells")
+    var gap: Vector2i = (e.actor_cell-e.target_cell).abs()
+    if maxi(gap.x,gap.y) != 1:
+        return _error("range")
+    return {"ok":true,"ap":2}

@@ -36,14 +36,8 @@ static func forecast(s: Dictionary, q: Dictionary) -> Dictionary:
             return _reject("injury_cap")
         calories[id] = _need(id) if meal != "" else 0
         rates[id] = p.get("shelter_percent",-1)
-    var offer := ""
+    var offer := hospitality_offer(s)
     var lead: Dictionary = s.actors[R.LEAD]
-    if (lead.hp < lead.normal_max_hp or lead.get("serious_injury",false)) and s.get("penniless") == true \
-            and s.get("adequate_provisions") == false and s.get("other_help") == false \
-            and (calories[R.LEAD] == 0 or rates[R.LEAD] == -1) and s.get("alden_available") is bool:
-        offer = "alden" if s.alden_available else "communal"
-    if s.get("accepted_care","") != "":
-        offer = ""
     var care = q.get("care","")
     if care != "":
         if care != offer:
@@ -118,3 +112,20 @@ static func duty_completion(duties: Dictionary, duty: String, capable: bool, per
     var result := duties.duplicate(true)
     result[duty] = "fulfilled"
     return {"ok":true,"obligations":result}
+
+# Accessible before a shelter selection, including at stable zero HP.
+static func hospitality_offer(s: Dictionary) -> String:
+    if s.get("phase") != "evening" or s.get("arrived") != true or s.get("terminal") != false \
+            or s.get("pending") != [] or s.get("settled",false) or s.get("accepted_care","") != "":
+        return ""
+    var lead = s.get("actors",{}).get(R.LEAD)
+    if not lead is Dictionary or not C.valid_actor(lead,R.LEAD) or lead.get("alive") != true \
+            or lead.get("location") != "camp" or lead.get("state") not in ["up","stable"]:
+        return ""
+    if lead.get("meal_source","") != "" and lead.get("shelter_percent",-1) >= 0:
+        return ""
+    if (lead.hp < lead.normal_max_hp or lead.get("serious_injury",false)) and s.get("penniless") == true \
+            and s.get("adequate_provisions") == false and s.get("other_help") == false \
+            and s.get("alden_available") is bool:
+        return "alden" if s.alden_available else "communal"
+    return ""

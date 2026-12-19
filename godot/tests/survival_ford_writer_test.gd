@@ -37,6 +37,12 @@ func _initialize() -> void:
     var down := S.evaluate(entry,late)
     check(not down.can_act[R.MARA] and down.actors[R.MARA].rescue_through_round == 3,"deadline")
     var rescue := aid(4,3,R.MARA)
+    check(S.rescue_eligibility(down,rescue).ap==2,"preview aid")
+    check(not S.evaluate(entry,[],BASE.merged({"party":R.IDS,"day_spent":false,"route":"oak"})).ok,"unspent")
+    check(not S.evaluate(entry,late+[event(4,3,"round_end"),rescue]).ok,"too late")
+    var early := S.evaluate(entry,late+[event(4,3,"wolf_fled",{"crossing_clear":true})])
+    check(early.phase=="aid" and early.pending==[R.MARA],"flight before expiry")
+    check(not S.rescue_eligibility(early,rescue).ok,"preview path")
     for change in [{"ap":1},{"actor":R.BRACKEN},{"actor_cell":Vector2i(8,9)},{"active":R.LEAD},{"seq":8},{"day":2}]:
         check(not S.evaluate(entry,late+[rescue.merged(change,true)]).ok,"invalid aid")
     var b := S.evaluate(entry,late+[rescue,rescue,event(5,3,"crossing_clear")])
@@ -109,6 +115,7 @@ func evening(b: Dictionary) -> void:
     s.merge({"penniless":true,"adequate_provisions":false,"other_help":false})
     for provider in ["alden","communal"]:
         s.alden_available = provider=="alden"
+        check(S.Recovery.hospitality_offer(s)==provider,"offer before shelter")
         q.care = provider
         var f := S.forecast(s,q)
         check(f.morning.created.hp==3 and f.morning.created.serious_injury,"care")
