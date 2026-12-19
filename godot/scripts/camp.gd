@@ -11,8 +11,10 @@ const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
 const Marker = preload("res://scripts/camp_marker.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const BACKDROP = preload("res://assets/menu/Mossgate-Camp-Clean.png")
-const ROOT_STOPS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
-    "Town Square", "Character Profile", "Character Inventory", "North road"]
+# Camp destinations remain distinct from the pre-departure conversation.
+const CAMP_DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
+    "Town Square", "Character Profile", "Character Inventory"]
+const ROOT_STOPS := CAMP_DESTINATIONS + ["North road"]
 const CATEGORIES := ["Weapons", "Equipment"]
 # Plaque centre, pointer tip and clickable painted area in normalized artwork coordinates.
 const PLACES := {
@@ -69,7 +71,7 @@ func character() -> Dictionary:
 
 
 func destination_names() -> Array:
-    return ROOT_STOPS + CATEGORIES
+    return CAMP_DESTINATIONS + CATEGORIES
 
 
 func landmark_names() -> Array:
