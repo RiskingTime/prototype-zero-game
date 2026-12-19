@@ -32,6 +32,7 @@ case "$name" in
   encounter_rules_test.gd) marker='ENCOUNTER RULES TEST PASSED' ;;
   encounter_units_test.gd) marker='ENCOUNTER UNITS TEST PASSED' ;;
   identity_continuity_writer_test.gd) marker='IDENTITY CONTINUITY PASSED' ;;
+  identity_continuity_acceptance_test.gd) marker='IDENTITY CONTINUITY ACCEPTANCE PASSED' ;;
   legacy_party_acceptance_test.gd) marker='LEGACY PARTY ACCEPTANCE PASSED' ;;
   legacy_party_writer_test.gd) marker='LEGACY PARTY WRITER PASSED' ;;
   initiative_cursor_acceptance_test.gd) marker='INITIATIVE CURSOR PASSED' ;;

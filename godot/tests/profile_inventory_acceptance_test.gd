@@ -551,12 +551,16 @@ func protagonist_profile(sheet, portrait) -> void:
 func protagonist_inventory(sheet, portrait) -> void:
     var page = page_of(sheet)
     slot_layout(sheet, "Camp Inventory")
-    check(State.inventory.equipment["created"].is_empty()
+    # Stage 30B (James): one equipped Simple Robe; the protagonist is still unarmed.
+    check(State.inventory.equipment["created"] == {"clothing": "simpleRobe"}
         and subtree_text(slot_named(sheet, "Main Hand")).contains("Empty"),
         "Camp keeps the protagonist unarmed even when supplies are available")
-    for title in ["Belt", "Clothing", "Cloak", "Legwear"]:
+    for title in ["Belt", "Cloak", "Legwear"]:
         var b = slot_named(sheet, title)
-        check(b != null and b.disabled, "Camp: new %s slot starts empty" % title)
+        check(b != null and b.disabled and subtree_text(b).contains("Empty"), "Camp: new %s slot starts empty" % title)
+    var robe = slot_named(sheet, "Clothing")
+    check(robe != null and subtree_text(robe).contains("Simple Robe") and robe.disabled,
+        "Camp: Clothing shows the Simple Robe, which cannot be removed without a replacement")
     for id in ["RotateLeft", "RotateRight"]:
         var b = first(page, id)
         check(b == null or not live(b), "Camp: %s unavailable without a battlefield sprite" % id)

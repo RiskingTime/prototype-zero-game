@@ -231,8 +231,9 @@ func ac4_record_and_camp() -> void:
         and not "Traveller" in shown, "Character profile shows no class or scores")
     camp.sheet.switch_page()
     await process_frame
-    check(GameState.inventory.bags.is_empty() and GameState.inventory.equipment["created"].is_empty()
-        and GameState.market.gold == 0, "First Camp starts empty after character creation")
+    # Stage 30B (James): the protagonist starts wearing exactly one Simple Robe; nothing else.
+    check(GameState.inventory.bags.is_empty() and GameState.inventory.equipment["created"] == {"clothing": "simpleRobe"}
+        and GameState.market.gold == 0, "First Camp starts with only the Simple Robe after character creation")
     GameState.inventory.bags["swiftBoots"] = 1
     var bags_before: int = GameState.inventory.bags.get("swiftBoots", 0)
     camp.sheet.choose("swiftBoots")
@@ -311,8 +312,9 @@ func ac5_destinations_battles_and_fresh_game() -> void:
     await skip_film(INTRO, "click")
     check(await wait_for_scene(CREATOR), "Second New Game opens the creator after the film")
     check(GameState.character.is_empty() and current_scene.draft() == {"ancestry": "Human", "gender": "Male",
-        "hair_slot": 1} and GameState.inventory.equipment.is_empty(),
-        "New Game clears the identity, the draft and the equipped gear")
+        "hair_slot": 1} and GameState.inventory.equipment == {"created": {"clothing": "simpleRobe"}}
+        and GameState.inventory.bags.is_empty(),
+        "New Game clears the identity, the draft and the equipped gear (Simple Robe only)")
     completed += 1
 
 
