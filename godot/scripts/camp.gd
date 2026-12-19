@@ -30,6 +30,8 @@ const COPY := {
 }
 const Bridge = preload("res://scripts/campaign_gift.gd")
 var _bridge: Bridge
+const Expedition = preload("res://scripts/camp_expedition.gd")
+var _expedition: Expedition
 var _answers: VBoxContainer
 var _trade: TradeScreen
 var _talk: HBoxContainer
@@ -57,11 +59,17 @@ var _character_identity: Label
 
 func _ready() -> void:
     theme = MenuTheme.build()
+    _expedition = Expedition.new(self)
     _build_layout()
     resized.connect(_fit_art)
     _fit_art()
     _show_character()
-    close_destination()
+    if GameState.questing_day.committed():
+        _open = "Departure"
+        _layout_panel(false,false)
+        _expedition.checkpoint()
+    else:
+        close_destination()
 
 
 # --- Public API ----------------------------------------------------------------------------
@@ -116,6 +124,8 @@ func open_destination_name() -> String:
 
 
 func open_destination(destination: String) -> bool:
+    if GameState.questing_day.committed():
+        return false
     if destination in CATEGORIES and _open in ["", "Blacksmith"]:
         _origin = "Blacksmith"
     elif destination in ROOT_STOPS and _open == "":
@@ -164,7 +174,9 @@ func open_destination(destination: String) -> bool:
         sheet.configure(destination == "Character Inventory", null, null, GameState.roster.inventory_for(owner), owner)
         sheet.attach_back(_back_to_camp)
     profile_button.disabled = true
-    if _bridge != null:
+    if destination == "Campfire":
+        _expedition.render(GameState.questing_day.begin_oak())
+    elif _bridge != null:
         _render_bridge(_bridge.preview())
     elif _town_square.visible:
         _town_square.get_node("Mossgate").grab_focus()
@@ -180,6 +192,8 @@ func bridge_view() -> Dictionary:
 
 
 func _exit_tree() -> void:
+    if _expedition != null:
+        _expedition.clear()
     if _bridge != null:
         _bridge.interrupt()
 
@@ -192,6 +206,7 @@ func _clear_answers() -> void:
 
 func _render_bridge(view: Dictionary) -> void:
     _clear_answers()
+    _expedition.speak("bridge",view.cue)
     _back_to_camp.visible = view.cue != "CONFIRM"
     _destination_body.show()
     _destination_title.text = "North road"
@@ -214,6 +229,8 @@ func _render_bridge(view: Dictionary) -> void:
         button.custom_minimum_size.y = 48
         _answers.add_child(button)
         button.pressed.connect(_answer.bind(view.token,action))
+    if view.cue == "CONFIRM":
+        _expedition.offer_bridge(view.token)
     _answers.show()
     _answers.get_child(0).grab_focus()
 
@@ -285,12 +302,18 @@ func _end_trade() -> void:
 
 
 func close_destination() -> void:
+    if GameState.questing_day.committed():
+        return
+    _expedition.clear()
+    _clear_answers()
+    _answers.hide()
+    _back_to_camp.show()
+    _back_to_camp.text = "Back to Camp"
+    _destination_body.add_theme_font_size_override("font_size",21)
     if _bridge != null:
         _bridge.interrupt()
         _bridge = null
-        _clear_answers()
-        _answers.hide()
-        _back_to_camp.show()
+
     if _trade != null:
         _end_trade()
         return
@@ -451,6 +474,8 @@ func _layout_panel(character_page: bool, missions: bool) -> void:
         _surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     else:
         var half := Vector2(308, 246 if missions or _origin in Market.CAMP or _bridge != null else 122)
+        if _open in ["Campfire","North road","Departure"]:
+            half = Vector2(412,330)
         _surface.set_anchors_preset(Control.PRESET_CENTER)
         _surface.offset_left = -half.x
         _surface.offset_right = half.x

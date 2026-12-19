@@ -8,6 +8,7 @@ case "$name" in
   battlefield_rules_acceptance_test.gd) marker='battlefield_rules_acceptance_test PASSED' ;;
   bridge_gift_acceptance_test.gd) marker='BRIDGE GIFT ACCEPTANCE PASSED' ;;
   bridge_writer_test.gd) marker='BRIDGE WRITER PASSED' ;;
+  questing_day_writer_test.gd) marker='QUESTING DAY WRITER PASSED' ;;
   camera_acceptance_test.gd) marker='CAMERA ACCEPTANCE PASSED' ;;
   camp_landmarks_acceptance_test.gd) marker='camp_landmarks_acceptance_test PASSED' ;;
   causeway_stability_acceptance_test.gd) marker='CAUSEWAY STABILITY PASSED' ;;

@@ -23,6 +23,7 @@ static var roster := Roster.new(inventory)
 static var market := preload("res://scripts/trade.gd").new(inventory.purse)
 static var packing := preload("res://scripts/campaign_packing.gd").new(roster)
 static var gift := preload("res://scripts/campaign_gift.gd").new()
+static var questing_day := preload("res://scripts/questing_day.gd").new()
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
 # "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
@@ -40,6 +41,7 @@ static func start_new_game() -> void:
     roster = Roster.new(inventory)
     market = preload("res://scripts/trade.gd").new(inventory.purse)
     gift = preload("res://scripts/campaign_gift.gd").new()
+    questing_day = preload("res://scripts/questing_day.gd").new()
     packing = preload("res://scripts/campaign_packing.gd").new(roster)
     draft = Options.default_draft()
     character = {}
@@ -50,6 +52,7 @@ static func start_new_game() -> void:
 # Give the creator a draft to edit if it was opened without New Game.
 static func ensure_draft() -> Dictionary:
     gift.interrupt()
+    questing_day.cancel()
     packing.invalidate()
     if draft.is_empty():
         draft = Options.default_draft()
