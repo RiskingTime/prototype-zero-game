@@ -11,7 +11,8 @@ This is the canonical workflow for every coding agent on this repository (Claude
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
 - **Engine:** Godot 4.7.2 stable, GDScript. The project lives in `godot/`.
 - **Exports:** Windows and Linux builds must come from the same commit. CI exports Windows and a single-threaded Web build for itch.io. Linux export is a later stage.
-- **Current phase:** Godot Alpha 0.1 vertical slice. New Game leads through the opening film, character creation, the second film and the MG01 campfire conversation to Camp. Town Square offers two encounters that return to Camp. Each implementation stage needs James’s approval.
+- **Current phase:** Godot Alpha 0.1 vertical slice. New Game leads through the opening film, character creation, the second film and the MG01 campfire conversation to Camp. Quest entry follows the authored route. Each implementation stage needs James’s approval.
+- **Retired content (20 December 2026):** Check the [Deprecated Content Register](https://chatgpt.com/library?file_id=libfile_e8b8379215dc81918723664fa8f0130d&account_id=8c5c0d0c-3c16-4e7a-bbd1-0b0ed012e1dd). Use Campfire for Return to the Oak (including Wolves at the Ford) and the northbound path for The Bridge Toll. Exclude old mission lists and fixed-party battles from development requirements, examples, art briefs and playtest acceptance. Preserve history and regression coverage. Retire normal access to the selector once both replacements work. Verify availability by commit.
 
 ## Roles
 
@@ -119,7 +120,7 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - **Engineering builds** are GitHub Actions artifacts. They are not releases.
 - **Official releases** need James's approval and follow the release definition of done in `GODOT_MIGRATION.md`. Google Drive archives approved official releases only.
 - **Playtest email:** when a Windows build passes export and is ready to test, email James and Jeremy as described in `DEVELOPMENT.md` ("Godot playtest build email"). It announces an engineering test, can be sent before official release approval, and is not a release-completion email.
-- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game. Watch or skip *Between Two Silences* and confirm the creator opens. Choose an ancestry, gender and hairstyle, then select Begin. Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens. Ask a question, try the Wisdom check and verify the result unlocks a follow-up. Choose *I need a moment* and confirm Camp opens. In Town Square, select Trouble at Mossgate and start the mission. Confirm Mossgate Road opens, use the mouse wheel to verify zoom, then press Esc on the battlefield with no panel open and confirm the game exits. Record the result together with the SHA from `BUILD.txt`.
+- **Human Windows check** for a build under test: extract the whole ZIP and launch `PrototypeZero.exe`. Choose New Game. Watch or skip *Between Two Silences* and confirm the creator opens. Choose an ancestry, gender and hairstyle, then select Begin. Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens. Ask a question, try the Wisdom check and verify the result unlocks a follow-up. Choose *I need a moment* and confirm Camp opens. Use Campfire to speak with the hunters. Follow the route supported by this SHA and record the last verified step. On a Ford build, check the intended artwork, movement and zoom in Wolves at the Ford. Record missing steps separately. Never substitute a fixed-party test battle. Record the SHA from `BUILD.txt`.
 
 ## Hard rules
 

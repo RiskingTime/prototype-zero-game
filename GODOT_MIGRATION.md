@@ -63,7 +63,7 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 - [ ] Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens.
 - [ ] Ask a question, try the Wisdom check and verify the result unlocks a follow-up.
 - [ ] Choose *I need a moment* and confirm Camp opens.
-- [ ] In Town Square, select Trouble at Mossgate and start the mission. Mossgate Road opens.
+- [ ] From Campfire, verify the supported steps of Return to the Oak. Record any unavailable steps and identify the build. Use Wolves at the Ford for the following checks when available.
 - [ ] The mouse wheel zooms the battlefield.
-- [ ] Esc quits from the battlefield with no panel open.
+- [ ] Verify the documented exit controls for this build and record the result.
 - [ ] Tester reports any issues; only then promote the engineering prototype to an official alpha release.
