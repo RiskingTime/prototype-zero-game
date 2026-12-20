@@ -257,8 +257,8 @@
     "first_move": {
       "Knight": 3,
       "Archer": 4,
-      "Ranger": 4,
-      "Scout": 4,
+      "Ranger": 3,
+      "Scout": 3,
       "Cleric": 3,
       "Wizard": 3,
       "Mage": 3,
