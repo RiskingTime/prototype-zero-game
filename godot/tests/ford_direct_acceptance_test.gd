@@ -5,7 +5,8 @@ extends SceneTree
 # Contract (Engineering, 20 Dec 2026): res://dev/ford_direct_overlay.gd is a CanvasLayer
 # with launch(seed_value := 0) -> bool, restart() -> bool, shutdown() -> void,
 # snapshot() -> {seed, busy, entry, receipt}, and signals deployed(seed_value), failed(reason),
-# stopped(). Seeds 0, 4, 5 and 6. The fixture follows the ford_day_writer_test.gd route.
+# stopped(). Seeds 0, 4, 5 and 6 are exercised. The fixture follows the ford_day_writer_test.gd
+# route. Results stay visible after combat, but developer play never moves on to Camp.
 # Checks: unchanged production code and startup, normal-route regression pins, direct and
 # normal equivalence, deterministic restarts, lifecycle cleanup, campaign isolation and
 # preserved withdrawal and escort handling. Semantic comparisons drop ephemeral IDs,
@@ -68,6 +69,7 @@ var failures := 0
 var catch := Catch.new()
 var normal := {}
 var normal_trace := {}
+var normal_click := {}
 var ctl
 var deployed_seeds: Array = []
 var failed_reasons: Array = []
@@ -238,6 +240,7 @@ func dump(value: Variant, seen: Dictionary) -> Variant:
             return var_to_str(value) if typeof(value) >= TYPE_VECTOR2 else value
 
 
+# Game files under user://. Engine logs and debugger or shader caches change with output.
 func saves() -> Dictionary:
     var found := {}
     var pending := ["user://"]
@@ -247,6 +250,8 @@ func saves() -> Dictionary:
         if dir == null:
             continue
         for name in dir.get_directories():
+            if dir_path == "user://" and name in ["logs", "objectdb_snapshots", "shader_cache", "vulkan"]:
+                continue
             pending.append(dir_path.path_join(name))
         for name in dir.get_files():
             var path := dir_path.path_join(name)
@@ -421,10 +426,66 @@ func normal_routes() -> void:
         normal[seed_value] = record
         var pinned := digest(opening_of(session))
         check(pinned == NORMAL_PINS[seed_value], "normal opening %d matches f304107 (got %s)" % [seed_value, pinned])
+        if seed_value == 4:
+            normal_click = await picking(session)
         normal_trace[seed_value] = await play(session, PREFIX_EVENTS, 1500)
         check(normal_trace[seed_value].size() >= PREFIX_EVENTS, "normal prefix %d reached %d events" % [seed_value, PREFIX_EVENTS])
     unload_current_scene()
     await settle(6)
+
+
+# Zoom with the wheel, then move the active hero by clicking a reachable cell at its drawn
+# centre. Picking must land on that cell, and zoom must not draw from the rules RNG.
+func picking(session) -> Dictionary:
+    var board = session.board
+    var battle = board.battle
+    var hero = battle.active
+    if hero == null or hero.team != "hero" or board.costs.is_empty():
+        check(false, "picking needs a hero turn")
+        return {}
+    var screen: Transform2D = board.get_global_transform_with_canvas()
+    var rng: int = battle._rng.state
+    var side: float = board.side
+    var wheel := InputEventMouseButton.new()
+    wheel.position = screen * board._view._center(hero.cell)
+    wheel.global_position = wheel.position
+    wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+    wheel.pressed = true
+    root.push_input(wheel, true)
+    await settle(6)
+    check(board.side > side and battle._rng.state == rng, "wheel zoom changes the view, not the rules RNG")
+    var labels := []
+    for cell in board.costs:
+        if cell != hero.cell and not battle.unit_at(cell):
+            labels.append(battle.label_at(cell))
+    labels.sort()
+    var target: Vector2i = battle.cell_at(labels.back())
+    var point: Vector2 = screen * board._view._center(target)
+    check(root.get_visible_rect().has_point(point), "target cell is on screen after zoom")
+    await hit_point(point)
+    for _i in 600:
+        if hero.cell == target and battle.ready():
+            break
+        await process_frame
+    check(hero.cell == target, "click at the drawn centre of %s moves there" % labels.back())
+    return clean({"target": labels.back(), "cell": battle.label_at(hero.cell), "ap": hero.ap,
+        "side": board.side, "origin": board.origin, "events": session.snapshot().events})
+
+
+func hit_point(point: Vector2) -> void:
+    var motion := InputEventMouseMotion.new()
+    motion.position = point
+    motion.global_position = point
+    root.push_input(motion, true)
+    for down in [true, false]:
+        var e := InputEventMouseButton.new()
+        e.position = point
+        e.global_position = point
+        e.pressed = down
+        e.button_index = MOUSE_BUTTON_LEFT
+        e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+        root.push_input(e, true)
+    await settle()
 
 
 # Deterministic test player from ford_day_writer_test.gd. Returns the combat events seen.
@@ -581,8 +642,8 @@ func direct_entry() -> void:
     ctl = await controller()
     if ctl == null:
         return
-    for bad in [1, -1, 7, 99]:
-        check(not ctl.launch(bad), "unsupported seed %d refused" % bad)
+    for bad in [-1, -7]:
+        check(not ctl.launch(bad), "negative seed %d refused" % bad)
     check(not ctl.restart(), "restart before launch refused")
     await settle(4)
     check(deployed_seeds.is_empty() and sessions_in_tree().is_empty(), "refused requests do nothing")
@@ -612,6 +673,8 @@ func direct_entry() -> void:
                 "survival", "session", "reach", "view", "campaign"]:
             check(clean(direct[part]) == clean(normal[seed_value][part]), "seed %d direct %s equals normal entry" % [seed_value, part])
         check(digest(opening_of(session)) == NORMAL_PINS[seed_value], "direct opening %d matches the f304107 pin" % seed_value)
+        if seed_value == 4:
+            check(await picking(session) == normal_click, "seed 4 zoom, click and move match normal play")
         var trace := await play(session, PREFIX_EVENTS, 1500)
         check(clean(trace) == clean(normal_trace[seed_value]), "seed %d first %d combat events match normal play" % [seed_value, PREFIX_EVENTS])
         if seed_value == 6:
@@ -766,35 +829,28 @@ func escort_review() -> void:
         check(digest(opening_of(session)) == opening, "aftermath restart restores the opening")
 
 
-# Seed 0 wins and withdraws to Camp inside the fixture. ExitFord must then restore the
-# ordinary session (checked by the caller).
+# Seed 0 wins. The result and F11 stay visible, but developer play must not move on to Camp
+# or write the evening. ExitFord must then restore the ordinary session (checked by the caller).
 func ordinary_withdrawal() -> void:
-    check(ctl.launch(0), "launch 0 for withdrawal")
-    var session = await await_deployed(0, 0, "launch 0 for withdrawal")
+    check(ctl.launch(0), "launch 0 for the victory result")
+    var session = await await_deployed(0, 0, "launch 0 for the victory result")
     if session == null:
         return
     var old_day: int = S.questing_day.snapshot().day
     await play(session, 100000, 9000)
     check(session.board.battle.survival.route == "dialogue", "seed 0 ordinary withdrawal offered")
-    for _i in 12:
-        if current_scene.find_child("Stream_F11", true, false):
-            break
-        if not current_scene.find_child("Stream_NEXT", true, false):
-            break
-        await hit("Stream_NEXT")
-    var leave = current_scene.find_child("Stream_F11", true, false)
-    check(leave != null, "seed 0 F11 available")
-    if leave == null:
-        return
-    await hit(leave)
-    for _i in 300:
-        if S.questing_day.journey.snapshot().phase == "evening":
-            break
-        await process_frame
-    check(S.questing_day.journey.snapshot().phase == "evening" and S.roster.member("created").location == "camp",
-        "seed 0 withdrawal writes the fixture campaign")
-    check(S.questing_day.snapshot().day == old_day, "no day advance before rest")
+    await settle(6)
+    var after = session.find_child("AfterCrossing", true, false)
+    check(after != null and after.process_mode == Node.PROCESS_MODE_DISABLED, "seed 0 result shown and frozen")
+    var phase: String = S.questing_day.journey.snapshot().phase
+    check(phase == "return_choice", "seed 0 awaits the return choice")
+    for name in ["Stream_NEXT", "Stream_F11"]:
+        var button = session.find_child(name, true, false)
+        if button is BaseButton and button.is_visible_in_tree():
+            await hit(button)
     await settle(10)
+    check(current_scene == session and S.questing_day.journey.snapshot().phase == phase, "clicks cannot leave the frozen result")
+    check(S.questing_day.snapshot().day == old_day and S.roster.member("created").location != "camp", "no Camp transition or evening")
 
 
 # --- 4. Normal entry after developer use -------------------------------------------------

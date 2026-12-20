@@ -88,6 +88,7 @@ func _deploy() -> void:
         shutdown()
         failed.emit("Ford expedition or deployment validation failed")
     else:
+        tree.current_scene.child_entered_tree.connect(_on_session_child)
         _buttons.show()
         deployed.emit(_seed)
 
@@ -99,17 +100,17 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 
-func _scene_changed() -> void:
-    if _busy or _closing:
-        return
-    var scene := get_tree().current_scene
-    if scene.scene_file_path == "res://scenes/camp.tscn":
-        # Withdrawal can settle inside the disposable fixture. Do not permit
-        # further campaign actions, rest or day advancement.
-        scene.process_mode = Node.PROCESS_MODE_DISABLED
+func _on_session_child(child: Node) -> void:
+    # Keep the production result visible, but stop before withdrawal or
+    # settlement. Restart and Exit remain available on the developer layer.
+    if child.name == "AfterCrossing":
+        child.process_mode = Node.PROCESS_MODE_DISABLED
         _curtain.color = Color.TRANSPARENT
         _curtain.show()
-    elif scene.scene_file_path != SESSION:
+
+
+func _scene_changed() -> void:
+    if not _busy and not _closing and get_tree().current_scene.scene_file_path != SESSION:
         shutdown()
 
 
