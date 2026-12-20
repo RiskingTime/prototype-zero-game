@@ -30,23 +30,8 @@ static func support(board, result: Dictionary) -> Dictionary:
     return paths
 
 
-# Prefer separate escorts when possible. A helper may make multiple trips,
-# but support() must have verified a legal path for every patient.
+# Pair each non-walking survivor with a distinct capable escort.
 static func assign(patients: Array, paths: Dictionary) -> Dictionary:
-    var escorts := _distinct(patients,paths)
-    if escorts.size()==patients.size():
-        return escorts
-    for patient in patients:
-        for helper in paths:
-            if patient in paths[helper]:
-                escorts[patient] = helper
-                break
-        if not escorts.has(patient):
-            return {}
-    return escorts
-
-
-static func _distinct(patients: Array, paths: Dictionary) -> Dictionary:
     if patients.is_empty():
         return {}
     var rest := patients.duplicate()
@@ -56,7 +41,7 @@ static func _distinct(patients: Array, paths: Dictionary) -> Dictionary:
             continue
         var unused := paths.duplicate()
         unused.erase(helper)
-        var match_result := _distinct(rest,unused)
+        var match_result := assign(rest,unused)
         if match_result.size()==rest.size():
             match_result[patient] = helper
             return match_result

@@ -52,7 +52,7 @@ func _initialize() -> void:
     report.transport.places.erase(R.BRACKEN)
     report.transport.places[R.TOVAN].place = 2
     check(not E.search_valid(active,result,report),"hound must be accounted for")
-    check(E.assign([R.LEAD,R.MARA],{R.TOVAN:[R.LEAD,R.MARA]})=={R.LEAD:R.TOVAN,R.MARA:R.TOVAN},"one escort can reach both")
+    check(E.assign([R.LEAD,R.MARA],{R.TOVAN:[R.LEAD,R.MARA]}).is_empty(),"escort cannot carry two")
     check(E.assign([R.LEAD,R.MARA],{R.TOVAN:[R.LEAD]}).is_empty(),"missing second path blocks the whole return")
     check(E.assign([R.LEAD,R.MARA],{}).is_empty(),"no escort")
     check(E.assign([R.LEAD,R.BRACKEN],{R.MARA:[R.LEAD,R.BRACKEN],R.TOVAN:[R.LEAD]})=={R.LEAD:R.TOVAN,R.BRACKEN:R.MARA},"distinct support")

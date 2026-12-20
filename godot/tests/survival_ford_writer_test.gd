@@ -119,7 +119,7 @@ func capability_cases() -> void:
             check(result.ok and result.pending==[R.MARA],"capable helper can still rescue Mara")
             var help := aid(5,1,R.MARA).merged({"path_accessible":true},true)
             result = S.evaluate(data,events+[aid_by_mara,hit(3,R.MARA),event(4,1,"crossing_clear"),help],committed)
-        check(result.ok and result.route == ("assisted" if flag == true else "escort_review"),"escort availability")
+        check(result.ok and result.route == "escort_review" and not result.return_allowed,"one helper cannot transport two stable patients, or none can escort the lead")
 
 func evening(b: Dictionary) -> void:
     var s := BASE.merged({"actors":b.actors.duplicate(true),"revision":6,"phase":"evening",

@@ -174,10 +174,14 @@ static func _summary(s: Dictionary) -> Dictionary:
     s.phase = "terminal" if s.terminal else "aid" if s.crossing_clear else "combat"
     s.route = "none"
     if s.crossing_clear and not s.terminal and s.pending.is_empty():
-        if s.actors[R.LEAD].state == "up":
-            s.route = "dialogue"
-        elif helpers.is_empty():
+        var patients := 0
+        for id in R.IDS:
+            if s.actors[id].state == "stable":
+                patients += 1
+        if helpers.size() < patients:
             s.route = "escort_review"
+        elif s.actors[R.LEAD].state == "up":
+            s.route = "dialogue"
         else:
             s.route = "assisted"
         s.phase = "escort_review" if s.route == "escort_review" else "resolved"

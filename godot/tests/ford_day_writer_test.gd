@@ -66,7 +66,7 @@ func run():
 
 
 func play_day(scenario: int):
-    var assisted := scenario in [4,5]
+    var assisted := scenario == 4
     root.gui_embed_subwindows=true
     change_scene_to_file("res://scenes/opening_screen.tscn")
     await scene("opening_screen")
@@ -164,13 +164,29 @@ func play_day(scenario: int):
         if not current_scene.find_child("Stream_NEXT",true,false):break
         await hit("Stream_NEXT")
     var action="ASSIST" if assisted else "F11"
-    var expected_support := {}
-    if scenario==5:
-        expected_support = {"created":"camp.mara","camp.tovan":"camp.mara"}
-    elif scenario==6:
-        expected_support = {"camp.mara":"created","camp.tovan":"created"}
-    for patient in expected_support:
-        check(battle.survival.actors[patient].state=="stable" and battle.unit(patient).hp==0,"stabilized at crossing "+patient)
+    if scenario in [5,6]:
+        # 5 would require ASSIST and 6 would ordinarily offer F11.
+        var patients=["created","camp.tovan"] if scenario==5 else ["camp.mara","camp.tovan"]
+        var helper="camp.mara" if scenario==5 else "created"
+        check(battle.survival.actors[helper].state=="up","sole escort "+helper)
+        for patient in patients:
+            check(battle.survival.actors[patient].state=="stable" and battle.unit(patient).hp==0,"stable "+patient)
+        check(battle.survival.route=="escort_review" and not battle.survival.return_allowed,"insufficient escorts")
+        var pending=S.questing_day.journey
+        var view=pending.preview()
+        var before=S.questing_day.snapshot().duplicate(true)
+        var result=pending.snapshot()
+        check(result.phase=="escort_review" and view.cue=="OVERDUE" and view.actions.is_empty(),"overdue review")
+        check(result.arrival.is_empty() and result.dispatch.is_empty() and result.contact.is_empty(),"no invented rescue")
+        for invalid in ["F11","ASSIST","DISPATCH","EXTRACT"]:
+            check(not current_scene.find_child("Stream_"+invalid,true,false),"hidden "+invalid)
+            check(pending.resolve(view.token,invalid).is_empty(),"blocked "+invalid)
+        check(current_scene.find_child("AfterCrossing",true,false)._text.text.contains("additional assistance"),"explain shortage")
+        await hit("Stream_Title")
+        await scene("opening_screen")
+        check(pending.snapshot()==result and S.questing_day.snapshot()==before,"title leaves expedition unresolved")
+        print("Ford seed ",scenario," escort_review to Title")
+        return
     if current_scene.find_child("Stream_"+action,true,false):
         var final_hp=battle.unit("created").hp
         var journey=S.questing_day.journey
@@ -182,11 +198,6 @@ func play_day(scenario: int):
         await settle()
         var now=S.questing_day.journey.snapshot()
         check(now.phase=="evening" and now.arrival.return_choice==action and now.arrival.assisted==assisted,"actual withdrawal")
-        if not expected_support.is_empty():
-            check(now.arrival.support==expected_support,"one capable escort for both casualties")
-            for patient in expected_support:
-                var carried=S.roster.member(patient)
-                check(carried.location=="camp" and carried.hp==0 and carried.serious_injury,"carried without healing "+patient)
         check(S.roster.member("created").location=="camp" and S.roster.member("created").hp==final_hp,"actual HP")
         await scene("camp")
         check(journey.resolve(old_token,action).is_empty(),"arrival once")
@@ -224,8 +235,6 @@ func play_day(scenario: int):
         check(not current_scene.find_child("NightSleep",true,false),"morning reentry")
         for id in v.result.projected_hp:
             check(S.roster.member(id).hp==v.result.projected_hp[id],"projected HP "+id)
-        for patient in expected_support:
-            check(S.roster.member(patient).serious_injury,"persistent injury "+patient)
         print("Ford seed ",scenario," reached Day 2 via ",action," with ",now.arrival.support)
         check(day.journey.expedition_id==patrol.expedition_id,"one expedition")
     else:

@@ -115,7 +115,7 @@ func _render_cue(view: Dictionary) -> void:
             elif view.cue=="CONTACT":
                 _text.text = "Senn checks the bank with his pole. A light falls across the wet stones."
             if view.actions.is_empty():
-                _text.text = "No capable escort remains. The patrol needs a verified search party and safe transport."
+                _text.text = "There are too few escorts to bring everyone back safely. The patrol needs additional assistance. Its fate remains unresolved. Returning to the title ends this session."
             else:
                 var action: String = view.actions[0]
                 var captions := {"DISPATCH":"Follow the search party","CONTACT":"At the ford","EXTRACT":"Return with the carter"}

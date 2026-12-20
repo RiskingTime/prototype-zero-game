@@ -280,7 +280,7 @@ func record_disposition(battle: Dictionary, survival: Dictionary, board=null) ->
     if not battle.crossing_clear or not survival.crossing_clear or survival.pending!=[] or battle.unresolved!=[] \
             or battle.terminal or battle.wolves.size()!=3 or battle.wolves.values().any(func(v): return v not in ["fled","defeated"]):
         return false
-    if survival.route=="escort_review" and Roster.LEAD in patients:
+    if survival.route=="escort_review" and not patients.is_empty():
         _phase = "escort_review"
     elif Ford.return_ready(active,battle,survival) and survival.route in ["dialogue","assisted"]:
         if (Roster.LEAD in patients)!=(survival.route=="assisted"):
@@ -293,7 +293,9 @@ func record_disposition(battle: Dictionary, survival: Dictionary, board=null) ->
     _battle = battle.duplicate(true)
     _result = survival.duplicate(true)
     _support = Extraction.assign(_patients,Extraction.support(board,survival))
-    if _phase=="escort_review":
+    # The board can rule out a carry even when enough escorts survived.
+    if _phase=="escort_review" or _support.size()!=_patients.size():
+        _phase = "escort_review"
         _show("OVERDUE")
     else:
         _post_battle()
