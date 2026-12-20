@@ -10,6 +10,7 @@ case "$name" in
   bridge_writer_test.gd) marker='BRIDGE WRITER PASSED' ;;
   ford_camera_writer_test.gd) marker='FORD CAMERA WRITER PASSED' ;;
   ford_day_writer_test.gd) marker='FORD DAY WRITER PASSED' ;;
+  ford_direct_writer_test.gd) marker='FORD DIRECT WRITER PASSED' ;;
   ford_deployment_writer_test.gd) marker='FORD DEPLOYMENT WRITER PASSED' ;;
   ford_extraction_writer_test.gd) marker='FORD EXTRACTION WRITER PASSED' ;;
   ford_presentation_writer_test.gd) marker='FORD PRESENTATION WRITER PASSED' ;;
