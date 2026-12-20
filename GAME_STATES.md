@@ -16,6 +16,8 @@ Prototype Zero has **five primary game states and 15 subcategories**. To identif
 
 ## How the game states connect
 
+Camp, Mossgate Village Square and Ruined Shrine are distinct GS-03 Locations. Each has its own animated location portrait, an interactive illustration where the player selects people, objects, landmarks and paths to discover information, use services, prepare the party or choose a destination. Closing a service or conversation returns focus to the same portrait.
+
 ![Location connects to every other state. Character inspection can return to the same battlefield turn.](docs/game-states/states.png)
 
 The arrows show possible transitions. There is no universal quest hub. Player input, the calling screen and authored conditions determine the next step. Unlisted pairs are unspecified. They grant no new permission and establish no blanket ban. Character inspection restores its caller. Other activities can also restore context, such as Trading returning to the speaker within Dialogue. The design defines no exclusive class of return states.
