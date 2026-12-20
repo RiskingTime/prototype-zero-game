@@ -19,7 +19,7 @@ func _start() -> void:
     if not args.is_empty():
         value = args[0].trim_prefix("--seed=")
         if args.size() != 1 or not args[0].begins_with("--seed=") or str(value.to_int()) != value:
-            _fail("Expected --seed=<nonnegative integer>")
+            _fail("Expected --seed=0, 4, 5 or 6")
             return
     if not controller.launch(value.to_int()):
         _fail("Invalid Ford launch or seed")

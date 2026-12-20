@@ -44,9 +44,10 @@ func snapshot() -> Dictionary:
 
 
 func launch(seed_value: int = 0) -> bool:
-    if _closing or _fixture != null or seed_value < 0 or not is_inside_tree() or get_tree().current_scene != null:
+    if _closing or _fixture != null or seed_value not in [0, 4, 5, 6] or not is_inside_tree() or get_tree().current_scene != null:
         return false
     _fixture = Fixture.new()
+    get_tree().scene_changed.connect(_scene_changed)
     _seed = seed_value
     _queue()
     return true
@@ -98,16 +99,18 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 
-func _process(_delta: float) -> void:
-    if not _initial.is_empty() and not _busy and not _closing:
-        var session := get_tree().current_scene
-        if session == null or session.scene_file_path != SESSION:
-            shutdown()
-        elif session.has_node("AfterCrossing"):
-            # Keep results visible without permitting a transition into Camp.
-            session.get_node("AfterCrossing").process_mode = Node.PROCESS_MODE_DISABLED
-            _curtain.color = Color.TRANSPARENT
-            _curtain.show()
+func _scene_changed() -> void:
+    if _busy or _closing:
+        return
+    var scene := get_tree().current_scene
+    if scene.scene_file_path == "res://scenes/camp.tscn":
+        # Withdrawal can settle inside the disposable fixture. Do not permit
+        # further campaign actions, rest or day advancement.
+        scene.process_mode = Node.PROCESS_MODE_DISABLED
+        _curtain.color = Color.TRANSPARENT
+        _curtain.show()
+    elif scene.scene_file_path != SESSION:
+        shutdown()
 
 
 func shutdown() -> void:
@@ -129,6 +132,7 @@ func _clear_scene() -> void:
 func _dispose() -> void:
     if _fixture != null:
         _clear_scene()
+        get_tree().scene_changed.disconnect(_scene_changed)
         _fixture.restore()
         _fixture = null
     _initial.clear()
