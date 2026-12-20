@@ -88,20 +88,23 @@ func _render() -> void:
     _choices.columns = 1
     _details.text = ""
     _portrait.hide()
+    _render_cue(view)
+    if _choices.get_child_count()==0:
+        _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
+    _choices.get_child(0).grab_focus()
+
+
+func _render_cue(view: Dictionary) -> void:
     if view.is_empty() or view.cue == "ENC-001":
         _voice.stop()
         _speaker.text = "Wolves at the Ford"
         _text.text = "The patrol is unavailable. No further action was taken." if view.is_empty() else "The patrol has reached the ford. Combat is not connected in this build."
-        _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
     else:
         if view.cue in ["terminal","no_eligible_party"]:
             _voice.stop()
             _speaker.text = "The ford"
             _text.text = "You died at the ford." if view.cue=="terminal" else "No one can act. The patrol’s fate is unresolved."
             _details.hide()
-            if view.cue=="terminal":
-                _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
-                _choices.get_child(0).grab_focus()
             return
         if view.cue in ["OVERDUE","SEARCHING","CONTACT"]:
             _voice.stop()
@@ -117,20 +120,17 @@ func _render() -> void:
                 var action: String = view.actions[0]
                 var captions := {"DISPATCH":"Follow the search party","CONTACT":"At the ford","EXTRACT":"Return with the carter"}
                 _button(action,captions[action],_answer.bind(view.token,action))
-                _choices.get_child(0).grab_focus()
             _details.hide()
             return
         if view.cue == "WITHDRAW":
             _voice.stop()
             _speaker.text = "The crossing is clear"
-            _text.text = "The oak lies farther on." if "F11" in view.actions else "The injured need safe transport."
+            _text.text = "The oak lies farther on." if "F11" in view.actions else "The patrol cannot get everyone safely back to Camp. Returning to the title ends this session."
             if "F11" in view.actions:
                 _button("F11","We’ve done enough. Let’s go back.",_answer.bind(view.token,"F11"))
-                _choices.get_child(0).grab_focus()
             elif "ASSIST" in view.actions:
                 _text.text = "The patrol can bring you back to Camp."
                 _button("ASSIST","Continue to Camp",_answer.bind(view.token,"ASSIST"))
-                _choices.get_child(0).grab_focus()
             _details.text = view.error
             _details.visible = view.error!=""
             return
@@ -157,7 +157,6 @@ func _render() -> void:
             var label: String = LABELS.get(action,Journey.LINES.data.get(action,{}).get("text",action))
             _button(action,label,_answer.bind(view.token,action))
     _details.visible = _details.text != ""
-    _choices.get_child(0).grab_focus()
 
 
 func _answer(token: String, action: String) -> void:

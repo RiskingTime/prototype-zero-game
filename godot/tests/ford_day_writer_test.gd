@@ -56,15 +56,17 @@ func skip():
     await hit("Skip")
 
 func run():
-    await play_day(false)
-    if not failed:
-        await play_day(true)
+    for scenario in [0,4,5,6]:
+        await play_day(scenario)
+        if failed:
+            return
     if not failed:
         print("FORD DAY WRITER PASSED: ",checks," checks")
     quit(1 if failed else 0)
 
 
-func play_day(assisted: bool):
+func play_day(scenario: int):
+    var assisted := scenario in [4,5]
     root.gui_embed_subwindows=true
     change_scene_to_file("res://scenes/opening_screen.tscn")
     await scene("opening_screen")
@@ -78,9 +80,7 @@ func play_day(assisted: bool):
     await scene("dialogue")
     for n in ["FinishExchange","Choice_rest","FinishExchange"]: await hit(n)
     await scene("camp")
-    # Real Ranger movement (3) and wolf fallback. Both meal cases require
-    # all four survivors. Only the assisted case needs the lead carried.
-    S.dice_seed=4 if assisted else 0
+    S.dice_seed=scenario
     var c=current_scene
     var identity=S.character.duplicate(true)
     check(identity.ancestry=="Elf" and identity.gender=="Female","identity")
@@ -164,6 +164,13 @@ func play_day(assisted: bool):
         if not current_scene.find_child("Stream_NEXT",true,false):break
         await hit("Stream_NEXT")
     var action="ASSIST" if assisted else "F11"
+    var expected_support := {}
+    if scenario==5:
+        expected_support = {"created":"camp.mara","camp.tovan":"camp.mara"}
+    elif scenario==6:
+        expected_support = {"camp.mara":"created","camp.tovan":"created"}
+    for patient in expected_support:
+        check(battle.survival.actors[patient].state=="stable" and battle.unit(patient).hp==0,"stabilized at crossing "+patient)
     if current_scene.find_child("Stream_"+action,true,false):
         var final_hp=battle.unit("created").hp
         var journey=S.questing_day.journey
@@ -175,6 +182,11 @@ func play_day(assisted: bool):
         await settle()
         var now=S.questing_day.journey.snapshot()
         check(now.phase=="evening" and now.arrival.return_choice==action and now.arrival.assisted==assisted,"actual withdrawal")
+        if not expected_support.is_empty():
+            check(now.arrival.support==expected_support,"one capable escort for both casualties")
+            for patient in expected_support:
+                var carried=S.roster.member(patient)
+                check(carried.location=="camp" and carried.hp==0 and carried.serious_injury,"carried without healing "+patient)
         check(S.roster.member("created").location=="camp" and S.roster.member("created").hp==final_hp,"actual HP")
         await scene("camp")
         check(journey.resolve(old_token,action).is_empty(),"arrival once")
@@ -212,6 +224,9 @@ func play_day(assisted: bool):
         check(not current_scene.find_child("NightSleep",true,false),"morning reentry")
         for id in v.result.projected_hp:
             check(S.roster.member(id).hp==v.result.projected_hp[id],"projected HP "+id)
+        for patient in expected_support:
+            check(S.roster.member(patient).serious_injury,"persistent injury "+patient)
+        print("Ford seed ",scenario," reached Day 2 via ",action," with ",now.arrival.support)
         check(day.journey.expedition_id==patrol.expedition_id,"one expedition")
     else:
         check(false,action+" unavailable")

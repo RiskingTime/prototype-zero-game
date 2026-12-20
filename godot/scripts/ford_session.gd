@@ -77,8 +77,15 @@ func _stop(reason: String) -> void:
     _stopped = true
     if is_instance_valid(board):
         board.process_mode = Node.PROCESS_MODE_DISABLED
+    var panel := VBoxContainer.new()
+    add_child(panel)
+    panel.set_anchors_and_offsets_preset(PRESET_CENTER)
     var notice := Label.new()
     notice.text = reason
-    add_child(notice)
-    notice.set_anchors_and_offsets_preset(PRESET_CENTER)
+    panel.add_child(notice)
+    var leave := Button.new()
+    leave.text = "Return to title"
+    leave.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
+    panel.add_child(leave)
+    leave.grab_focus()
     push_error(reason)
