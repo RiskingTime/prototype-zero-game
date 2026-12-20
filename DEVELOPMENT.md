@@ -6,6 +6,85 @@ James Dunne alone approves all development and artwork, including final art. Con
 
 Before changing anything, read [`AGENTS.md`](./AGENTS.md). It is the canonical workflow for people and coding agents: roles, approval gates, branch naming, review of the exact commit, report and handoff format, and test conventions. Claude Code loads it through [`CLAUDE.md`](./CLAUDE.md). If this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
+## Team roles and handoffs
+
+Approved operating model · 20 December 2026
+
+James Dunne owns creative direction and all development approvals. He approves each stage, writer, branch, base and review level. Each merge, promotion, release, spending decision, final artwork selection and exact GitHub issue requires its own authorization. A technical APPROVE clears review only. Jeremy advises on creative direction and playtests. Work can proceed without his reply.
+
+Use this routing for current work. Earlier references to Development Update mean Project Manager for coordination. Primary Engineering means Engineering for implementation and integration. Preserve historical decisions within their original scope. A handoff carries only the authority James has already granted.
+
+### Where to send work
+
+Administration (ChatGPT) — James discusses organization, standing roles and workflow here. Maintain the index, reconcile approved wording across documents and send changes to Project Manager. Route game coding to Engineering.
+
+Project Manager (ChatGPT) — Own the sprint plan, dependencies and assignment log. Propose bounded stages and a writer and reviewer for James to confirm. Send directed briefs, consolidate replies, resolve overlaps and give Engineering one integration brief. Report decisions and blockers to James.
+
+Engineering (ChatGPT with Codex) — Own the core implementation, shared interfaces, integration, focused testing, CI evidence and PRs. Receive accepted module work from Project Manager. Only Engineering executes a merge, after James explicitly authorizes that PR and reviewed revision.
+
+Creative Developer (ChatGPT) — Coordinate art generation, consistency and approved exports. Check the live index, creative standards, asset IDs, versions, reference permissions and exclusions before production. Match the Single Artist standard at gameplay scale. Return evidence and proposed register changes to Project Manager. Separate creative review, spending, production use and integration permission.
+
+Claude — Normally review the exact commit and return APPROVE or BLOCKED to Project Manager with evidence for Engineering. Claude may instead write an explicitly assigned module or acceptance coverage. Codex independently reviews Claude’s implementation. Keep one writer per branch. A reviewer never pushes to the writer’s branch or approves their own implementation. Claude never executes merges.
+
+Muse safeguards design intent and decision memory against approved records. It brainstorms with James, checks proposed work for design drift, and applies Schell’s lenses at decision points. It keeps rated ideas on the Brainstorm Dashboard and hands off one topic when James selects it. It groups and prioritizes feedback by tested build in the review queue, retaining the originals. It checks art against approved references and reconciles status against Drive and GitHub. Muse advises through directed handoffs. It does not write game code, edit governing documents, create issues or grant approvals.
+
+For art checks, compare the current register and approved examples for palette, pixel density, reference packs and any frozen prompts. Consult Brainstorm Dashboard cards 21–22 as ideas only. Flag inconsistencies without turning experiments into approved references.
+
+Muse sends design and status findings to Project Manager, art observations to Creative Developer, and approved wording to Administration. Keep feedback in the form and review queue. Preserve duplicates and group them in summaries. Check the five states and 15 subcategories, the link between preparation and combat, the option to avoid fighting and the Questing Day loop. Look for forced returns, hidden consequences and unintended extra states.
+
+Use Schell’s lenses selectively. Ask what the player should feel (Essential Experience), what surprises them (Surprise), what they can influence (Skill vs Chance), what invites investigation (Curiosity), what gives a reward meaning (Endogenous Value), how progress shows (Visible Progress) and which alternatives remain (Freedom).
+
+Gemini (Google Workspace) — Compare main, godot-alpha-0.1 and open PRs with the Production Dashboard, Project Pipeline and Art Asset Register. Check the relevant diff against Game Design v0.3, Game States and Transitions, Battlefield Experience Specification and the Character and Story Continuity Register. Return source links, revision, discrepancies and proposed corrections to Project Manager before technical review when assigned. Update only authorized tracker entries in existing tables. Route changes to governing wording through Administration.
+
+Gemini may prepare concept visuals, scratch dialogue and instrumental sketches for Creative Developer, or focused research with sources in Drive. Treat sketches as studies. Planned Gems are Continuity & Lore Checker (continuity register and game design) and Art Direction Helper (art standards and approved references). Verify available access and tools for each task. Never infer approval from a generated result.
+
+Google Antigravity (desktop, free tier) — Optional local assistance under the assigned writer. Use inline completion for routine edits. Scope agent work to one to three named files under godot/. Stop after one or two debugging passes. Return the local diff, command, output and unresolved trace to Engineering. Keep planning, broad scans, review, commits, pushes and merges outside the local brief. No paid fallback.
+
+### From proposal to merge
+
+1. Project Manager defines the player action, acceptance criteria, exclusions and dependencies. Request Muse’s design check or Creative Developer’s art check where useful. James confirms scope, writer, reviewer, branch, exact base and review level before implementation.
+
+2. Engineering plans the change and reserves file ownership. For parallel work, Project Manager gives James one launch block per temporary window. Each gets one module, its own paths, interface contract, dependencies, stop condition and return address. Use disjoint branches for independent writers. Escalate any overlap before editing. Keep shared integration files with Engineering.
+
+3. The assigned writer implements and runs focused checks. Antigravity may assist locally within that assignment. Temporary windows return evidence, artifacts and outstanding risks to Project Manager. Close them after their results are recorded and acknowledged. Project Manager consolidates the handoff. Engineering integrates and opens the PR.
+
+4. Gemini checks scope, trackers and continuity when assigned. Keep one continuity owner, normally ChatGPT. Resolve discrepancies and give the independent reviewer the final SHA and matching CI evidence. Optional audits do not replace review or add approval gates.
+
+Before a playtest build or promotion to main, Claude or Gemini performs the existing continuity sweep across reachable paths. Track knowledge, setup and payoff, identity, consequences, environments and asset permissions. Report gaps to the continuity owner.
+
+5. Light checks the diff, written checklist and applicable CI. Standard adds code and acceptance coverage. Deep retains full independent verification for protected systems. CI runs regression. Avoid routine duplicate suites. For Standard and Deep code, the reviewer supplies acceptance tests for the writer to commit unchanged. Recheck changes and CI on every new head. Never carry an earlier verdict forward.
+
+6. Project Manager gives James the exact PR, target, head, reviewer verdict, CI and remaining risks. After James approves that merge, Engineering rechecks the head, merges, verifies parents, tree, applicable CI and frozen files, then reports back. Project Manager closes the assignment and routes record updates. Approval to merge into integration never promotes to main.
+
+### Copy-paste protocol
+
+Give James one self-contained block per recipient and topic. He transfers it between windows unless an authorized connection is available. Do not assume shared chat memory or delivery. The recipient returns a block addressed to the named destination. Project Manager records the result against the assignment before closing it.
+
+```text
+TO [one recipient]   FROM [sender]   RETURN TO [recipient]
+STAGE / MODULE / STATUS [COMPLETE, PARTIAL or BLOCKED]
+ACTION [one request]   DONE WHEN [observable outcome]
+AUTHORITY [James’s decision, scope, exclusions, pending approvals]
+OWNERS [writer, reviewer, review level, reserved files and dependencies]
+SOURCE [links, branch, full base and head SHA, PR or build actually played]
+EVIDENCE [checks run, results, omissions, CI link, tested SHA, conclusion and test summary]
+RETURN [artifacts, risks, decision needed, next action and recipient]
+```
+
+Mark inapplicable fields explicitly. If there is no CI run, explain why. Distinguish proposed, approved, implemented, tested, merged and released. Link evidence for each claim. A partial or blocked reply identifies the smallest next decision.
+
+### Antigravity local brief
+
+```text
+TO Antigravity   FROM Engineering   RETURN TO Engineering
+BASE [branch and SHA]   TASK [one local change or check]
+ALLOWED [one to three exact godot/ paths]   READ ONLY [dependencies]
+EXCLUDED All other files, index.html, history/, releases/, CI, unrelated assets and repository writes outside scope.
+PASS [command, expected output and preserved behaviour]
+STOP After two passes at most, or immediately on scope or quota conflict. No commit, push, merge or spend.
+RETURN Diff or no-change result, output, errors and remaining risk.
+```
+
 ## Current phase
 
 Prototype Zero is in the Godot phase. Active development happens in `godot/` on the `godot-alpha-0.1` integration branch; see [`GODOT_MIGRATION.md`](./GODOT_MIGRATION.md).

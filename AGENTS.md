@@ -15,7 +15,11 @@ This is the canonical workflow for every coding agent on this repository (Claude
 
 ## Roles
 
-- Claude and Codex alternate as **writer** and **independent reviewer**. James assigns the writer for each stage.
+Read [Team roles and handoffs](./DEVELOPMENT.md#team-roles-and-handoffs) for the approved routing, parallel work rules and paste templates.
+
+- James alone approves stages and each merge. Project Manager coordinates assignments and consolidates returns. Administration manages documentation and standing roles. Creative Developer handles art and consistency.
+- Engineering (ChatGPT with Codex) normally writes and always executes separately authorized merges. Claude normally gives the independent technical verdict. When James assigns Claude to implement, Codex reviews independently. Nobody reviews their own implementation.
+- Muse advises on design, memory, playtesting, art and status through handoffs. Gemini audits specifications, continuity and trackers and may prepare research and concept studies. Antigravity is a local free-tier aid under the assigned writer, limited to 1–3 named Godot files and at most two debugging passes. These tools do not authorize changes.
 - One writer per branch. The reviewer never pushes to the writer's branch.
 - Optional auditors are advisory only: they don't push, merge or create issues.
 - The default mode is **read-only**. An agent changes the repository only inside a stage James has approved.
@@ -41,7 +45,7 @@ Muse, Forms, Sheets and other automations never create GitHub issues.
 3. **Implement** on the stage branch, starting from the approved base commit. Change only the files in scope.
 4. **Open a PR** into `godot-alpha-0.1` and post a report (format below).
 5. **Review:** the reviewer reviews the exact commit named in the report and returns a verdict with that full SHA.
-6. **Merge** only after James approves.
+6. **Merge** through Engineering only after James approves that PR and exact reviewed revision. Claude’s technical verdict cannot authorize a merge.
 
 Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-workflow`. Keep the `godot-` prefix: CI only runs on `main` and `godot-*` branches.
 
@@ -50,7 +54,7 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 - Review the exact full commit SHA, not the branch name.
 - Don't rewrite history (force-push, rebase) on a branch under review.
 - The reviewer checks the change against the approved scope and acceptance criteria at the stage's review level, and states which checks were run and which weren't.
-- CI runs the tests. Include the run link, tested headSha, conclusion and "Run Godot tests" summary table in every report. Claude relies on CI for Light and Standard stages.
+- CI runs the tests. Include the run link, tested headSha, conclusion and "Run Godot tests" summary table in every report. The independent reviewer relies on CI for Light and Standard stages.
 - Any new push voids the review. The writer reports the new SHA. Review the delta from the last reviewed SHA and CI on the new SHA. Repeat the full review only if the delta touches Deep files.
 - Trial merge only when the base moved and both sides changed the same file among `game_state.gd`, `party_inventory.gd`, `character_options.gd`, `encounter_rules.gd`, `encounter_units.gd`, `catalogue.json`, `equipment.json`, `README-PLAYTEST.md` or a workflow.
 - The merging agent verifies every merge and reports the merge SHA and parents, tree equality with the reviewed tree or `git merge-tree` result, passing post-merge CI and unchanged frozen v0.13 files. Claude independently verifies merges only for Deep stages.
@@ -62,7 +66,7 @@ Stage branches are named `godot-stage-<N>-<topic>`, for example `godot-stage-0-w
 
 James sets the review level when approving the stage. The default is Standard.
 
-- **Light** covers content data, UI layout and copy, approved art hookups, docs-only and test-only stages. Claude checks the diff and CI.
+- **Light** covers content data, UI layout and copy, approved art hookups, docs-only and test-only stages. The independent reviewer checks the diff and applicable CI.
 - **Standard** covers gameplay features that leave core state and rules unchanged. Review acceptance tests, code and CI.
 - **Deep** requires full independent verification. It applies to `game_state.gd`, `party_inventory.gd`, the fact store, saves, `encounter_rules.gd`, `character_options.gd`, trading, the narrative runner and validators, the character-generation compiler, CI workflows, the test runner and anything near the frozen v0.13 files.
 
@@ -86,7 +90,7 @@ Every Prototype Zero response and update, whether to James or to the other agent
 - **Caveats.**
 - **Open questions** and decisions needed from James.
 - **Action requested** of the receiving agent.
-- End with a short **"Paste into Codex"** (or **"Paste into Claude"**) block that carries the essentials above and asks the receiving agent to reply with its own paste block.
+- End with a self-contained copy-paste block addressed to one recipient for one topic. Name the sender, return destination and requested action. Ask the recipient to reply with an addressed block. Route completed assignments through Project Manager.
 
 ## Tests and CI
 
