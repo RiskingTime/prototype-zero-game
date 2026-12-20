@@ -17,7 +17,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 
 Read [Team roles and handoffs](./DEVELOPMENT.md#team-roles-and-handoffs) for the approved routing, parallel work rules and paste templates.
 
-- James alone approves stages and each merge. Project Manager coordinates assignments and consolidates returns. Administration manages documentation and standing roles. Creative Developer handles art and consistency.
+- James alone approves stages and each merge. Project Manager coordinates assignments and consolidates returns. Administration manages documentation and standing roles. Creative Director handles art and consistency.
 - Engineering (ChatGPT with Codex) normally writes and always executes separately authorized merges. Claude normally gives the independent technical verdict. When James assigns Claude to implement, Codex reviews independently. Nobody reviews their own implementation.
 - Muse advises on design, memory, playtesting, art and status through handoffs. Gemini audits specifications, continuity and trackers and may prepare research and concept studies. Antigravity is a local free-tier aid under the assigned writer, limited to 1–3 named Godot files and at most two debugging passes. These tools do not authorize changes.
 - One writer per branch. The reviewer never pushes to the writer's branch.
@@ -90,7 +90,7 @@ Every Prototype Zero response and update, whether to James or to the other agent
 - **Caveats.**
 - **Open questions** and decisions needed from James.
 - **Action requested** of the receiving agent.
-- End with a self-contained copy-paste block addressed to one recipient for one topic. Name the sender, return destination and requested action. Ask the recipient to reply with an addressed block. Route completed assignments through Project Manager.
+- Use the [live assignment register](https://docs.google.com/spreadsheets/d/1bdjum-16E1kK1gxdavG1X_mPsqzYqRi3Ors7L10pYOA/edit#gid=20331220) maintained by Tab 2 — Project Manager. Start every handoff with the destination tab number and name, stable workstream ID or desktop tool. End with a self-contained copy-paste block addressed to one recipient for one topic. Name the sender, return destination and requested action. Ask the recipient to reply with an addressed block. Route completed assignments through Project Manager.
 
 ## Tests and CI
 

@@ -14,6 +14,26 @@ James Dunne owns creative direction and all development approvals. He approves e
 
 Use this routing for current work. Earlier references to Development Update mean Project Manager for coordination. Primary Engineering means Engineering for implementation and integration. Preserve historical decisions within their original scope. A handoff carries only the authority James has already granted.
 
+### Permanent tabs and live assignments
+
+- Tab 1 — Administration
+- Tab 2 — Project Manager
+- Tab 3 — Engineering
+- Tab 4 — Creative Director
+- Tab 5 — Claude
+- Tab 6 — Muse
+- Tab 7 — Gemini
+
+Tabs 1–4 are ChatGPT windows. Tab 4 is the creative support window previously called Creative Developer. James remains the creative director and sole approver. Tab 7 is Gemini in Google Workspace. Google Antigravity runs on the desktop without a tab number.
+
+Use the exact tab name and number on every handoff. If the browser order changes, match the name. Open temporary ChatGPT windows to the right of Tab 7. Use a stable WS-## identifier and short title rather than a shifting browser position. Return results to Tab 2 — Project Manager. Close a temporary window only after Tab 2 records and acknowledges the handoff.
+
+Tab 2 owns the live assignment register in [Production Dashboard → Assignments](https://docs.google.com/spreadsheets/d/1bdjum-16E1kK1gxdavG1X_mPsqzYqRi3Ors7L10pYOA/edit#gid=20331220). Use one row per assignment and a stable ID. Update the same row at dispatch, acknowledgement, status or revision change, decision and closure. Record the responsible tab, dependencies, next action, outstanding decision, evidence, revision and date. Separate a proposed owner from acknowledged work. Never infer authorization from a status.
+
+Use the next unused row inside the table. Extend the table, validation and formatting before exceeding its range. Keep closed rows as history. Recheck GitHub and Drive before acting. This register is maintained by Project Manager and does not automatically sync, dispatch work or authorize merges.
+
+Start each block with PASTE INTO TAB 2 — PROJECT MANAGER or the exact destination. For other destinations use PASTE INTO WS-## — TITLE, PASTE INTO DESKTOP — GOOGLE ANTIGRAVITY or FOR JAMES — DECISION. Name the assignment ID, sender and return destination.
+
 ### Where to send work
 
 Administration (ChatGPT) — James discusses organization, standing roles and workflow here. Maintain the index, reconcile approved wording across documents and send changes to Project Manager. Route game coding to Engineering.
@@ -22,7 +42,7 @@ Project Manager (ChatGPT) — Own the sprint plan, dependencies and assignment l
 
 Engineering (ChatGPT with Codex) — Own the core implementation, shared interfaces, integration, focused testing, CI evidence and PRs. Receive accepted module work from Project Manager. Only Engineering executes a merge, after James explicitly authorizes that PR and reviewed revision.
 
-Creative Developer (ChatGPT) — Coordinate art generation, consistency and approved exports. Check the live index, creative standards, asset IDs, versions, reference permissions and exclusions before production. Match the Single Artist standard at gameplay scale. Return evidence and proposed register changes to Project Manager. Separate creative review, spending, production use and integration permission.
+Creative Director (ChatGPT) — Coordinate art generation, consistency and approved exports. Check the live index, creative standards, asset IDs, versions, reference permissions and exclusions before production. Match the Single Artist standard at gameplay scale. Return evidence and proposed register changes to Project Manager. Separate creative review, spending, production use and integration permission.
 
 Claude — Normally review the exact commit and return APPROVE or BLOCKED to Project Manager with evidence for Engineering. Claude may instead write an explicitly assigned module or acceptance coverage. Codex independently reviews Claude’s implementation. Keep one writer per branch. A reviewer never pushes to the writer’s branch or approves their own implementation. Claude never executes merges.
 
@@ -30,19 +50,19 @@ Muse safeguards design intent and decision memory against approved records. It b
 
 For art checks, compare the current register and approved examples for palette, pixel density, reference packs and any frozen prompts. Consult Brainstorm Dashboard cards 21–22 as ideas only. Flag inconsistencies without turning experiments into approved references.
 
-Muse sends design and status findings to Project Manager, art observations to Creative Developer, and approved wording to Administration. Keep feedback in the form and review queue. Preserve duplicates and group them in summaries. Check the five states and 15 subcategories, the link between preparation and combat, the option to avoid fighting and the Questing Day loop. Look for forced returns, hidden consequences and unintended extra states.
+Muse sends design and status findings to Project Manager, art observations to Creative Director, and approved wording to Administration. Keep feedback in the form and review queue. Preserve duplicates and group them in summaries. Check the five states and 15 subcategories, the link between preparation and combat, the option to avoid fighting and the Questing Day loop. Look for forced returns, hidden consequences and unintended extra states.
 
 Use Schell’s lenses selectively. Ask what the player should feel (Essential Experience), what surprises them (Surprise), what they can influence (Skill vs Chance), what invites investigation (Curiosity), what gives a reward meaning (Endogenous Value), how progress shows (Visible Progress) and which alternatives remain (Freedom).
 
 Gemini (Google Workspace) — Compare main, godot-alpha-0.1 and open PRs with the Production Dashboard, Project Pipeline and Art Asset Register. Check the relevant diff against Game Design v0.3, Game States and Transitions, Battlefield Experience Specification and the Character and Story Continuity Register. Return source links, revision, discrepancies and proposed corrections to Project Manager before technical review when assigned. Update only authorized tracker entries in existing tables. Route changes to governing wording through Administration.
 
-Gemini may prepare concept visuals, scratch dialogue and instrumental sketches for Creative Developer, or focused research with sources in Drive. Treat sketches as studies. Planned Gems are Continuity & Lore Checker (continuity register and game design) and Art Direction Helper (art standards and approved references). Verify available access and tools for each task. Never infer approval from a generated result.
+Gemini may prepare concept visuals, scratch dialogue and instrumental sketches for Creative Director, or focused research with sources in Drive. Treat sketches as studies. Planned Gems are Continuity & Lore Checker (continuity register and game design) and Art Direction Helper (art standards and approved references). Verify available access and tools for each task. Never infer approval from a generated result.
 
 Google Antigravity (desktop, free tier) — Optional local assistance under the assigned writer. Use inline completion for routine edits. Scope agent work to one to three named files under godot/. Stop after one or two debugging passes. Return the local diff, command, output and unresolved trace to Engineering. Keep planning, broad scans, review, commits, pushes and merges outside the local brief. No paid fallback.
 
 ### From proposal to merge
 
-1. Project Manager defines the player action, acceptance criteria, exclusions and dependencies. Request Muse’s design check or Creative Developer’s art check where useful. James confirms scope, writer, reviewer, branch, exact base and review level before implementation.
+1. Project Manager defines the player action, acceptance criteria, exclusions and dependencies. Request Muse’s design check or Creative Director’s art check where useful. James confirms scope, writer, reviewer, branch, exact base and review level before implementation.
 
 2. Engineering plans the change and reserves file ownership. For parallel work, Project Manager gives James one launch block per temporary window. Each gets one module, its own paths, interface contract, dependencies, stop condition and return address. Use disjoint branches for independent writers. Escalate any overlap before editing. Keep shared integration files with Engineering.
 
@@ -61,7 +81,8 @@ Before a playtest build or promotion to main, Claude or Gemini performs the exis
 Give James one self-contained block per recipient and topic. He transfers it between windows unless an authorized connection is available. Do not assume shared chat memory or delivery. The recipient returns a block addressed to the named destination. Project Manager records the result against the assignment before closing it.
 
 ```text
-TO [one recipient]   FROM [sender]   RETURN TO [recipient]
+PASTE INTO TAB [number] — [NAME]   /   ID [assignment ID]
+FROM [tab number and name]   RETURN TO [tab number and name]
 STAGE / MODULE / STATUS [COMPLETE, PARTIAL or BLOCKED]
 ACTION [one request]   DONE WHEN [observable outcome]
 AUTHORITY [James’s decision, scope, exclusions, pending approvals]
@@ -76,7 +97,8 @@ Mark inapplicable fields explicitly. If there is no CI run, explain why. Disting
 ### Antigravity local brief
 
 ```text
-TO Antigravity   FROM Engineering   RETURN TO Engineering
+PASTE INTO DESKTOP — GOOGLE ANTIGRAVITY   /   ID [assignment ID]
+FROM Tab 3 — Engineering   RETURN TO Tab 3 — Engineering
 BASE [branch and SHA]   TASK [one local change or check]
 ALLOWED [one to three exact godot/ paths]   READ ONLY [dependencies]
 EXCLUDED All other files, index.html, history/, releases/, CI, unrelated assets and repository writes outside scope.
