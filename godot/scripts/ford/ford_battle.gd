@@ -85,6 +85,8 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
         var hp := int(actor.get("hp",row.fresh_trial_hp))
         var scores = hero_scores if row.id == "created" else row.scores
         var gear_attack := 0
+        var gear_ac := 0
+        var gear_initiative := 0
         var speed := 4
         var weapon := _weapon("Bite",trial.bite_stat.to_lower(),"physical",1,1,
             Vector2i(1,8 if row.id == "ford.large" else 6))
@@ -95,6 +97,16 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
             if row.id != HOUND:
                 var job: String = {"camp.mara":"Archer","camp.tovan":"Ranger"}.get(row.id,data.stream_choice)
                 speed = int(trial.first_move[job])
+                # Read the actual equipped slots. The starting hunter kits
+                # stay intact, but an unauthorized shield grants no defence.
+                for slot in kit:
+                    var worn: Dictionary = Items.data.get(kit[slot],{})
+                    if worn.get("slot") != slot:
+                        continue
+                    if worn.get("isShield",false) and job not in worn.get("allowed",[]):
+                        continue
+                    gear_ac += int(worn.get("acBonus",0))
+                    gear_initiative += int(worn.get("initiativeBonus",0))
                 weapon = _weapon("Unarmed","str","physical",1,1,Vector2i(1,3))
                 var item: Dictionary = Items.data.get(kit.get("mainHand",""),{})
                 if not item.is_empty():
@@ -102,7 +114,8 @@ func deploy(data: Dictionary, receipt: Dictionary) -> bool:
                     weapon = _weapon(item.name,item.attackStat,item.type,int(item.cost),
                         int(item.range),Vector2i(int(item.dmg[0]),int(item.dmg[1])))
         _add(row.id,NAMES[units.size()],"enemy" if enemy else "hero",hp,scores,weapon,gear_attack,
-            1 if kit.get("armor") == "leatherArmor" else 0,0,speed)
+            gear_ac,0,speed)
+        unit(row.id).gear_initiative = gear_initiative
         unit(row.id).max_hp = int(actor.get("effective_max_hp",hp))
     _next_round()
     return true
@@ -457,8 +470,8 @@ func enemy_step() -> bool:
         if edge == active.cell:
             _depart()
             return true
-        if edge.x >= 0:
-            return _approach(escape,edge,active.ap,true)
+        if edge.x >= 0 and _approach(escape,edge,active.ap,true):
+            return true
         # Boxed trial: fight and retry. Never disappear or surrender automatically.
     retreating.erase(active.id)
     var routes := field(active)

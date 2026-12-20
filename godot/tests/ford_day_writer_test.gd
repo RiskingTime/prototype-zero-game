@@ -78,7 +78,9 @@ func play_day(assisted: bool):
     await scene("dialogue")
     for n in ["FinishExchange","Choice_rest","FinishExchange"]: await hit(n)
     await scene("camp")
-    S.dice_seed=0 if assisted else 1
+    # Real Ranger movement (3) and wolf fallback. Both meal cases require
+    # all four survivors. Only the assisted case needs the lead carried.
+    S.dice_seed=4 if assisted else 0
     var c=current_scene
     var identity=S.character.duplicate(true)
     check(identity.ancestry=="Elf" and identity.gender=="Female","identity")
@@ -184,6 +186,9 @@ func play_day(assisted: bool):
         await hit("Bedroll")
         var a=current_scene._night_panel._view.duplicate(true)
         check(a.result.first_fire_applied and a.result.morning.created.calories==2000,"opening meal")
+        if not a.servings.has_all(["camp.mara","camp.tovan","camp.bracken"]):
+            check(false,"expected four survivors for meal allocation, losses: "+str(battle.survival.losses))
+            return
         check(a.servings["camp.mara"]==4 and a.servings["camp.tovan"]==4 and a.servings["camp.bracken"]==2,"fair")
         await hit("Less_1")
         check(night.confirm(a.token).is_empty(),"old token")

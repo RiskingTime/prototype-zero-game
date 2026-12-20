@@ -106,7 +106,70 @@ func campaign_loadout() -> void:
         f[0].actors.created.equipment = {"mainHand":bad,"offHand":"roundShield"}
         check(not Battle.new().deploy(f[0],f[1]),"invalid hand")
 
+func equipment_and_movement() -> void:
+    for row in [
+        ["Knight",{"armor":"chainShirt"},2],
+        ["Knight",{"armor":"plateArmor"},3],
+        ["Knight",{"armor":"plateArmor","offHand":"roundShield","helm":"ironHelm","ring":"ironRing"},6],
+        ["Cleric",{"offHand":"roundShield"},1],
+        ["Cleric",{"offHand":"kiteShield"},0],
+        ["Knight",{"offHand":"kiteShield"},1],
+        ["Ranger",{"offHand":"roundShield"},0],
+        ["Scout",{},0]
+    ]:
+        var f := fixture()
+        f[0].stream_choice = row[0]
+        f[0].actors.created.equipment = row[1]
+        f[0].actors.created.hp = 7
+        var b := Battle.new()
+        check(b.deploy(f[0],f[1]),"gear deployment "+row[0])
+        var hero := b.unit("created")
+        check(hero.hp==7 and hero.gear_ac==row[2],"campaign HP and AC "+str(row))
+        check(b.unit("camp.tovan").gear_ac==1,"Tovan leather only")
+        if row[0] in ["Ranger","Scout"]:
+            check(hero.first_move==3,"first move "+row[0])
+    var kit := fixture()
+    kit[0].actors.created.equipment = {"boots":"swiftBoots"}
+    var boots := Battle.new()
+    boots.queue_rolls([10,1,1,1,1,1,1])
+    check(boots.deploy(kit[0],kit[1]),"swift boots")
+    settle(boots)
+    check(boots.unit("created").gear_initiative==1 and boots.unit("created").initiative==18,"boots before initiative")
+
+func blocked_escape() -> void:
+    var b := start_battle()
+    for turn in 7:
+        if b.active.team=="enemy":
+            break
+        b.end_turn()
+        settle(b)
+    var wolf := b.active
+    wolf.hp = 2
+    wolf.cell = Battle.cell_at("H9")
+    wolf.ap = 1
+    wolf.move_ap_spent = 2
+    var others := []
+    for id in b.wolves:
+        if id != wolf.id:
+            others.append(b.unit(id))
+    others[0].cell = Battle.cell_at("H8")
+    others[1].cell = Battle.cell_at("H7")
+    b.unit("created").cell = Battle.cell_at("H10")
+    check(b._exit(b.field(wolf,true)).x>=0,"exit exists beyond blocked steps")
+    check(b.enemy_step() and b.pending.kind in ["attack","damage"] and b.pending.target=="created","boxed wolf bites")
+    settle(b)
+    others[0].cell = Battle.cell_at("M6")
+    for turn in 14:
+        if b.active==wolf:
+            break
+        b.end_turn()
+        settle(b)
+    check(b.active==wolf and b.wolves[wolf.id]=="active","wolf remains for next turn")
+    check(b.enemy_step() and b.pending.kind=="move" and b.pending.fleeing,"escape retried after reopening")
+
 func _run() -> void:
+    equipment_and_movement()
+    blocked_escape()
     campaign_loadout()
     var f := fixture()
     f[0].actors.created.hp = 0
