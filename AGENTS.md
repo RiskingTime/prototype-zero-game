@@ -105,8 +105,14 @@ timeout 120 godot --headless --path godot --script res://tests/smoke_test.gd
 - Test scripts live in `godot/tests/`. They extend `SceneTree`, print a `... PASSED` line and call `quit(0)` on success, and `printerr` a `... FAILED: <reason>` line and call `quit(1)` on failure.
 - Name a new test script with the `_test.gd` suffix to include it in CI automatically.
 - Always run tests with a timeout. On Godot 4.7.2 a script runtime error or a missing `quit()` leaves Godot running instead of exiting.
-- Godot CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` or `godot-*` when a changed path matches `godot/**`, `tools/cinematics/**` or `.github/workflows/godot-windows.yml`. This includes documentation under either watched directory. Manual `workflow_dispatch` remains available. There is no `pull_request` trigger. Checks visible on a PR can come from a push to its head branch.
-- CI imports the project, automatically runs every `godot/tests/*_test.gd` script, exports Windows, and uploads an artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). Every release includes an itch.io upload ZIP from the same commit, with index.html at its root. Give James the ZIP to upload and archive it alongside the Windows package. CI artifacts expire after 30 days.
+- Godot CI (`.github/workflows/godot-windows.yml`) runs on pushes to `main` or `godot-*` when a changed path matches `godot/**`, `tools/cinematics/**`, `.github/workflows/godot-windows.yml`, `.github/scripts/*godot-test*.sh` or the frozen browser paths (including case aliases). This includes documentation under either watched directory. Manual `workflow_dispatch` remains available. There is no `pull_request` trigger. Checks visible on a PR can come from a push to its head branch.
+- After import and validation, CI exports Windows and immediately uploads an inspection artifact containing `PrototypeZero.exe`, `PrototypeZero.pck`, `README-PLAYTEST.md` and `BUILD.txt` (which records the commit SHA). The Web export, runner checks and every `godot/tests/*_test.gd` script still run before CI can pass. Every release includes an itch.io upload ZIP from the same commit, with index.html at its root. Give James the ZIP to upload and archive it alongside the Windows package. CI artifacts expire after 30 days.
+
+## Preparing a Windows playtest
+
+- Start with the combined candidate and its exact commit. Prepare the route, instructions and review handoff while CI runs. Other branches’ CI runs do not gate this preparation. Continue authorized implementation in parallel.
+- As soon as the Windows artifact is available, verify its run and SHA, ZIP digest, contents and `BUILD.txt`. Keep the archive unchanged. Inspect the packaged game in Godot while regression continues. Label it **inspection only — regression pending**. If an older workflow still uploads last, continue tasks that do not need the ZIP.
+- A failed or cancelled run cannot qualify a build for delivery. Report the failing step and withhold the artifact. If the candidate changes, use the new commit’s artifact and renew review. Before delivery, confirm successful candidate CI, package integrity, independent acceptance, continuity and applicable owner approvals. All merge, release and spending controls remain in force.
 
 ## Builds and releases
 

@@ -147,6 +147,10 @@ Ship Windows and Web from the same release commit. Download the **PrototypeZero-
 
 On the private itch.io project, James sets the project kind to **HTML**, uploads the new Web ZIP, enables **This file will be played in the browser**, and saves. Open the player page with tester access, launch the game, and choose New Game. Give Jeremy the private player link once that version is live.
 
+## Early Windows inspection
+
+Use the [combined candidate procedure](./AGENTS.md#preparing-a-windows-playtest). Download and inspect the Windows build as soon as it appears. Prepare the playtest while regression runs, without waiting for separate feature branches. An early upload does not authorize a playtest email or distribution.
+
 ## Godot playtest build email (engineering tests)
 
 When a new Godot Windows build passes export in CI and is ready to test, email James and Jeremy. This email announces an **engineering test build**. It can be sent before official release approval. It is not the release-completion email described below, which is sent only for an official release that James has approved.
