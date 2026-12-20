@@ -2,6 +2,10 @@
 
 Prototype Zero is a party-based, turn-based tactical fantasy RPG. **Godot Alpha 0.1** is the playable vertical slice in development. The long-term targets are Windows and Steam Deck through Steam.
 
+## Game state framework
+
+See the [approved game state framework](./GAME_STATES.md) for the five states, 15 subcategories and diagrams of state transitions, the Questing Day and shared systems. The playtest notes below describe a dated build.
+
 ## Play the Godot build
 
 Open [godot/project.godot](./godot/project.godot) with Godot 4.7.2 stable and run the project (F5). For packaged playtests, use the Windows or itch.io Web artifact from the [same build run](https://github.com/RiskingTime/prototype-zero-game/actions/workflows/godot-windows.yml). Extract the entire Windows ZIP before launching `PrototypeZero.exe`. The Web ZIP is for upload to itch.io.
