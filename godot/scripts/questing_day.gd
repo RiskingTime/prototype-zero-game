@@ -22,6 +22,7 @@ var _check := {}
 var _watch_due := false
 var _agreement := ""
 var _receipt := {}
+var journey := preload("res://scripts/oak_journey.gd").new()
 var _view := {}
 var _basis := {}
 var _serial := 0
@@ -33,7 +34,7 @@ func snapshot() -> Dictionary:
     return {"campaign_id":_campaign, "day":_day, "revision":_revision,
         "step":_step, "appeal":_appeal, "check":_check.duplicate(true),
         "watch_due":_watch_due, "agreement":_agreement,
-        "active":_receipt.duplicate(true)}
+        "journey":journey.snapshot(), "active":_receipt.duplicate(true)}
 
 
 func committed() -> bool:

@@ -28,6 +28,23 @@ func _initialize() -> void:
     var stale := entry.duplicate(true)
     stale.loadout_refs.created.revision = 2
     check(not Contract.valid_entry(stale,active),"stale gear")
+    var live := entry.duplicate(true)
+    var receipt := active.merged({"revision":3,"event_id":"leave"})
+    live.packing_revision = 11
+    live.character = {"class":"Ranger"}
+    for ref in live.loadout_refs.values():
+        ref.packing_revision = 11
+    check(Contract.valid_entry(live,receipt),"different valid revisions")
+    check(not Contract.valid_entry(live,receipt.merged({"revision":11},true)),"receipt tracks expedition")
+    check(not Contract.valid_entry(live,receipt.merged({"revision":null},true)),"invalid receipt counter")
+    check(not Contract.valid_entry(live.merged({"packing_revision":3},true),receipt),"wrong equipment counter")
+    check(not Contract.valid_entry(live.merged({"stream_choice":"Knight"},true),receipt),"existing class mismatch")
+    for id in live.loadout_refs:
+        var old := live.duplicate(true)
+        old.loadout_refs[id].packing_revision -= 1
+        check(not Contract.valid_entry(old,receipt),"stale carrier "+id)
+    live.erase("packing_revision")
+    check(not Contract.valid_entry(live,receipt),"missing live packing revision")
     var wounded: Dictionary = entry.actors["camp.mara"].duplicate()
     wounded.hp = 0
     wounded.effective_max_hp = 9
@@ -43,6 +60,8 @@ func _initialize() -> void:
     check(Contract.return_ready(entry,battle,result),"ready for return choice")
     for field in [{"pending":["camp.mara"]},{"terminal":true},{"through":8},{"expedition_id":"other"},{"return_allowed":false}]:
         check(not Contract.return_ready(entry,battle,result.merged(field,true)),"unresolved or foreign")
+    for delta in [{"crossing_clear":false},{"expedition_id":"other"}]:
+        check(not Contract.return_ready(entry,battle.merged(delta,true),result),"battle not cleared or foreign")
     if failures == 0:
         print("FORD CONTRACT WRITER PASSED: %d checks" % count)
     quit(0 if failures == 0 else 1)

@@ -39,6 +39,7 @@ func ensure_member(id: String) -> bool:
     _people[id] = {
         "id": id, "kind": "hound" if id == BRACKEN else "humanoid",
         "role": "protagonist" if id == LEAD else "expedition_companion",
+        "capable": id != BRACKEN,
         "location": "camp", "alive": true, "available": true,
         "recruited": false, "expedition": "",
     }

@@ -4,11 +4,15 @@ extends SceneTree
 # storage; the exported PCK inventories are audited in CI by tools/cinematics/check.py.
 #   1. Both original OGV production masters are present, byte-for-byte, at their pinned sizes
 #      and SHA-256 values (pins computed independently by the reviewer).
-#   2. Both runtime packs match the reviewer's pins and tools/cinematics/manifest.json.
+#   2. The runtime packs match the reviewer's pins and tools/cinematics/manifest.json.
 #   3. Both export presets (Windows Desktop and Web) include *.pzpack and exclude *.ogv.
 #   4. No runtime script or scene refers to an OGV file or a VideoStreamPlayer, and the only
-#      .pzpack files in the project are the two pinned packs (a stray pack would be exported).
+#      .pzpack files in the project are the pinned packs (a stray pack would be exported).
 #   5. Each pack holds exactly its timeline, frames and soundtrack, and nothing else.
+# MG09 amendment (Claude, 19 Dec 2026): adds the approved one-shot MG09 pack. Both Stage 27
+# pins are unchanged. MG09 has no OGV master in the project, so MASTERS is unchanged. The MG09
+# pin is from Engineering's delivery (1,027,858 bytes); the reviewer recomputes it from the
+# committed file at review.
 
 const MASTERS := {
     "res://assets/cinematics/Between-Two-Silences-B.ogv": [56868509, "17c21d323148d971a156b02041aee2daba7f78732585e2f176b03f4b575735d9"],
@@ -17,6 +21,7 @@ const MASTERS := {
 const PACKS := {
     "res://assets/cinematics/opening.pzpack": ["opening", 3566618, "9435e1e84f8e6f0dfe698f190fa07a2743f1ef86067dab3d96b1a62ac92a625a", 12],
     "res://assets/cinematics/found.pzpack": ["found", 2920269, "e4c324d4110715185b9e27bf5a37a3e37bc74e4f4aee0136f4bb4f0933ac9495", 8],
+    "res://assets/cinematics/MG09.pzpack": ["mg09", 1027858, "396de2f2066085679a9c01d05fe517db7f6f20ea283f026d05dce09a5cf25f02", 1],
 }
 
 var failures := 0
@@ -41,8 +46,8 @@ func _run() -> void:
     runtime_references()
     if failures == 0:
         print("CINEMATIC ASSETS PASSED: %d checks - both OGV masters byte-for-byte at pinned SHA-256, " % checks
-            + "both packs pinned and in the manifest, Windows and Web include packs and exclude OGVs, "
-            + "no runtime OGV or VideoStreamPlayer reference, only the two pinned packs, pack contents exact.")
+            + "opening, found and MG09 packs pinned and in the manifest, Windows and Web include packs and exclude OGVs, "
+            + "no runtime OGV or VideoStreamPlayer reference, only the three pinned packs, pack contents exact.")
     quit(0 if failures == 0 else 1)
 
 
@@ -66,7 +71,7 @@ func packs() -> void:
     # The manifest lives beside the pack tooling, outside the Godot project.
     var manifest_path := ProjectSettings.globalize_path("res://").path_join("../tools/cinematics/manifest.json").simplify_path()
     var manifest = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
-    check(manifest is Array and manifest.size() == 2, "The manifest lists two packs")
+    check(manifest is Array and manifest.size() == 3, "The manifest lists three packs")
     var rows := {}
     if manifest is Array:
         for row in manifest:

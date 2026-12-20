@@ -172,7 +172,8 @@ func _departure(view: Dictionary) -> void:
         lines.append("You owe Orra one night on watch.")
     if not view.blocked.is_empty():
         lines.append("Departure blocked. Return to Camp to prepare.")
-    lines.append("Playtest ends at departure. The journey is not yet playable.")
+    if not oak:
+        lines.append("The north road currently ends at departure.")
     _camp._destination_body.add_theme_font_size_override("font_size",17)
     _camp._destination_body.text = "\n".join(lines)
     _camp._back_to_camp.text = "Keep preparing"
@@ -185,6 +186,10 @@ func checkpoint() -> void:
     _voice.stop()
     _reset_panel()
     var active: Dictionary = _day.snapshot().active
+    if active.route == "oak" and _day.journey.stream_installed() and _camp.get_tree().current_scene == _camp:
+        _camp._back_to_camp.hide()
+        _day.journey.travel.call_deferred(_camp.get_tree())
+        return
     _camp._surface.show()
     _camp._choose.hide()
     _camp._back_to_camp.hide()
