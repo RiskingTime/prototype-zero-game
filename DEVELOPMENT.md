@@ -2,6 +2,8 @@
 
 ## Shared workflow (read first)
 
+James Dunne alone approves all development and artwork, including final art. Consult Jeremy on creative direction and invite him to playtest. His feedback is advisory. Work can proceed without his reply or sign-off. Playtest and release emails are notifications, not requests for approval. Independent technical review still applies.
+
 Before changing anything, read [`AGENTS.md`](./AGENTS.md). It is the canonical workflow for people and coding agents: roles, approval gates, branch naming, review of the exact commit, report and handoff format, and test conventions. Claude Code loads it through [`CLAUDE.md`](./CLAUDE.md). If this file and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 ## Current phase

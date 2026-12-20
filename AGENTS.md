@@ -30,7 +30,7 @@ James's explicit approval is required for:
 4. Each GitHub issue, with its exact title and text approved before it is created.
 5. Final artwork, including candidate assets selected for production.
 
-James alone holds approval authority for artwork and development (19 December 2026). Jeremy’s feedback is optional. Existing asset permissions keep their recorded scope. Independent technical review and the separate approvals above remain in force.
+James alone holds approval authority for artwork and development (19 December 2026). Consult Jeremy on creative direction and invite him to playtest. His feedback is advisory. Work can proceed without his reply or sign-off. Existing asset permissions keep their recorded scope. Independent technical review and the separate approvals above remain in force.
 
 Muse, Forms, Sheets and other automations never create GitHub issues.
 
