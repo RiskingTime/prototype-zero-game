@@ -1,5 +1,7 @@
 # Development Workflow
 
+For campaign design and state transitions, see the [game state framework and three diagrams](./GAME_STATES.md). Use the five GS identifiers when describing player activities.
+
 ## Shared workflow (read first)
 
 James Dunne alone approves all development and artwork, including final art. Consult Jeremy on creative direction and invite him to playtest. His feedback is advisory. Work can proceed without his reply or sign-off. Playtest and release emails are notifications, not requests for approval. Independent technical review still applies.

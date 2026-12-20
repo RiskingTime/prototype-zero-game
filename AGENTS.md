@@ -6,6 +6,7 @@ This is the canonical workflow for every coding agent on this repository (Claude
 
 - **Owner and approver:** James.
 - **Source of truth:** this repository. Check the repo at a specific commit before drawing conclusions; don't rely on memory or chat history for code state.
+- **Game design:** Read [GAME_STATES.md](./GAME_STATES.md) for the approved states, subcategories, Questing Day and shared systems. Use GS-01 Cinematic, GS-02 Character, GS-03 Location, GS-04 Dialogue and GS-05 Battlefield. Verify implementation separately against the relevant commit.
 - **Integration branch:** `godot-alpha-0.1`. Stage branches open PRs into it.
 - **`main`** contains the playtested Godot game and frozen browser reference. Promotions from `godot-alpha-0.1` require James’s explicit merge approval.
 - **Frozen rules reference:** browser v0.13 — `index.html`, `history/`, `releases/`. Never modify these files. Read them to check rules.
