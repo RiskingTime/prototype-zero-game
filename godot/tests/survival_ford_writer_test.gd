@@ -30,10 +30,11 @@ func fold(events: Array) -> Dictionary:
 func _initialize() -> void:
     for id in R.IDS:
         entry.actors[id] = {"id":id,"hp":11,"normal_max_hp":18,"effective_max_hp":18,
-            "alive":true,"available":true,"expedition":"e","location":"expedition","equipment":{}}
+            "alive":true,"available":true,"capable":id != R.BRACKEN,"expedition":"e","location":"expedition","equipment":{}}
         if id != R.BRACKEN:
             entry.loadout_refs[id] = {"owner":id,"carry_ok":true,"revision":4}
     var original := entry.duplicate(true)
+    capability_cases()
     var clear := event(1,1,"wolf_fled",{"crossing_clear":true})
     check(not S.evaluate(entry,[clear],{}).return_allowed,"empty receipt")
     check(not S.evaluate(entry,[clear]).ok,"omitted receipt")
@@ -96,6 +97,29 @@ func _initialize() -> void:
     if failed==0:
         print("SURVIVAL FORD WRITER PASSED: %d checks" % count)
     quit(0 if failed==0 else 1)
+
+func capability_cases() -> void:
+    for flag in [null,false,true]:
+        var data := entry.duplicate(true)
+        var helper: Dictionary = data.actors[R.TOVAN]
+        if flag == null:
+            helper.erase("capable")
+        else:
+            helper.capable = flag
+        var events := [hit(1,R.LEAD)]
+        var down := S.evaluate(data,events,committed)
+        var rescue := aid(2,1,R.LEAD)
+        check(down.rescuers.has(R.TOVAN) == (flag == true),"explicit capability for rescue")
+        check(S.rescue_eligibility(down,rescue).ok == (flag == true),"aid preview")
+        check(S.evaluate(data,events+[rescue],committed).ok == (flag == true),"aid execution")
+        # Mara stabilizes the lead, then falls. Tovan is the only possible escort.
+        var aid_by_mara := rescue.merged({"actor":R.MARA,"active":R.MARA},true)
+        var result := S.evaluate(data,events+[aid_by_mara,hit(3,R.MARA),event(4,1,"crossing_clear")],committed)
+        if flag == true:
+            check(result.ok and result.pending==[R.MARA],"capable helper can still rescue Mara")
+            var help := aid(5,1,R.MARA).merged({"path_accessible":true},true)
+            result = S.evaluate(data,events+[aid_by_mara,hit(3,R.MARA),event(4,1,"crossing_clear"),help],committed)
+        check(result.ok and result.route == ("assisted" if flag == true else "escort_review"),"escort availability")
 
 func evening(b: Dictionary) -> void:
     var s := BASE.merged({"actors":b.actors.duplicate(true),"revision":6,"phase":"evening",

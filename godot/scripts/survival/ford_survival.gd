@@ -194,7 +194,7 @@ static func _helpers(s: Dictionary) -> Array:
     var result := []
     for id in R.IDS:
         var p: Dictionary = s.actors[id]
-        if id != R.BRACKEN and p.state == "up" and p.get("capable",true) == true:
+        if id != R.BRACKEN and p.state == "up" and p.get("capable") == true:
             result.append(id)
     return result
 
