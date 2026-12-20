@@ -1,0 +1,231 @@
+extends Control
+
+# Detached, display-only layer. Primary supplies board coordinates and handles
+# all input. Mount behind the HUD in place of the old immediate-mode board.
+signal zoom_requested(factor: float, anchor: Vector2)
+
+const GRID := Vector2i(17,13)
+const IDLE = preload("res://data/ford/presentation/tovan.json")
+const FACINGS := {
+    "north":preload("res://assets/ford/tovan/north.png"),
+    "north-east":preload("res://assets/ford/tovan/north-east.png"),
+    "east":preload("res://assets/ford/tovan/east.png"),
+    "south-east":preload("res://assets/ford/tovan/south-east.png"),
+    "south":preload("res://assets/ford/tovan/south.png"),
+    "south-west":preload("res://assets/ford/tovan/south-west.png"),
+    "west":preload("res://assets/ford/tovan/west.png"),
+    "north-west":preload("res://assets/ford/tovan/north-west.png")
+}
+const TAGS := {"created":"You","camp.mara":"MA","camp.tovan":"TO","camp.bracken":"BR",
+    "ford.grey1":"G1","ford.grey2":"G2","ford.large":"LW"}
+const INK := Color("101e20")
+const PAPER := Color("ffefd0")
+const GOLD := Color("ffe2a1")
+const PINE := Color("1a322f")
+const DEEP := Color("1c4b5a")
+const SHALLOW := Color("47787a")
+const GROUND := Color("4c5843")
+var _frame := {}
+var _origin := Vector2.ZERO
+var _side := 0.0
+var _time := 0.0
+var _elapsed := 0.0
+var _rain := false
+var _people: Array = []
+
+func _ready() -> void:
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    set_process(not _frame.is_empty() and not _frame.get("reduced_motion",false))
+
+func present(frame: Dictionary) -> void:
+    # Clear stale figures and overlays on teardown or an incomplete frame.
+    _frame = {}
+    _people = []
+    set_process(false)
+    queue_redraw()
+    var side = frame.get("side")
+    if not (side is float or side is int) or not is_finite(side) or side <= 0:
+        return
+    for key in ["origin","viewport_size"]:
+        if not (frame.get(key) is Vector2 or frame.get(key) is Vector2i) or not Vector2(frame[key]).is_finite():
+            return
+    var rows = frame.get("terrain")
+    if rows is Dictionary:
+        rows = rows.get("rows",[])
+    if not (rows is Array or rows is PackedStringArray) or rows.size() != GRID.y:
+        return
+    for row in rows:
+        if not row is String or row.length() != GRID.x:
+            return
+    if not frame.get("costs") is Dictionary or not frame.get("units") is Array:
+        return
+    _origin = Vector2(frame.origin)
+    _side = side
+    _frame = frame.duplicate(true)
+    _frame.terrain = Array(rows).duplicate()
+    _rain = _frame.get("rain",false) == true or _frame.get("weather","") == "rain"
+    for u in _frame.units:
+        if not u is Dictionary or not TAGS.has(u.get("id")) or not u.get("cell") is Vector2i:
+            continue
+        if not Rect2i(Vector2i.ZERO,GRID).has_point(u.cell) or u.get("state") in ["fled","defeated"]:
+            continue
+        if not u.get("hp") is int or not u.get("max_hp") is int or u.max_hp < 1:
+            continue
+        _people.append(u)
+    _people.sort_custom(func(a,b):
+        if _fallen(a) != _fallen(b):
+            return _fallen(a)
+        return a.cell.y < b.cell.y)
+    set_process(not _frame.get("reduced_motion",false))
+
+# Primary forwards its chosen zoom gesture. No camera or click conversion here.
+func request_zoom(factor: float, anchor: Vector2) -> void:
+    if not _frame.is_empty() and is_finite(factor) and factor > 0 and anchor.is_finite() \
+        and Rect2(_origin,Vector2(GRID)*_side).has_point(anchor):
+        zoom_requested.emit(factor,anchor)
+
+func _process(delta: float) -> void:
+    if not is_visible_in_tree():
+        return
+    _elapsed += delta
+    if _elapsed >= 1.0/12.0:
+        _time = fmod(_time+_elapsed,120.0)
+        _elapsed = 0.0
+        queue_redraw()
+
+func _center(cell: Vector2i) -> Vector2:
+    return _origin+(Vector2(cell)+Vector2(0.5,0.5))*_side
+
+func _fallen(u: Dictionary) -> bool:
+    return u.hp <= 0 or u.get("state") in ["down","stable","stabilized","dead","incapacitated"]
+
+func _text(pos: Vector2, word: String, color: Color, px: int) -> void:
+    var font := ThemeDB.fallback_font
+    var width := font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    var pen := pos+Vector2(-width*0.5,(font.get_ascent(px)-font.get_descent(px))*0.5)
+    draw_string(font,pen.round(),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+func _draw() -> void:
+    if _frame.is_empty():
+        return
+    var phase := 0.0 if _frame.get("reduced_motion",false) else _time
+    var px := clampi(roundi(_side*0.25),9,18)
+    var rect := Rect2(_origin,Vector2(GRID)*_side)
+    draw_rect(rect.grow(2),INK)
+    for y in GRID.y:
+        for x in GRID.x:
+            var c := Vector2i(x,y)
+            _ground(c,_frame.terrain[y][x],phase)
+    if _rain:
+        _weather(rect,phase)
+    # Markers and combatants render above every weather effect.
+    for x in GRID.x:
+        _text(_center(Vector2i(x,0))-Vector2(0,_side*0.84),String.chr(65+x),PAPER,px)
+    for y in GRID.y:
+        _text(_center(Vector2i(0,y))-Vector2(_side*0.8,0),str(y+1),PAPER,px)
+    for c in _frame.costs:
+        if c is Vector2i and Rect2i(Vector2i.ZERO,GRID).has_point(c):
+            var p := _center(c)
+            draw_rect(Rect2(p-Vector2.ONE*_side*0.46,Vector2.ONE*_side*0.92),Color("b2d897"),false,1)
+            draw_circle(p,_side*0.19,INK)
+            _text(p,str(_frame.costs[c]),PAPER,px)
+    for u in _people:
+        _unit(u,px)
+    var caption := "Temporary terrain and unit markers   •   Tovan 09B idle"
+    _text(Vector2(rect.get_center().x,rect.end.y+15),caption,Color("cfcebb"),12)
+
+# Temporary tactical key, using the authored WS-10 rows (not BattleMap's inverse mask).
+func _ground(c: Vector2i, kind: String, t: float) -> void:
+    var p := _center(c)
+    var s := _side
+    var tile := Rect2(p-Vector2.ONE*s*0.5,Vector2.ONE*s)
+    var shade := GROUND
+    match kind:
+        "#": shade = PINE
+        "~": shade = DEEP
+        "=": shade = SHALLOW
+        "O": shade = Color("806440")
+    draw_rect(tile,shade)
+    if kind == "#":
+        var sway := sin(t*1.6+c.x*0.34+c.y*0.26)*s*0.025
+        _text(p+Vector2(sway,0),"▲",Color("46675a"),roundi(s*0.42))
+    elif kind in ["~","="]:
+        for i in 3:
+            var flow := fmod(floor(t*6)/16+c.x*0.73+i*0.31,1.0)
+            var a := tile.position+Vector2(0.05+flow*0.68,0.19+i*0.28)*s
+            draw_line(a.round(),(a+Vector2(s*0.18,0)).round(),Color("82b1b4"),1)
+        if kind == "=":
+            for i in 3:
+                draw_rect(Rect2(p+Vector2(-0.35+i*0.24,-0.1)*s,Vector2(0.19,0.2)*s),Color("d0bd91"))
+            draw_rect(tile.grow(-1),GOLD,false,1)
+    else:
+        draw_rect(tile,Color("28382f"),false,1)
+        if kind == "O":
+            _text(p,"Oak",PAPER,roundi(s*0.26))
+
+func _weather(area: Rect2, t: float) -> void:
+    # Fixed phases, no RNG calls. Keep mist at the banks and clear of the UI.
+    draw_rect(area,Color(0.07,0.15,0.24,0.15))
+    for i in 5:
+        var y := 7.5*_side+sin(t*0.4+i)*_side*0.20
+        var p := area.position+Vector2(0,y+(i-2)*_side*0.22)
+        draw_rect(Rect2(p,Vector2(area.size.x,_side*0.25)),Color(0.77,0.87,0.86,0.035))
+    for i in 115:
+        var p := Vector2(fposmod(i*0.618-t*0.043,1.0),fposmod(i*0.413+t*0.58,1.0))
+        p = area.position+Vector2(_side*0.08,0)+p*(area.size-Vector2(0.1,0.24)*_side)
+        draw_line(p.round(),(p+Vector2(-0.055,0.21)*_side).round(),Color(0.8,0.9,0.97,0.44),1)
+
+func _facing(u: Dictionary) -> String:
+    var appearance = u.get("appearance",{})
+    var facing = u.get("facing",appearance.get("facing","north") if appearance is Dictionary else "north")
+    return facing if FACINGS.has(facing) else "north"
+
+func _unit(u: Dictionary, px: int) -> void:
+    var s := _side
+    var p := _center(u.cell)
+    var feet := p+Vector2(0,s*0.30)
+    var enemy: bool = u.team in ["enemy","wolf","pack"]
+    var fallen := _fallen(u)
+    var tag: String = TAGS[u.id]
+    if fallen:
+        var code: String = {"dead":"×","stable":"✓","stabilized":"✓"}.get(u.get("state"),"+")
+        draw_rect(Rect2(p-Vector2(0.46,0.24)*s,Vector2(0.92,0.48)*s),INK)
+        _text(p,code+tag,Color("ffce95"),px)
+        return
+    if u.id == "camp.tovan":
+        var facing := _facing(u)
+        var scale_px := s*0.78*float(IDLE.data.scale)/128.0
+        var anchor := Vector2(64,IDLE.data.sole_y[facing])
+        var box := Rect2((feet-anchor*scale_px).round(),(Vector2.ONE*128*scale_px).round())
+        draw_texture_rect(FACINGS[facing],box,false)
+    else:
+        var radius := s*(0.39 if u.id == "ford.large" else 0.32)
+        draw_circle(p,radius+2,INK)
+        draw_circle(p,radius,Color("853f31") if enemy else Color("205066"))
+        _text(p,tag,PAPER,px)
+    if u.id == _frame.get("active_id",""):
+        _selection(feet)
+    var bar := Rect2((p+Vector2(-0.35,0.415)*s).round(),Vector2(roundf(s*0.7),3))
+    draw_rect(bar.grow(1),INK)
+    bar.size.x = roundf(bar.size.x*clampf(float(u.hp)/u.max_hp,0,1))
+    draw_rect(bar,Color("ff9975") if enemy else Color("b6dea1"))
+    # Worn kit only. Never infer it from class, inventory or gift history.
+    var kit = u.get("equipment",{})
+    if kit is Dictionary and not enemy and u.id != "camp.bracken":
+        var mark: String = {"longsword":"S","longbow":"B","dagger":"D","":"–"}.get(kit.get("mainHand",""),"*")
+        if kit.get("offHand","") == "roundShield":
+            mark += "+"
+        var at := p+Vector2(0.31,-0.30)*s
+        draw_rect(Rect2(at-Vector2(0.17,0.14)*s,Vector2(0.34,0.28)*s),INK)
+        _text(at,mark,PAPER,maxi(8,px-3))
+
+func _selection(feet: Vector2) -> void:
+    # B105. Two short, open strokes at the feet, one logical pixel.
+    for direction in [-1,1]:
+        var points := PackedVector2Array()
+        for i in 9:
+            var a := lerpf(-0.90,0.90,i/8.0)
+            points.append(feet+Vector2(direction*cos(a)*0.43,sin(a)*0.13)*_side)
+        draw_polyline(points,INK,3)
+        draw_polyline(points,GOLD,1)

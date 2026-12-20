@@ -39,6 +39,7 @@ func ensure_member(id: String) -> bool:
     _people[id] = {
         "id": id, "kind": "hound" if id == BRACKEN else "humanoid",
         "role": "protagonist" if id == LEAD else "expedition_companion",
+        "capable": id != BRACKEN,
         "location": "camp", "alive": true, "available": true,
         "recruited": false, "expedition": "",
     }
@@ -84,4 +85,60 @@ func assign_expedition(ids: Array, expedition_id: String) -> bool:
     for id in ids:
         _people[id].expedition = expedition_id
         _people[id].location = "expedition"
+    return true
+
+
+# Only ambulatory survivors may use the ordinary F11 route. Keep fatalities
+# and their stores distinct. Never copy equipment out of a combat snapshot.
+func return_from_ford(expedition: String, actors: Dictionary, supported: Array = []) -> bool:
+    if expedition.is_empty() or actors.size()!=IDS.size():
+        return false
+    var updated := _people.duplicate(true)
+    for id in IDS:
+        var record: Dictionary = updated[id]
+        var result = actors.get(id)
+        if record.expedition != expedition or record.location != "expedition" or not result is Dictionary:
+            return false
+        if result.get("id") != id or result.get("expedition") != expedition:
+            return false
+        if result.state == "dead":
+            if id == LEAD or result.alive or result.hp != 0:
+                return false
+            record.location = "ford"
+        elif result.state == "stable" and result.alive and result.hp==0 and id in supported \
+                and result.get("stabilized")==true and result.get("serious_injury")==true:
+            record.location = "camp"
+        elif result.state == "up" and result.alive and result.hp > 0:
+            record.location = "camp"
+        else:
+            return false
+        for key in ["alive","available","hp","normal_max_hp","effective_max_hp","state",
+                "stabilized","serious_injury","locked_day","death_reason","fall_round","rescue_through_round"]:
+            if result.has(key):
+                record[key] = result[key]
+        record.expedition = ""
+    _people = updated
+    return true
+
+
+func apply_morning(morning: Dictionary, changes: Dictionary) -> bool:
+    var updated := _people.duplicate(true)
+    var remaining := {}
+    for id in IDS:
+        var current: Dictionary = updated[id]
+        if not current.alive or current.location!="camp":
+            if morning.has(id) or changes.has(id):
+                return false
+            continue
+        var next = morning.get(id)
+        if not next is Dictionary or next.id!=id or next.hp<0 or next.hp>current.effective_max_hp:
+            return false
+        for field in ["hp","state","stabilized","health_eligible","calories"]:
+            current[field] = next[field]
+        current.available = next.health_eligible and (current.available or _people[id].get("stabilized",false))
+        if changes.has(id):
+            remaining[id] = changes[id].filter(func(batch): return batch.count>0)
+    for id in remaining:
+        inventory_for(id).provisions.assign(remaining[id])
+    _people = updated
     return true

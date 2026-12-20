@@ -35,6 +35,7 @@ var _reveal: Tween
 
 # The next film and where it leads. Set by play() just before the scene change.
 static var _pending: Dictionary = {}
+var _on_advance := Callable()
 
 @onready var film: TextureRect = $Frame/Film
 @onready var audio: AudioStreamPlayer = $Audio
@@ -55,8 +56,8 @@ var _stalled := 0.0
 var _last_position := -1.0
 
 
-static func play(tree: SceneTree, path: String, next_scene: String, title := "") -> void:
-    _pending = {"film": path, "destination": next_scene, "title": title}
+static func play(tree: SceneTree, path: String, next_scene: String, title := "", on_advance := Callable()) -> void:
+    _pending = {"film": path, "destination": next_scene, "title": title, "on_advance": on_advance}
     tree.change_scene_to_file(SCENE)
 
 
@@ -78,6 +79,7 @@ func _ready() -> void:
         return
     var request := _pending
     _pending = {}
+    _on_advance = request.get("on_advance",Callable())
     film_path = str(request.get("film", ""))
     destination = str(request.get("destination", OPENING))
     title_label.text = str(request.get("title", ""))
@@ -120,6 +122,12 @@ func _start() -> void:
     if not pack.load_path(film_path):
         _fail("missing or invalid cinematic pack")
         return
+    # Keep the approved pack intact. The first ridge film predates variant tags.
+    if film_path == "res://assets/cinematics/MG09.pzpack":
+        for shot in pack.shots:
+            for effect in shot.get("effects",[]):
+                if effect.type == "smoke":
+                    effect.variant = "MG09"
     fx.flame = pack.flame
     _show_time(0.0)
     if pack.audio:
@@ -271,6 +279,10 @@ func _notify_host() -> void:
 func _go() -> void:
     audio.stop()
     var tree := get_tree()
+    if not _on_advance.is_null():
+        if not _on_advance.is_valid() or not _on_advance.call():
+            destination = OPENING
+        _on_advance = Callable()
     _notify_host()
     tree.change_scene_to_file.call_deferred(destination)
 

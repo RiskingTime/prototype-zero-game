@@ -1,0 +1,70 @@
+{
+  "S01": {
+    "speaker": "Narration",
+    "text": "The lead goes tight. Bracken’s nose moves a little to the left, a little to the right. His feet stay where they are.",
+    "voice": "res://voice/pz/oak_s01_narration_a.ogg"
+  },
+  "S02": {
+    "speaker": "Tovan",
+    "text": "Here. If the brush starts moving, I’d sooner you had this.",
+    "voice": "res://voice/pz/oak_s02_tovan_a.ogg"
+  },
+  "S03": {
+    "speaker": "You",
+    "text": "Thank you."
+  },
+  "S04": {
+    "speaker": "Narration",
+    "text": "You take the dagger. Its weight feels familiar.",
+    "voice": "res://voice/pz/oak_s04_narration_a.ogg"
+  },
+  "S05": {
+    "speaker": "You",
+    "text": "Keep it. I’d rather have both hands free."
+  },
+  "S06": {
+    "speaker": "Tovan",
+    "text": "Still got my knife? Good.",
+    "voice": "res://voice/pz/oak_s06_tovan_a.ogg"
+  },
+  "S07": {
+    "speaker": "Narration",
+    "text": "Your hand settles on the hilt. The weight feels familiar.",
+    "voice": "res://voice/pz/oak_s07_narration_a.ogg"
+  },
+  "S08": {
+    "speaker": "Tovan",
+    "text": "Mind your hands on those stones.",
+    "voice": "res://voice/pz/oak_s08_tovan_a.ogg"
+  },
+  "S09": {
+    "speaker": "Tovan",
+    "text": "What were you, before all this?",
+    "voice": "res://voice/pz/oak_s09_tovan_a.ogg"
+  },
+  "S10": {
+    "speaker": "Mara",
+    "text": "Tovan. Across the water.",
+    "voice": "res://voice/pz/oak_s10_mara_a.ogg"
+  },
+  "S11": {
+    "speaker": "Narration",
+    "text": "Three wolves crowd a narrow strip of hide. One braces its paws and pulls. There’s almost nothing left on it.",
+    "voice": "res://voice/pz/oak_s11_narration_a.ogg"
+  },
+  "S12": {
+    "speaker": "Tovan",
+    "text": "Easy, lad. Leave them their breakfast.",
+    "voice": "res://voice/pz/oak_s12_tovan_a.ogg"
+  },
+  "S13": {
+    "speaker": "Narration",
+    "text": "A branch cracks high on the slope. All three heads turn uphill. Bracken barks once. The nearest wolf wheels round.",
+    "voice": "res://voice/pz/oak_s13_narration_a.ogg"
+  },
+  "S14": {
+    "speaker": "Mara",
+    "text": "Back from the edge!",
+    "voice": "res://voice/pz/oak_s14_mara_a.ogg"
+  }
+}

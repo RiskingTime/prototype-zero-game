@@ -164,7 +164,11 @@ func _departure(view: Dictionary) -> void:
                 food += batch.count
         if id in view.blocked:
             lines.append("   Check availability and individual capacity.")
-    lines.append("Alden stays at Camp." if oak else "Mara, Tovan, Bracken and Alden stay behind.")
+    if oak and view.check_in:
+        lines.append("Alden: Which way are you taking them?   Mara: The ford. We’ll be back before the light goes.")
+        lines.append("Alden: If you’re late, that’s where we’ll look.   ·   Alden stays at Camp. Senn gets the route on departure.")
+    elif not oak:
+        lines.append("Mara, Tovan, Bracken and Alden stay behind." if _day.alden_available else "Mara, Tovan and Bracken stay behind.")
     lines.append("No provisions packed." if food == 0 else "Packed portions: %d" % food)
     if oak:
         lines.append("Temporary patrol   ·   Hunter equipment remains read-only.")
@@ -172,19 +176,38 @@ func _departure(view: Dictionary) -> void:
         lines.append("You owe Orra one night on watch.")
     if not view.blocked.is_empty():
         lines.append("Departure blocked. Return to Camp to prepare.")
-    lines.append("Playtest ends at departure. The journey is not yet playable.")
+    if not oak:
+        lines.append("The north road currently ends at departure.")
     _camp._destination_body.add_theme_font_size_override("font_size",17)
     _camp._destination_body.text = "\n".join(lines)
     _camp._back_to_camp.text = "Keep preparing"
+    if oak and view.day==1:
+        if view.trial:
+            _camp._destination_body.text += "\nTrial food   ·   Mara +0.500 kg   ·   Tovan +0.750 kg   ·   10 portions"
+        _button("provisions","Remove trial provisions" if view.trial else "Pack trial provisions   ·   1.250 kg",_trial.bind(view.token))
     if "COMMIT" in view.actions:
         _button("commit","Leave for the oak" if oak else "I’ll take the north road to Mossgate.",_pick.bind(view.token,"COMMIT"))
     _camp._back_to_camp.grab_focus()
+
+
+func _trial(token: String) -> void:
+    var view := _day.toggle_trial(token)
+    if not view.is_empty():
+        render(view)
 
 
 func checkpoint() -> void:
     _voice.stop()
     _reset_panel()
     var active: Dictionary = _day.snapshot().active
+    var day: Dictionary = _day.journey.snapshot()
+    if day.phase in ["evening","morning"]:
+        _camp.close_destination()
+        return
+    if active.route == "oak" and _camp.get_tree().current_scene == _camp:
+        _camp._back_to_camp.hide()
+        _day.journey.travel.call_deferred(_camp.get_tree())
+        return
     _camp._surface.show()
     _camp._choose.hide()
     _camp._back_to_camp.hide()

@@ -8,6 +8,16 @@ case "$name" in
   battlefield_rules_acceptance_test.gd) marker='battlefield_rules_acceptance_test PASSED' ;;
   bridge_gift_acceptance_test.gd) marker='BRIDGE GIFT ACCEPTANCE PASSED' ;;
   bridge_writer_test.gd) marker='BRIDGE WRITER PASSED' ;;
+  ford_camera_writer_test.gd) marker='FORD CAMERA WRITER PASSED' ;;
+  ford_day_writer_test.gd) marker='FORD DAY WRITER PASSED' ;;
+  ford_deployment_writer_test.gd) marker='FORD DEPLOYMENT WRITER PASSED' ;;
+  ford_extraction_writer_test.gd) marker='FORD EXTRACTION WRITER PASSED' ;;
+  ford_presentation_writer_test.gd) marker='FORD PRESENTATION WRITER PASSED' ;;
+  oak_journey_writer_test.gd) marker='OAK JOURNEY WRITER PASSED' ;;
+  ford_contract_writer_test.gd) marker='FORD CONTRACT WRITER PASSED' ;;
+  oak_stream_writer_test.gd) marker='OAK STREAM WRITER PASSED' ;;
+  ford_enc001_writer_test.gd) marker='FORD ENC001 WRITER PASSED' ;;
+  survival_ford_writer_test.gd) marker='SURVIVAL FORD WRITER PASSED' ;;
   questing_day_acceptance_test.gd) marker='QUESTING DAY ACCEPTANCE PASSED' ;;
   questing_day_writer_test.gd) marker='QUESTING DAY WRITER PASSED' ;;
   camera_acceptance_test.gd) marker='CAMERA ACCEPTANCE PASSED' ;;

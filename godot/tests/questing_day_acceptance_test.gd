@@ -5,6 +5,14 @@ extends SceneTree
 # real Camp scene with keyboard and controller input. Written against Engineering's production
 # interfaces at PR #59 head 8c6d42e. Codex commits it unchanged. Godot 4.7.2.
 #
+# Ford journey amendment (Claude, 19 Dec 2026), written against godot-stage-ford-day 5acf00c with
+# the Ford stream rules (PR #64) installed. With res://scripts/oak_stream.gd present, an Oak
+# commitment no longer stops at the checkpoint: it plays MG09 (Smoke Beyond the Stream) once and
+# Finish, Esc or controller B lands on stream line S01 once (Q3 Esc, Q4 controller B, Q11 Finish).
+# Reopening Camp resumes the stream without replaying MG09; New Game ends the old journey. The
+# north road keeps its checkpoint (Q10). Without the stream rules the Stage 30D checkpoint checks
+# still apply unchanged. Commitment, receipt, roster and duplicate checks are unchanged.
+#
 # Player route under test. Campfire after MG01 opens the Oak conversation. Choices are
 # Choice_<action> buttons:
 #   c01, next, c03, next, next -> APPEAL (c06 if the bell was asked aloud, else c07 if the
@@ -12,7 +20,8 @@ extends SceneTree
 #   success: next (C10), next (C11, early watch), C18..C21b -> preview
 #   failure: next (C12) -> ask_orra -> C13 (c14 owe a watch | c15 defer) -> next -> give_note -> C17
 #   -> C18..C21b -> preview
-#   preview -> Keep preparing (Back to Camp, Esc) or commit -> checkpoint -> title (Return to title).
+#   preview -> Keep preparing (Back to Camp, Esc) or commit -> MG09 -> stream S01
+#   (without the stream rules: commit -> checkpoint -> title (Return to title)).
 # North road at CONFIRM adds bridge_preview; that departure takes the protagonist alone.
 #
 # Q1  Gate and appeal options.        Q7  Unavailable speakers and interruption.
@@ -28,6 +37,9 @@ const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
 const OPENING := "res://scenes/opening_screen.tscn"
 const CREATOR := "res://scenes/character_creation.tscn"
 const CAMP := "res://scenes/camp.tscn"
+const CINEMA := "res://scenes/cinematic.tscn"
+const STREAM := "res://scenes/oak_stream.tscn"
+const FILM := "res://assets/cinematics/MG09.pzpack"
 const DONE := "dialogue.MG01.completed"
 const LEAD := "created"
 const MARA := "camp.mara"
@@ -147,6 +159,80 @@ func snap() -> Dictionary:
 
 func cue() -> String:
 	return str(D().preview().get("cue", ""))
+
+
+func J():
+	var day = D()
+	return day.get("journey") if day != null else null
+
+
+# The Ford journey is live only when the stream rules are installed.
+func journey_on() -> bool:
+	var j = J()
+	return j != null and j.has_method("stream_installed") and j.stream_installed()
+
+
+func jsnap() -> Dictionary:
+	var j = J()
+	var s = j.snapshot() if j != null else {}
+	return s if s is Dictionary else {}
+
+
+# Wait in real time: headless frames are fast and the film fades out over 0.35 s.
+func wait_scene_ms(path: String, ms := 8000) -> bool:
+	var until := Time.get_ticks_msec() + ms
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		if current_scene != null and current_scene.scene_file_path == path and current_scene.is_node_ready():
+			await process_frame
+			return true
+	return false
+
+
+func stream_text() -> String:
+	var label = current_scene.get("_text") if current_scene != null else null
+	return str(label.text) if label is Label else ""
+
+
+# One Oak commitment plays MG09 once; Finish, Esc or controller B ("finish", "esc", "pad") then
+# lands on S01 exactly once, with the commitment unchanged.
+func journey_after_commit(req: String, receipt: Dictionary, how: String) -> void:
+	check(await wait_scene_ms(CINEMA), req, "the Oak departure opens MG09")
+	if current_scene == null or current_scene.scene_file_path != CINEMA:
+		return
+	var film: Node = current_scene
+	var j = J()
+	var s := jsnap()
+	check(s.get("phase") == "MG09" and s.get("expedition_id") == receipt.get("expedition_id") and s.get("cue") == ""
+		and s.get("revision") == 0, req, "the journey waits at MG09 for this expedition: %s" % [s])
+	check(film.get("film_path") == FILM, req, "the film is Smoke Beyond the Stream (MG09)")
+	check(j.preview().is_empty() and not j.arrive("other/day-1") and jsnap() == s, req,
+		"no stream before MG09 ends; a foreign arrival is refused")
+	j.travel(self)
+	await frames(2)
+	check(current_scene == film and jsnap() == s, req, "a second departure request does not restart MG09")
+	check(D().begin_oak().is_empty() and G().begin_bridge().get("cue", "") == "" and not P().permitted(LEAD), req,
+		"while MG09 plays no route, trade or packing can start")
+	check(D().confirm(str(receipt.get("event_id", ""))) == receipt, req, "a repeated confirm still returns the one receipt")
+	if how == "finish":
+		film.get("audio").finished.emit()
+	else:
+		var until := Time.get_ticks_msec() + 3000
+		while not film.accepts_input() and Time.get_ticks_msec() < until:
+			await process_frame
+		check(film.accepts_input(), req, "MG09 accepts Skip after its input guard")
+		if how == "pad":
+			await joy(JOY_BUTTON_B)
+		else:
+			await key(KEY_ESCAPE)
+	check(await wait_scene_ms(STREAM), req, "MG09 (%s) continues to the stream" % how)
+	s = jsnap()
+	check(s.get("phase") == "stream" and s.get("cue") == "S01" and s.get("revision") == 1, req,
+		"the stream opens once at S01: %s" % [s])
+	check(stream_text().begins_with("The lead goes tight."), req, "S01 is shown")
+	check(not j.arrive(str(receipt.get("expedition_id", ""))) and jsnap() == s, req, "MG09 cannot deliver the party twice")
+	check(snap().active == receipt and State.roster.member(LEAD).get("location") == "expedition", req,
+		"the commitment is unchanged at the stream")
 
 
 func frames(n := 3) -> void:
@@ -351,6 +437,22 @@ func departure_and_checkpoint(c: Node, route: String) -> void:
 		var m: Dictionary = State.roster.member(id)
 		check(m.get("expedition") == receipt.get("expedition_id") and m.get("location") == "expedition" and m.get("recruited") == false, "Q3",
 			"%s is assigned to this expedition only, not recruited" % id)
+	if journey_on():
+		await journey_after_commit("Q3", receipt, "esc")
+		var at_stream := jsnap()
+		change_scene_to_file(CAMP)
+		var saw_film := false
+		var resumed := false
+		var until := Time.get_ticks_msec() + 8000
+		while Time.get_ticks_msec() < until and not resumed:
+			await process_frame
+			if current_scene != null and current_scene.scene_file_path == CINEMA:
+				saw_film = true
+			resumed = current_scene != null and current_scene.scene_file_path == STREAM and current_scene.is_node_ready()
+		check(resumed and not saw_film and jsnap() == at_stream, "Q3", "reopening Camp resumes the stream without replaying MG09")
+		check(snap().active == receipt and snap().day == 1 and D().begin_oak().is_empty(), "Q3",
+			"the receipt and day are unchanged and no second departure can start")
+		return
 	var title_button := control("title")
 	check(title_button != null and focus() == title_button and body(c).contains("No battle or quest outcome"), "Q3",
 		"the checkpoint says nothing was resolved and focuses Return to title")
@@ -402,6 +504,14 @@ func failure_route() -> void:
 	await choose("commit", "Q4", true)
 	check(D().committed() and snap().active.get("agreement") == "relief" and snap().watch_due, "Q4",
 		"the relief route commits once and keeps the debt")
+	if journey_on():
+		var receipt: Dictionary = snap().active
+		await journey_after_commit("Q4", receipt, "pad")
+		var old = J()
+		var trip := str(receipt.get("expedition_id", ""))
+		fresh(3)
+		check(J() != old and jsnap().get("phase") == "" and old.preview().is_empty() and not old.arrive(trip), "Q4",
+			"New Game ends the old journey")
 
 
 # --- Q5 no reroll; Settings and New Game -----------------------------------------------------------
@@ -660,6 +770,10 @@ func north_road() -> void:
 		check(State.roster.member(id).get("location") == "camp" and State.roster.member(id).get("expedition") == "", "Q10", id + " stays at Camp")
 	check(hunters_fixed() == hunters and G().snapshot().receipt == {}, "Q10", "no gift, recruitment or possession change")
 	check(D().begin_oak().is_empty() and control("title") != null, "Q10", "the Oak route closes after the north road departure")
+	if journey_on():
+		await frames(3)
+		check(current_scene == c and jsnap().get("phase") == "" and control("title") != null, "Q10",
+			"the north road keeps its checkpoint: no MG09 or stream")
 
 
 # --- Q11 Tovan's dagger continuity ---------------------------------------------------------------
@@ -684,6 +798,11 @@ func dagger_continuity() -> void:
 	check(D().committed() and store(LEAD).bags.get("dagger", 0) == 1 and JSON.stringify(G().snapshot()) == gift_before, "Q11",
 		"departure keeps the one gift and its history")
 	check(G().holds(LEAD) and P().carried_mass(LEAD) == 1100, "Q11", "Unknown carries the gift, at 1100 g")
+	if journey_on():
+		await journey_after_commit("Q11", snap().active, "finish")
+		var ctx: Dictionary = J().stream_context()
+		check(ctx.get("gift_gate") == "S06" and ctx.get("packed") == true and ctx.get("equipped") == false, "Q11",
+			"the stream recognises the packed gift: %s" % [ctx])
 	# The Oak route never grants a dagger.
 	fresh(3)
 	ready_for_preview()

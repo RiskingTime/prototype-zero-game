@@ -62,13 +62,14 @@ def main():
     here = Path(__file__).resolve().parent
     verify_masters(here.parents[1] / 'godot' / 'assets' / 'cinematics')
     rows = json.loads((here / 'manifest.json').read_text())
-    if [row['id'] for row in rows] != ['opening', 'found']:
+    if [row['id'] for row in rows] != ['opening', 'found', 'mg09']:
         raise ValueError('Unexpected pack IDs')
     pins = {}
     for row in rows:
         if type(row['version']) is not int or row['version'] != 1:
             raise ValueError('Unsupported version')
-        name = 'assets/cinematics/' + row['id'] + '.pzpack'
+        pack_id = 'MG09' if row['id'] == 'mg09' else row['id']
+        name = 'assets/cinematics/' + pack_id + '.pzpack'
         verify((here.parents[1] / 'godot' / name).read_bytes(), row)
         pins[name] = row
     for arg in sys.argv[1:]:

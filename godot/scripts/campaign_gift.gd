@@ -135,9 +135,34 @@ func _offer_state() -> Dictionary:
         "revision":_state.packing._revision, "character":_state.character.duplicate(true)}
 
 func _take() -> String:
-    var packing = _state.packing
     if _gate() != "C08" or _offer != _offer_state():
         return "The offer changed. Check again."
+    return _grant("bridge",_token)
+
+
+func stream_gate() -> String:
+    if holds(LEAD):
+        return "S06"
+    if not _receipt.is_empty() or _has_weapon() or not _state.roster.member(SPEAKER).get("can_give",true):
+        return "S08"
+    return "S02"
+
+
+func answer_stream(token: String, action: String) -> String:
+    if _state.gift != self or not _state.questing_day.journey.offer_valid(token) or stream_gate() != "S02":
+        return "The offer changed. Check again."
+    if action not in ["S03","S05"]:
+        return "Choose whether to take the dagger."
+    if action == "S03":
+        var problem := _grant("oak",token)
+        if not problem.is_empty():
+            return problem
+    _choices.append("oak."+action)
+    return ""
+
+
+func _grant(route: String, event: String) -> String:
+    var packing = _state.packing
     var problem: String = packing.dagger_capacity_error(LEAD)
     if not problem.is_empty():
         return problem
@@ -145,8 +170,8 @@ func _take() -> String:
     if packing.mass_of("dagger") != 300 or bags.is_read_only() or bags.get("dagger",0) != 0:
         return "Cannot verify the pack or dagger."
     var campaign := str(get_instance_id())
-    var record := {"key":"tovan.dagger", "campaign_id":campaign, "route":"bridge",
-        "recipient":LEAD, "event_id":_token, "instance_id":campaign+"/tovan.dagger"}
+    var record := {"key":"tovan.dagger", "campaign_id":campaign, "route":route,
+        "recipient":LEAD, "event_id":event, "instance_id":campaign+"/tovan.dagger"}
     # Synchronous publication, after all fallible checks. No equipment write.
     bags["dagger"] = 1
     _receipt = record

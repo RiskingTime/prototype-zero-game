@@ -1,0 +1,270 @@
+{
+  "schema": "WS10/1",
+  "encounter": "ENC-001",
+  "title": "Wolves at the Ford",
+  "status": "Internal Godot trial only. WS03 comparison values are provisional.",
+  "grid": {
+    "width": 17,
+    "height": 13,
+    "origin": "A1 = (0,0), right then down",
+    "rows": [
+      "########..###..##",
+      "##...###O..##...#",
+      "##.#...##...#.###",
+      "##...#...L#...###",
+      "###.#..##..######",
+      "##.##W..##..W.###",
+      "##....#..#.##...#",
+      "~~~=~~~=~~~~~~~~~",
+      "##...#...##....##",
+      "#..#..#.B...##.##",
+      "###.#M.T..#...###",
+      "##..##.P.#..#..##",
+      "###....###...####"
+    ],
+    "legend": {
+      "#": "pine: blocked, opaque",
+      "~": "deep: blocked",
+      "=": "shallow: 2",
+      ".": "floor: 1",
+      "O": "trail: 1, no trigger",
+      "PMTBWL": "start markers over floor: 1"
+    },
+    "battle_map_rows": [
+      "........##...##..",
+      "..###...###..###.",
+      "..#.###..###.#...",
+      "..###.####.###...",
+      "...#.##..##......",
+      "..#..###..####...",
+      "..####.##.#..###.",
+      "...#...#.........",
+      "..###.###..####..",
+      ".##.##.#####..#..",
+      "...#.#####.###...",
+      "..##..###.##.##..",
+      "...####...###...."
+    ],
+    "crossings": [
+      "D8",
+      "H8"
+    ],
+    "experiment_only": {
+      "cell": "N8",
+      "from": "~",
+      "to": "="
+    },
+    "trail": "I2"
+  },
+  "scores": "STR DEX CON INT WIS",
+  "actors": [
+    {
+      "id": "created",
+      "cell": "H12",
+      "controller": "player",
+      "fresh_trial_hp": 18,
+      "scores": "stream",
+      "move": "class",
+      "profile": "equipped physical or unarmed"
+    },
+    {
+      "id": "camp.mara",
+      "cell": "F11",
+      "controller": "player",
+      "fresh_trial_hp": 18,
+      "scores": [
+        3,
+        9,
+        4,
+        6,
+        3
+      ],
+      "move": "class",
+      "profile": "longbow + leatherArmor, Fortify Position"
+    },
+    {
+      "id": "camp.tovan",
+      "cell": "H11",
+      "controller": "player",
+      "fresh_trial_hp": 18,
+      "scores": [
+        7,
+        7,
+        4,
+        3,
+        4
+      ],
+      "move": "class",
+      "profile": "longsword + leatherArmor + roundShield (0 shield bonus)"
+    },
+    {
+      "id": "camp.bracken",
+      "cell": "I10",
+      "controller": "player",
+      "fresh_trial_hp": 18,
+      "scores": [
+        5,
+        8,
+        4,
+        2,
+        6
+      ],
+      "move": [
+        4,
+        6,
+        8
+      ],
+      "profile": "bite d6, Disengage"
+    },
+    {
+      "id": "ford.grey1",
+      "cell": "F6",
+      "controller": "pack",
+      "fresh_trial_hp": 16,
+      "scores": [
+        6,
+        7,
+        3,
+        2,
+        6
+      ],
+      "move": [
+        4,
+        6,
+        8
+      ],
+      "profile": "bite d6"
+    },
+    {
+      "id": "ford.grey2",
+      "cell": "M6",
+      "controller": "pack",
+      "fresh_trial_hp": 16,
+      "scores": [
+        6,
+        7,
+        3,
+        2,
+        6
+      ],
+      "move": [
+        4,
+        6,
+        8
+      ],
+      "profile": "bite d6"
+    },
+    {
+      "id": "ford.large",
+      "cell": "J4",
+      "controller": "pack",
+      "fresh_trial_hp": 20,
+      "scores": [
+        8,
+        7,
+        5,
+        2,
+        6
+      ],
+      "move": [
+        4,
+        6,
+        8
+      ],
+      "profile": "bite d8"
+    }
+  ],
+  "classes": [
+    "Knight",
+    "Archer",
+    "Cleric",
+    "Wizard",
+    "Paladin",
+    "Ranger",
+    "Bard",
+    "Scout",
+    "Mage",
+    "Sorcerer"
+  ],
+  "turn": {
+    "ap": 3,
+    "initiative": "each round 1d10 + raw CON + gear, descending",
+    "tie_order_candidate": [
+      "created",
+      "camp.mara",
+      "camp.tovan",
+      "camp.bracken",
+      "ford.grey1",
+      "ford.grey2",
+      "ford.large"
+    ],
+    "spells": false,
+    "physical": {
+      "unarmed": [
+        1,
+        "1d3-1, no bonus or crit multiplier"
+      ],
+      "dagger": [
+        1,
+        "DEX 1d4"
+      ],
+      "longbow": [
+        2,
+        "DEX 2d6 range 9"
+      ],
+      "longsword": [
+        1,
+        "STR 1d6"
+      ],
+      "bite": [
+        1,
+        "profile die"
+      ]
+    }
+  },
+  "pack": {
+    "equal_access": [
+      "isolated",
+      "lower health fraction"
+    ],
+    "avoid_threats": true,
+    "spread": true,
+    "flight": [
+      "severely injured",
+      "last active"
+    ],
+    "exit_requires_resolution": true
+  },
+  "objective": {
+    "clear": "all three distinct wolves defeated or fled",
+    "then": "WS11 casualty settlement before WS09 dialogue",
+    "awards": [],
+    "quest_complete": false
+  },
+  "trial": {
+    "opening_unengaged_ap": 1,
+    "isolation_radius": 2,
+    "bite_stat": "STR",
+    "flight_hp_lte": {
+      "grey": 4,
+      "large": 5
+    },
+    "exit_preference": [
+      "north/east",
+      "any"
+    ],
+    "boxed_policy": "fight and retry",
+    "first_move": {
+      "Knight": 3,
+      "Archer": 4,
+      "Ranger": 3,
+      "Scout": 3,
+      "Cleric": 3,
+      "Wizard": 3,
+      "Mage": 3,
+      "Sorcerer": 3,
+      "Paladin": 3,
+      "Bard": 3
+    }
+  }
+}
