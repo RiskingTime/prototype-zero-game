@@ -12,6 +12,9 @@ case "$name" in
   ford_day_writer_test.gd) marker='FORD DAY WRITER PASSED' ;;
   ford_direct_acceptance_test.gd) marker='FORD DIRECT ACCEPTANCE PASSED' ;;
   ford_direct_writer_test.gd) marker='FORD DIRECT WRITER PASSED' ;;
+  ford_illustrated_acceptance_test.gd) marker='FORD ILLUSTRATED ACCEPTANCE PASSED' ;;
+  ford_illustrated_writer_test.gd) marker='FORD ILLUSTRATED WRITER PASSED' ;;
+  ford_targeting_acceptance_test.gd) marker='FORD TARGETING ACCEPTANCE PASSED' ;;
   ford_preview_acceptance_test.gd) marker='FORD PREVIEW ACCEPTANCE PASSED' ;;
   ford_preview_writer_test.gd) marker='FORD PREVIEW WRITER PASSED' ;;
   ford_deployment_writer_test.gd) marker='FORD DEPLOYMENT WRITER PASSED' ;;

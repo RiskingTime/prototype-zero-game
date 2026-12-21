@@ -65,22 +65,46 @@ func _run() -> void:
             check(view._center(c) == board.origin+(Vector2(c)+Vector2.ONE*0.5)*board.side,"anchor "+str(c))
     check(totals == {"#":105,"~":15,"=":2},"terrain totals")
     check(view._frame.terrain[7] == "~~~=~~~=~~~~~~~~~","D8 H8 only")
-    for facing in view.FACINGS:
-        frame.units[2].appearance.facing = facing
-        frame.active_id = "camp.tovan"
+    var actor: Dictionary = frame.units[2]
+    check(actor.id == "camp.tovan" and view.TAGS[actor.id] == "TO","companion tag")
+    check(view._idle_frame(actor).is_empty(),"square marker by default")
+    var probe := frame.duplicate(true)
+    probe.illustrated = true
+    probe.origin = Vector2(-400,-150)
+    probe.side = 1.0
+    probe.units = [actor]
+    view.present(probe)
+    var feet: Vector2 = view._center(actor.cell)
+    var behind := Vector2i(actor.cell)-Vector2i.ONE
+    check(view.actor_at(feet-Vector2(0,9),behind) == actor.cell,"marker hit")
+    check(view.actor_at(feet-Vector2(0,26),behind) == behind,"no invisible sprite")
+    var directions := ["north","north-east","east","south-east","south","south-west","west","north-west"]
+    var images := {}
+    var soles := {}
+    for i in directions.size():
+        var mask := Image.create(128,128,false,Image.FORMAT_RGBA8)
+        mask.fill_rect(Rect2i(50-i,24,28+i,80),Color.WHITE)
+        images[directions[i]] = mask
+        soles[directions[i]] = 120
+    check(view.set_idle_frames(actor.id,images,1.5,soles),"synthetic frames")
+    for facing in directions:
+        actor.appearance.facing = facing
+        frame.active_id = actor.id
         frame.weather = "rain"
         view.present(frame)
         await process_frame
-        check(view._facing(view._frame.units[2]) == facing and view._rain,"facing and weather")
-        check(view.FACINGS[facing].get_size() == Vector2(128,128),"source extent")
-        var original := Image.new()
-        check(original.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/ford/tovan/"+facing+".png")) == OK,"read source")
-        var sole := 0
-        for y in 128:
-            for x in 128:
-                if original.get_pixel(x,y).a > 0.5:
-                    sole = y+1
-        check(int(view.IDLE.data.sole_y[facing]) == sole,"shoe offset "+facing)
+        var idle: Dictionary = view._idle_frame(actor)
+        check(view._rain and idle.texture.get_size() == Vector2(128,128),"frame and weather")
+        check(idle.mask.get_data() == images[facing].get_data(),"direction "+facing)
+        view.present(probe)
+        # Six pixels below the adjacent cell centre, inside the synthetic rectangle.
+        var point := feet-Vector2(0,58)
+        check(view.actor_at(point,behind) == actor.cell,"WS-17 opaque edge "+facing)
+        check(view.actor_at(feet-Vector2(0,64),behind) == behind,"adjacent centre")
+        check(view.actor_at(feet-Vector2(18,58),behind) == behind,"transparent edge")
+    check(view.set_idle_frames(actor.id,{},1.0,{}),"clear frames")
+    check(view.actor_at(feet-Vector2(0,58),behind) == behind,"no stale hits")
+    view.present(frame)
     var anchor: Vector2 = view._center(Vector2i(7,7))
     view.request_zoom(1.25,anchor)
     view.request_zoom(-1,anchor)

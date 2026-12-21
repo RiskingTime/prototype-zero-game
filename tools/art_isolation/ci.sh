@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Private placeholder verification. No artifact upload or approved-media verdict.
+set -euo pipefail
+repo="$PWD"
+tools="$repo/tools/art_isolation"
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+export GODOT_TEST_TIMEOUT=600
+export PYTHONDONTWRITEBYTECODE=1
+export XDG_CACHE_HOME="$root/cache" XDG_CONFIG_HOME="$root/config"
+godot --version | grep -E '^4\.7\.2\.'
+PINNED_SOURCE="$repo" python3 "$tools/test_isolation.py"
+for mode in campaign developer; do
+  python3 "$tools/prepare.py" "$repo" "$root/$mode-tests" --profile "$mode" --tests
+  python3 "$tools/prepare.py" "$repo" "$root/$mode" --profile "$mode"
+done
+runner="$repo/.github/scripts/run-godot-test.sh"
+(
+  cd "$root/campaign-tests"
+  for t in ford_targeting_acceptance ford_preview_acceptance ford_day_writer ford_direct_writer ford_preview_writer ford_presentation_writer ford_camera_writer ford_contract_writer ford_enc001_writer ford_extraction_writer ford_deployment_writer survival_ford_writer ford_illustrated_writer ford_illustrated_acceptance; do
+    bash "$runner" "${t}_test.gd"
+  done
+  for t in clock skip; do
+    godot --headless --path godot --script "$tools/${t}_test.gd" 2>&1 | tee "$root/$t.log"
+    ! grep -E 'SCRIPT ERROR|^ERROR:|FAILED' "$root/$t.log" || exit 1
+  done
+  grep '^PLACEHOLDER TIMING PASSED: 24' "$root/clock.log"
+  grep '^C2 SKIP PROBE PASSED 118' "$root/skip.log"
+)
+(
+  cd "$root/developer-tests"
+  bash "$runner" ford_preview_acceptance_test.gd
+  bash "$runner" ford_illustrated_writer_test.gd
+)
+cd "$root"
+for mode in campaign developer; do
+  mkdir "$mode-win"
+  godot --headless --path "$root/$mode/godot" --export-release "Windows Desktop" "$root/$mode-win/PrototypeZero.exe"
+  test -s "$mode-win/PrototypeZero.exe"
+  test "$(ls -A "$mode-win")" = "$(printf 'PrototypeZero.exe\nPrototypeZero.pck')"
+  python3 "$tools/verify.py" "$mode-win/PrototypeZero.pck" --profile "$mode"
+  godot --headless --main-pack "$root/$mode-win/PrototypeZero.pck" --quit-after 90 2>&1 | tee "$mode.log"
+  ! grep -E 'SCRIPT ERROR|^ERROR:|FAILED' "$mode.log" || exit 1
+  sha256sum "$mode-win"/*
+done
+mkdir web
+godot --headless --path "$root/campaign/godot" --export-pack Web "$root/web/index.pck"
+test "$(ls -A web)" = index.pck
+python3 "$tools/verify.py" web/index.pck --profile campaign
+sha256sum web/index.pck
+echo 'Focused placeholder checks only. Full approved-media CI and all uploads remain on hold.' >> "$GITHUB_STEP_SUMMARY"

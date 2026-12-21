@@ -4,18 +4,10 @@ extends Control
 # all input. Mount behind the HUD in place of the old immediate-mode board.
 signal zoom_requested(factor: float, anchor: Vector2)
 
+const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
+var _illustrated := false
+var _idle := {}
 const GRID := Vector2i(17,13)
-const IDLE = preload("res://data/ford/presentation/tovan.json")
-const FACINGS := {
-    "north":preload("res://assets/ford/tovan/north.png"),
-    "north-east":preload("res://assets/ford/tovan/north-east.png"),
-    "east":preload("res://assets/ford/tovan/east.png"),
-    "south-east":preload("res://assets/ford/tovan/south-east.png"),
-    "south":preload("res://assets/ford/tovan/south.png"),
-    "south-west":preload("res://assets/ford/tovan/south-west.png"),
-    "west":preload("res://assets/ford/tovan/west.png"),
-    "north-west":preload("res://assets/ford/tovan/north-west.png")
-}
 const TAGS := {"created":"You","camp.mara":"MA","camp.tovan":"TO","camp.bracken":"BR",
     "ford.grey1":"G1","ford.grey2":"G2","ford.large":"LW"}
 const INK := Color("101e20")
@@ -61,6 +53,7 @@ func present(frame: Dictionary) -> void:
             return
     if not frame.get("costs") is Dictionary or not frame.get("units") is Array:
         return
+    _illustrated = frame.get("illustrated",false)
     _origin = Vector2(frame.origin)
     _side = side
     _frame = frame.duplicate(true)
@@ -75,6 +68,9 @@ func present(frame: Dictionary) -> void:
             continue
         _people.append(u)
     _people.sort_custom(func(a,b):
+        if _illustrated:
+            var depth: int = a.cell.x+a.cell.y-b.cell.x-b.cell.y
+            return a.id < b.id if depth == 0 else depth < 0
         if _fallen(a) != _fallen(b):
             return _fallen(a)
         return a.cell.y < b.cell.y)
@@ -83,7 +79,7 @@ func present(frame: Dictionary) -> void:
 # Primary forwards its chosen zoom gesture. No camera or click conversion here.
 func request_zoom(factor: float, anchor: Vector2) -> void:
     if not _frame.is_empty() and is_finite(factor) and factor > 0 and anchor.is_finite() \
-        and Rect2(_origin,Vector2(GRID)*_side).has_point(anchor):
+        and (_illustrated or Rect2(_origin,Vector2(GRID)*_side).has_point(anchor)):
         zoom_requested.emit(factor,anchor)
 
 func _process(delta: float) -> void:
@@ -96,6 +92,8 @@ func _process(delta: float) -> void:
         queue_redraw()
 
 func _center(cell: Vector2i) -> Vector2:
+    if _illustrated:
+        return _origin+Iso.center(cell)*_side
     return _origin+(Vector2(cell)+Vector2(0.5,0.5))*_side
 
 func _fallen(u: Dictionary) -> bool:
@@ -114,6 +112,9 @@ func set_clean_view(enabled: bool) -> void:
 
 func _draw() -> void:
     if _frame.is_empty():
+        return
+    if _illustrated:
+        _draw_illustrated()
         return
     var phase := 0.0 if _frame.get("reduced_motion",false) else _time
     var px := clampi(roundi(_side*0.25),9,18)
@@ -142,7 +143,7 @@ func _draw() -> void:
             _text(p,str(_frame.costs[c]),PAPER,px)
     for u in _people:
         _unit(u,px)
-    var caption := "Temporary terrain and unit markers   •   Tovan 09B idle"
+    var caption := "Temporary terrain and unit markers"
     _text(Vector2(rect.get_center().x,rect.end.y+15),caption,Color("cfcebb"),12)
 
 # Temporary tactical key, using the authored WS-10 rows (not BattleMap's inverse mask).
@@ -186,10 +187,36 @@ func _weather(area: Rect2, t: float) -> void:
         p = area.position+Vector2(_side*0.08,0)+p*(area.size-Vector2(0.1,0.24)*_side)
         draw_line(p.round(),(p+Vector2(-0.055,0.21)*_side).round(),Color(0.8,0.9,0.97,0.44),1)
 
-func _facing(u: Dictionary) -> String:
+# Marker-only by default. A supplied frame uses one image for drawing and picking.
+func set_idle_frames(actor_id: String, images: Dictionary, scale: float, soles: Dictionary) -> bool:
+    if not TAGS.has(actor_id) or not is_finite(scale) or scale <= 0:
+        return false
+    var frames := {}
+    for direction in images:
+        var image = images[direction]
+        var sole = soles.get(direction)
+        if not image is Image or image.get_size() != Vector2i(128,128):
+            return false
+        if not (sole is int or sole is float) or not is_finite(sole) or sole < 0 or sole > 128:
+            return false
+        var mask: Image = image.duplicate()
+        frames[direction] = {"texture":ImageTexture.create_from_image(mask),"mask":mask,
+            "scale":scale,"sole":sole}
+    if frames.is_empty():
+        _idle.erase(actor_id)
+    else:
+        _idle[actor_id] = frames
+    queue_redraw()
+    return true
+
+
+func _idle_frame(u: Dictionary) -> Dictionary:
+    if _idle.is_empty() or _fallen(u) or not _idle.has(u.id):
+        return {}
     var appearance = u.get("appearance",{})
     var facing = u.get("facing",appearance.get("facing","north") if appearance is Dictionary else "north")
-    return facing if FACINGS.has(facing) else "north"
+    return _idle[u.id].get(facing,{})
+
 
 func _unit(u: Dictionary, px: int) -> void:
     var s := _side
@@ -203,12 +230,12 @@ func _unit(u: Dictionary, px: int) -> void:
         draw_rect(Rect2(p-Vector2(0.46,0.24)*s,Vector2(0.92,0.48)*s),INK)
         _text(p,code+tag,Color("ffce95"),px)
         return
-    if u.id == "camp.tovan":
-        var facing := _facing(u)
-        var scale_px := s*0.78*float(IDLE.data.scale)/128.0
-        var anchor := Vector2(64,IDLE.data.sole_y[facing])
+    var idle := _idle_frame(u)
+    if not idle.is_empty():
+        var scale_px := s*0.78*float(idle.scale)/128.0
+        var anchor := Vector2(64,idle.sole)
         var box := Rect2((feet-anchor*scale_px).round(),(Vector2.ONE*128*scale_px).round())
-        draw_texture_rect(FACINGS[facing],box,false)
+        draw_texture_rect(idle.texture,box,false)
     else:
         var radius := s*(0.39 if u.id == "ford.large" else 0.32)
         draw_circle(p,radius+2,INK)
@@ -241,3 +268,75 @@ func _selection(feet: Vector2) -> void:
             points.append(feet+Vector2(direction*cos(a)*0.43,sin(a)*0.13)*_side)
         draw_polyline(points,INK,3)
         draw_polyline(points,GOLD,1)
+
+
+func _diamond(cell: Vector2i) -> PackedVector2Array:
+    var p := _center(cell)
+    var w := Vector2.RIGHT*62*_side
+    var h := Vector2.DOWN*31*_side
+    return PackedVector2Array([p-h,p+w,p+h,p-w,p-h])
+
+
+func _idle_box(u: Dictionary, idle: Dictionary) -> Rect2:
+    # Use the same rounded size for the rendered quad and the sole offset.
+    var pixels := roundf(52.0*float(idle.scale)*_side)
+    var sole := Vector2(64,idle.sole)
+    return Rect2((_center(u.cell)-sole*(pixels/128.0)).round(),Vector2.ONE*pixels)
+
+
+func actor_at(point: Vector2, ground: Vector2i) -> Vector2i:
+    # Cell centres are always accessible, including under an overlapping sprite.
+    if not _illustrated or point.distance_to(_center(ground)) <= 2*_side:
+        return ground
+    for i in range(_people.size()-1,-1,-1):
+        var u: Dictionary = _people[i]
+        var idle := _idle_frame(u)
+        if not idle.is_empty():
+            var box := _idle_box(u,idle)
+            if box.has_point(point):
+                var source := Vector2i((point-box.position)/box.size*128)
+                if idle.mask.get_pixelv(source).a > 0.25:
+                    return u.cell
+        elif point.distance_to(_center(u.cell)-Vector2.DOWN*9*_side) < 16*_side:
+            return u.cell
+    return ground
+
+
+func _draw_illustrated() -> void:
+    var show_hud: bool = not ("_clean_view" in self and get("_clean_view"))
+    if show_hud:
+        for cell in _frame.costs:
+            var shape := _diamond(cell)
+            draw_colored_polygon(shape,Color(0.08,0.18,0.12,0.43))
+            draw_polyline(shape,Color(0.88,0.92,0.67,0.65),1.25,true)
+            var number := _center(cell)
+            draw_circle(number,maxf(9,11*_side),Color(0.05,0.09,0.07,0.8))
+            _text(number,str(_frame.costs[cell]),PAPER,clampi(roundi(14*_side),11,20))
+        for y in GRID.y:
+            for x in GRID.x:
+                if _frame.terrain[y][x] == "=":
+                    draw_polyline(_diamond(Vector2i(x,y)),GOLD,2,true)
+    for u in _people:
+        var feet := _center(u.cell)
+        var active: bool = u.id == _frame.active_id
+        var enemy: bool = u.team == "enemy"
+        var px := clampi(roundi(13*_side),10,22)
+        if active and show_hud:
+            draw_polyline(_diamond(u.cell),INK,5,true)
+            draw_polyline(_diamond(u.cell),GOLD,2.5,true)
+        draw_set_transform(feet,0,Vector2(1,0.38))
+        draw_circle(Vector2.ZERO,18*_side,Color(0,0,0,0.42))
+        draw_set_transform(Vector2.ZERO)
+        var idle := _idle_frame(u)
+        if not idle.is_empty():
+            draw_texture_rect(idle.texture,_idle_box(u,idle),false)
+        else:
+            var at := feet-Vector2.DOWN*9*_side
+            draw_circle(at,17*_side,INK)
+            draw_circle(at,15*_side,Color("833e2a") if enemy else Color("23454a"))
+            _text(at,("+" if _fallen(u) else "")+TAGS[u.id],PAPER,px)
+        if show_hud:
+            var bar := Rect2((feet+Vector2(-18,9)*_side).round(),Vector2(roundf(36*_side),3))
+            draw_rect(bar.grow(1),INK)
+            bar.size.x *= clampf(float(u.hp)/u.max_hp,0,1)
+            draw_rect(bar,Color("ff9975") if enemy else Color("b6dea1"))

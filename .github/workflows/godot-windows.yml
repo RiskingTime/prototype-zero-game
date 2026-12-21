@@ -1,4 +1,4 @@
-name: Godot Windows and itch.io Alpha Build
+name: Godot isolated placeholder verification
 
 on:
   push:
@@ -17,6 +17,7 @@ on:
       - "[Rr][Ee][Ll][Ee][Aa][Ss][Ee][Ss]/**"
       - "godot/**"
       - "tools/cinematics/**"
+      - "tools/art_isolation/**"
       - ".github/workflows/godot-windows.yml"
       - ".github/scripts/*godot-test*.sh"
   workflow_dispatch:
@@ -31,6 +32,58 @@ permissions:
 
 jobs:
   windows-build:
+    name: Focused C2 and artwork isolation (no uploads)
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.7.2
+    env:
+      GODOT_VERSION: "4.7.2"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify frozen browser v0.13 against pinned main snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Reviewed main snapshot. Never trust the current tip as the reference.
+          frozen=0227a38e7a78fe2e3a103d3ca4c53742fe321d10
+          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$frozen"
+          # Compare committed trees, including file modes and Windows case aliases.
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code --name-status --no-renames "$frozen" HEAD -- \
+            ':(top,icase,literal)index.html' ':(top,icase,literal)history' ':(top,icase,literal)releases'
+
+      - name: Set up Godot and Windows export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
+          cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/"
+          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot "$HOME/.config/"; fi
+          godot --version
+
+      - name: Verify Godot test runner
+        shell: bash
+        run: bash .github/scripts/check-godot-test-runner.sh
+
+      - name: Verify Godot test runner independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python3 -c 'import yaml' 2>/dev/null; then
+            apt-get update -qq
+            apt-get install -y --no-install-recommends python3-yaml
+            export PATH="/usr/bin:$PATH"
+          fi
+          bash .github/scripts/check-godot-test-runner-independent.sh
+
+      - name: Verify isolated campaign and developer profiles
+        shell: bash
+        run: bash tools/art_isolation/ci.sh
+
+  approved-media-reference:
+    # Historical verification only. Re-enabling requires a separate reviewed isolation change.
+    if: ${{ false }}
     name: Test and export Windows and web
     runs-on: ubuntu-24.04
     container:

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Stage 35B independent acceptance: staged Windows preview bootstrap for Wolves at the Ford.
-# Author: Claude (independent reviewer). Engineering commits this file unchanged.
+# Original reviewer: Claude. C2 independent amendment: Project Manager, 21 Dec 2026.
 # Contract (Tab 2, 20 Dec 2026; PR #73 a556de1): res://dev/private_playtest.tscn is the staged
 # Windows bootstrap. Instantiated as current_scene, after its deferred start root/FordDirect is the
 # unchanged 35A controller (res://dev/ford_direct_overlay.gd) and stopped is connected to
@@ -479,9 +479,13 @@ func presentation(session) -> void:
     check(shown.size() == battle.units.size(), "every deployed actor can be inspected: " + str(shown))
     check(not ctl.inspect_actor("ford.nobody") and not ctl.inspect_actor(""), "unknown actors refused")
     check(ctl.inspect_actor("camp.tovan") and visible("ActorInspector"), "Tovan inspection opens")
-    var facings: Array = board._view.FACINGS.keys()
-    var previews := facings.filter(func(f): return ctl.preview_facing(f))
-    check(facings.size() == 8 and previews.size() == 8, "Tovan previews all eight facings: " + str(previews))
+    var inspector = root.find_child("ActorInspector", true, false)
+    check(inspector != null and inspector._facing.disabled, "directional selector disabled")
+    for actor in board._view._people:
+        check(ctl.inspect_actor(actor.id) and board._view._idle_frame(actor).is_empty(), "marker only: " + actor.id)
+        for direction in ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]:
+            check(not ctl.preview_facing(direction), "no directional preview: " + actor.id + " " + direction)
+    check(ctl.inspect_actor("camp.tovan"), "restore Tovan inspection")
     check(not ctl.preview_facing("up") and not ctl.preview_facing(""), "invalid facings refused")
     for id in ["created", "camp.mara", "ford.large"]:
         check(ctl.inspect_actor(id) and not ctl.preview_facing("east"), id + " has no substitute directional art")
