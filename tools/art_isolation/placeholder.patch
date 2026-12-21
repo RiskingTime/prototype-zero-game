@@ -65,19 +65,6 @@ index 0000000000000000000000000000000000000000..af06d635b86f53194b45f994f744e7d1
 +
 +[resource]
 +size = Vector2(1280, 800)
-diff --git a/godot/scenes/opening_screen.tscn b/godot/scenes/opening_screen.tscn
-index 823bd51b2caca20b2a6bc10de6f84fca8a2ee4f7..bc766db307799e3de8796d9798237c0b30dc5bc0 100644
---- a/godot/scenes/opening_screen.tscn
-+++ b/godot/scenes/opening_screen.tscn
-@@ -1,7 +1,7 @@
- [gd_scene format=3]
- 
- [ext_resource type="Script" path="res://scripts/opening_screen.gd" id="1"]
--[ext_resource type="Texture2D" path="res://assets/menu/road_of_lanterns.webp" id="2"]
-+[ext_resource type="Texture2D" path="res://neutral.tres" id="2"]
- [ext_resource type="Script" path="res://scripts/ornate_button.gd" id="3"]
- 
- [node name="OpeningScreen" type="Control"]
 diff --git a/godot/scripts/atmosphere.gd b/godot/scripts/atmosphere.gd
 index 196d772983129dad580b96c143c525bb7270cdae..38b2a12eb169932d462ee9f3d3251924dea49e67 100644
 --- a/godot/scripts/atmosphere.gd
