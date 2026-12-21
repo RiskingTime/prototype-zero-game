@@ -56,6 +56,9 @@ func normal(scenario: int) -> Dictionary:
     Engine.time_scale = 12
     await advance("complete" if scenario == 0 else "casualty")
     start.trace = canonical(current_scene.snapshot().events, current_scene.board.battle.entry)
+    if scenario == 4:
+        await advance("complete")
+    start.result = result_snapshot()
     Engine.time_scale = 1
     var prior := current_scene
     current_scene = null
@@ -68,7 +71,27 @@ func canonical(data, entry: Dictionary) -> String:
     return str(data).replace(entry.campaign_id,"DAY").replace(entry.gift.receipt.campaign_id,"GIFT")
 
 
+func result_snapshot() -> Dictionary:
+    var state: Dictionary = current_scene.snapshot()
+    var battle = current_scene.board.battle
+    check(not state.stopped and not state.disposition.is_empty(), "disposition recorded")
+    check(state.disposition == battle.disposition(), "disposition reflects battle")
+    check(state.survival.through == state.events.size(), "survival applied through last event")
+    # Both launch paths must retain their own full receipt. As at deployment,
+    # normalize only the departure click and the packing UI revision across paths.
+    var receipt: Dictionary = state.survival.departure_receipt
+    check(receipt == battle.entry.departure_receipt, "survival kept the committed receipt")
+    receipt.erase("event_id")
+    receipt.departure.packing_revision = 0
+    var phase = S.questing_day.journey.snapshot().phase
+    check(phase in ["return_choice","assisted_review"], "resolved return route")
+    print("Matched Ford seed ",battle.entry.seed," phase ",phase," events ",state.events.size())
+    return {"session":canonical(state,battle.entry), "rng":battle._rng.state, "phase":phase}
+
+
 func deployment() -> Dictionary:
+    check(not current_scene.board._illustrated, "matched entries use the standard grid")
+    check(current_scene.board.battle.Config.data.grid.crossings == ["D8","H8"], "matched crossings")
     var battle = current_scene.board.battle
     var positions := {}
     for actor in battle.units:
@@ -114,14 +137,28 @@ func run() -> void:
         await camera()
         if scenario == 0:
             Engine.time_scale = 8
+            # Switch only rendering on one existing restart. Both crossings must stay legal.
+            var key := "application/config/ford_presentation"
+            var prior_mode = ProjectSettings.get_setting(key)
             for i in 20:
+                if i == 1:
+                    ProjectSettings.set_setting(key,"projected")
                 await reset(initial, i == 0)
+                if i == 1:
+                    ProjectSettings.set_setting(key,prior_mode)
+                    check(current_scene.board._illustrated, "projection independent of crossing count")
+                    check(current_scene.board.battle.Config.data.grid.crossings == ["D8","H8"], "projection keeps both crossings")
+                elif i == 2:
+                    check(not current_scene.board._illustrated, "grid restored on restart")
         if scenario in [0,4]:
             Engine.time_scale = 12
             for condition in (["dice","AI","complete"] if scenario == 0 else ["casualty"]):
                 await advance(condition)
                 if condition in ["complete","casualty"]:
                     check(canonical(current_scene.snapshot().events, current_scene.board.battle.entry) == routes[scenario].trace, "same events")
+                    if condition == "casualty":
+                        await advance("complete")
+                    check(result_snapshot() == routes[scenario].result, "same disposition, survival, events, RNG and successor")
                 await reset(initial, false)
             Engine.time_scale = 1
         controller.shutdown()
