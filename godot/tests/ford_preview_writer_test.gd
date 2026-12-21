@@ -47,8 +47,9 @@ func run() -> void:
     var state = board.battle._rng.state
     var before = current_scene.snapshot()
     check(ctl.inspect_actor("camp.tovan"),"Tovan available")
-    for facing in board._view.FACINGS:
-        check(ctl.preview_facing(facing),facing)
+    for facing in ["north","north-east","east","south-east","south","south-west","west","north-west"]:
+        check(not ctl.preview_facing(facing),"marker has no preview "+facing)
+    check(ctl._inspector._facing.disabled and ctl._inspector.visible,"inspection available without art")
     check(not ctl.preview_facing("unknown"),"reject invalid direction")
     check(ctl.inspect_actor("created") and not ctl.preview_facing("east"),"no substitute art")
     ctl.set_clean_view(true)

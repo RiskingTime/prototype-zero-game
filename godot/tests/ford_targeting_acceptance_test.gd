@@ -4,11 +4,9 @@ extends SceneTree
 # Runs in the source project: it drives the production FordView with an illustrated
 # frame, so it needs neither Ford.png nor the staged H8 copy.
 #
-# Oracle: the decoded alpha of Tovan's committed PNGs, sampled under the rectangle the view
-# draws (scale and sole_y from tovan.json), and the projection's own inverse for the ground.
-# A click on an opaque Tovan pixel (alpha > 0.25) resolves to Tovan's cell. Any other click
-# resolves to the ground cell under it, or to a marker that is drawn there. No other cell's
-# centre lies under opaque art, so the cell-centre override never takes a Tovan click.
+# C2 independent amendment. Procedural rectangles only, no asset files or derivatives.
+# The upper edge lies between the corrected and historical ground override radii.
+# Each facing has a distinct notch. The oracle samples the input, not the view's cached mask.
 
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
 const VIEW := "res://scripts/ford/presentation/ford_view.gd"
@@ -19,6 +17,7 @@ const CELLS := [Vector2i(7, 7), Vector2i(0, 0), Vector2i(16, 12)]
 const NEIGHBOURS := [Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 1),
 	Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 
+var stride := 4 if "--quick" in OS.get_cmdline_user_args() else 1
 var checks := 0
 var failures := 0
 var alpha := {}
@@ -39,26 +38,31 @@ func check(ok: bool, label: String) -> void:
 
 
 func run() -> void:
-	var meta = JSON.parse_string(FileAccess.get_file_as_string("res://data/ford/presentation/tovan.json"))
-	check(meta is Dictionary and meta.get("scale") is float, "tovan.json scale")
-	if failures:
-		finish()
-		return
-	scale = meta.scale
-	for face in FACES:
-		var image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/ford/tovan/%s.png" % face))
-		check(image != null and image.get_size() == Vector2i(128, 128), face + " art is 128 x 128")
-		alpha[face] = image
-		sole[face] = float(meta.sole_y[face])
-	if failures:
-		finish()
-		return
 	var view: Control = load(VIEW).new()
 	root.add_child(view)
+	var cell := Vector2i(7, 7)
+	var unit := tovan(cell, "north")
+	view.present(frame(Vector2.ZERO, 1.0, [unit]))
+	check(view._idle_frame(unit).is_empty(), "marker by default")
+	scale = 1.5
+	for i in FACES.size():
+		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		img.fill(Color.TRANSPARENT)
+		img.fill_rect(Rect2i(42, 23, 44, 88), Color.WHITE)
+		img.fill_rect(Rect2i(42, 35 + 6*i, 16, 5), Color.TRANSPARENT)
+		alpha[FACES[i]] = img
+		sole[FACES[i]] = 120
+	check(view.set_idle_frames("camp.tovan", alpha, scale, sole), "inject synthetic masks")
+	for face in FACES:
+		view.present(frame(Vector2.ZERO, 1.0, [tovan(cell, face)]))
+		var edge := Iso.center(cell) - Vector2(0, 58)
+		var ground := ground_at(Vector2.ZERO, 1.0, edge)
+		check(ground != cell and view.actor_at(edge, ground) == cell, "edge " + face)
 	sweep(view)
 	overlap(view)
 	fallen(view)
 	plain(view)
+	check(view.set_idle_frames("camp.tovan", {}, 1.0, {}) and view._idle_frame(unit).is_empty(), "clear synthetic masks")
 	view.queue_free()
 	finish()
 
@@ -120,8 +124,8 @@ func sweep(view: Control) -> void:
 					view.present(frame(origin, side, [tovan(cell, face)]))
 					var box := box_of(cell, face, origin, side)
 					var area := box.grow(3)
-					for y in range(int(floor(area.position.y)), int(ceil(area.end.y))):
-						for x in range(int(floor(area.position.x)), int(ceil(area.end.x))):
+					for y in range(int(floor(area.position.y)), int(ceil(area.end.y)), stride):
+						for x in range(int(floor(area.position.x)), int(ceil(area.end.x)), stride):
 							var point := Vector2(x, y)
 							var ground := ground_at(origin, side, point)
 							var got: Vector2i = view.actor_at(point, ground)
@@ -134,7 +138,7 @@ func sweep(view: Control) -> void:
 						var other: Vector2i = cell + step
 						if Iso.GRID.has_point(other):
 							covered += int(opaque(face, box, origin + Iso.center(other) * side))
-	check(opaque_points > 100000, "the sweep reaches opaque art: %d" % opaque_points)
+	check(opaque_points * stride * stride > 100000, "the sweep reaches opaque art: %d" % opaque_points)
 	check(misses == 0, "opaque Tovan pixels resolve to Tovan: %d misses" % misses)
 	check(steals == 0, "transparent pixels resolve to the ground: %d steals" % steals)
 	check(covered == 0, "no neighbouring cell centre under opaque art: %d" % covered)
@@ -155,8 +159,8 @@ func overlap(view: Control) -> void:
 				var marker: Vector2 = origin + Iso.center(at) * side - Vector2.DOWN * 9 * side
 				var front: bool = at.x + at.y > home.x + home.y
 				var area := box.grow(3).merge(Rect2(marker - Vector2.ONE * 18 * side, Vector2.ONE * 36 * side))
-				for y in range(int(area.position.y), int(area.end.y)):
-					for x in range(int(area.position.x), int(area.end.x)):
+				for y in range(int(area.position.y), int(area.end.y), stride):
+					for x in range(int(area.position.x), int(area.end.x), stride):
 						var point := Vector2(x, y)
 						var ground := ground_at(origin, side, point)
 						if point.distance_to(origin + Iso.center(ground) * side) <= 2 * side:

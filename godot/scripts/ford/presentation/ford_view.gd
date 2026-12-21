@@ -6,19 +6,8 @@ signal zoom_requested(factor: float, anchor: Vector2)
 
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
 var _illustrated := false
-var _idle_masks := {}
+var _idle := {}
 const GRID := Vector2i(17,13)
-const IDLE = preload("res://data/ford/presentation/tovan.json")
-const FACINGS := {
-    "north":preload("res://assets/ford/tovan/north.png"),
-    "north-east":preload("res://assets/ford/tovan/north-east.png"),
-    "east":preload("res://assets/ford/tovan/east.png"),
-    "south-east":preload("res://assets/ford/tovan/south-east.png"),
-    "south":preload("res://assets/ford/tovan/south.png"),
-    "south-west":preload("res://assets/ford/tovan/south-west.png"),
-    "west":preload("res://assets/ford/tovan/west.png"),
-    "north-west":preload("res://assets/ford/tovan/north-west.png")
-}
 const TAGS := {"created":"You","camp.mara":"MA","camp.tovan":"TO","camp.bracken":"BR",
     "ford.grey1":"G1","ford.grey2":"G2","ford.large":"LW"}
 const INK := Color("101e20")
@@ -154,7 +143,7 @@ func _draw() -> void:
             _text(p,str(_frame.costs[c]),PAPER,px)
     for u in _people:
         _unit(u,px)
-    var caption := "Temporary terrain and unit markers   •   Tovan 09B idle"
+    var caption := "Temporary terrain and unit markers"
     _text(Vector2(rect.get_center().x,rect.end.y+15),caption,Color("cfcebb"),12)
 
 # Temporary tactical key, using the authored WS-10 rows (not BattleMap's inverse mask).
@@ -198,10 +187,36 @@ func _weather(area: Rect2, t: float) -> void:
         p = area.position+Vector2(_side*0.08,0)+p*(area.size-Vector2(0.1,0.24)*_side)
         draw_line(p.round(),(p+Vector2(-0.055,0.21)*_side).round(),Color(0.8,0.9,0.97,0.44),1)
 
-func _facing(u: Dictionary) -> String:
+# Marker-only by default. A supplied frame uses one image for drawing and picking.
+func set_idle_frames(actor_id: String, images: Dictionary, scale: float, soles: Dictionary) -> bool:
+    if not TAGS.has(actor_id) or not is_finite(scale) or scale <= 0:
+        return false
+    var frames := {}
+    for direction in images:
+        var image = images[direction]
+        var sole = soles.get(direction)
+        if not image is Image or image.get_size() != Vector2i(128,128):
+            return false
+        if not (sole is int or sole is float) or not is_finite(sole) or sole < 0 or sole > 128:
+            return false
+        var mask: Image = image.duplicate()
+        frames[direction] = {"texture":ImageTexture.create_from_image(mask),"mask":mask,
+            "scale":scale,"sole":sole}
+    if frames.is_empty():
+        _idle.erase(actor_id)
+    else:
+        _idle[actor_id] = frames
+    queue_redraw()
+    return true
+
+
+func _idle_frame(u: Dictionary) -> Dictionary:
+    if _idle.is_empty() or _fallen(u) or not _idle.has(u.id):
+        return {}
     var appearance = u.get("appearance",{})
     var facing = u.get("facing",appearance.get("facing","north") if appearance is Dictionary else "north")
-    return facing if FACINGS.has(facing) else "north"
+    return _idle[u.id].get(facing,{})
+
 
 func _unit(u: Dictionary, px: int) -> void:
     var s := _side
@@ -215,12 +230,12 @@ func _unit(u: Dictionary, px: int) -> void:
         draw_rect(Rect2(p-Vector2(0.46,0.24)*s,Vector2(0.92,0.48)*s),INK)
         _text(p,code+tag,Color("ffce95"),px)
         return
-    if u.id == "camp.tovan":
-        var facing := _facing(u)
-        var scale_px := s*0.78*float(IDLE.data.scale)/128.0
-        var anchor := Vector2(64,IDLE.data.sole_y[facing])
+    var idle := _idle_frame(u)
+    if not idle.is_empty():
+        var scale_px := s*0.78*float(idle.scale)/128.0
+        var anchor := Vector2(64,idle.sole)
         var box := Rect2((feet-anchor*scale_px).round(),(Vector2.ONE*128*scale_px).round())
-        draw_texture_rect(FACINGS[facing],box,false)
+        draw_texture_rect(idle.texture,box,false)
     else:
         var radius := s*(0.39 if u.id == "ford.large" else 0.32)
         draw_circle(p,radius+2,INK)
@@ -262,10 +277,10 @@ func _diamond(cell: Vector2i) -> PackedVector2Array:
     return PackedVector2Array([p-h,p+w,p+h,p-w,p-h])
 
 
-func _idle_box(u: Dictionary) -> Rect2:
+func _idle_box(u: Dictionary, idle: Dictionary) -> Rect2:
     # Use the same rounded size for the rendered quad and the sole offset.
-    var pixels := roundf(52.0*float(IDLE.data.scale)*_side)
-    var sole := Vector2(64,IDLE.data.sole_y[_facing(u)])
+    var pixels := roundf(52.0*float(idle.scale)*_side)
+    var sole := Vector2(64,idle.sole)
     return Rect2((_center(u.cell)-sole*(pixels/128.0)).round(),Vector2.ONE*pixels)
 
 
@@ -275,14 +290,12 @@ func actor_at(point: Vector2, ground: Vector2i) -> Vector2i:
         return ground
     for i in range(_people.size()-1,-1,-1):
         var u: Dictionary = _people[i]
-        if u.id == "camp.tovan" and not _fallen(u):
-            var box := _idle_box(u)
+        var idle := _idle_frame(u)
+        if not idle.is_empty():
+            var box := _idle_box(u,idle)
             if box.has_point(point):
-                var facing := _facing(u)
-                if not _idle_masks.has(facing):
-                    _idle_masks[facing] = FACINGS[facing].get_image()
                 var source := Vector2i((point-box.position)/box.size*128)
-                if _idle_masks[facing].get_pixelv(source).a > 0.25:
+                if idle.mask.get_pixelv(source).a > 0.25:
                     return u.cell
         elif point.distance_to(_center(u.cell)-Vector2.DOWN*9*_side) < 16*_side:
             return u.cell
@@ -314,8 +327,9 @@ func _draw_illustrated() -> void:
         draw_set_transform(feet,0,Vector2(1,0.38))
         draw_circle(Vector2.ZERO,18*_side,Color(0,0,0,0.42))
         draw_set_transform(Vector2.ZERO)
-        if u.id == "camp.tovan" and not _fallen(u):
-            draw_texture_rect(FACINGS[_facing(u)],_idle_box(u),false)
+        var idle := _idle_frame(u)
+        if not idle.is_empty():
+            draw_texture_rect(idle.texture,_idle_box(u,idle),false)
         else:
             var at := feet-Vector2.DOWN*9*_side
             draw_circle(at,17*_side,INK)
