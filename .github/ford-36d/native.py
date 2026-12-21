@@ -124,7 +124,15 @@ def main():
     route=ROOT/'day.gd'
     shutil.copyfile(src/'godot/tests/ford_day_writer_test.gd',route)
     log=ROOT/'route.log'
-    run(game,'--headless','--log-file',log.as_posix(),'--script',route.as_posix(),cwd=check,timeout=600)
+    # Release templates may ignore an external --script. Use the native Windows
+    # editor binary as a test host with the actual extracted PCK as the main pack.
+    try:
+        run(editor,'--headless','--log-file',log.as_posix(),'--main-pack',(check/PCK).as_posix(),
+            '--script',route.as_posix(),cwd=ROOT,timeout=210)
+    finally:
+        if log.exists():
+            print(log.read_text(errors='replace')[-850:])
+
     result=log.read_text(errors='replace')
     markers=['Ford seed 0 reached Day 2 via F11','Ford seed 4 reached Day 2 via ASSIST','Ford seed 5 escort_review to Title','Ford seed 6 escort_review to Title','FORD DAY WRITER PASSED: 289 checks']
     print('\n'.join(line for line in result.splitlines() if line.startswith(('Ford seed','FORD DAY','FAIL','ERROR:','SCRIPT ERROR'))))
