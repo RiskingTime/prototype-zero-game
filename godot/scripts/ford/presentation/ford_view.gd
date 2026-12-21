@@ -28,6 +28,7 @@ const PINE := Color("1a322f")
 const DEEP := Color("1c4b5a")
 const SHALLOW := Color("47787a")
 const GROUND := Color("4c5843")
+var _clean_view := false
 var _frame := {}
 var _origin := Vector2.ZERO
 var _side := 0.0
@@ -115,6 +116,11 @@ func _text(pos: Vector2, word: String, color: Color, px: int) -> void:
     var pen := pos+Vector2(-width*0.5,(font.get_ascent(px)-font.get_descent(px))*0.5)
     draw_string(font,pen.round(),word,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
+func set_clean_view(enabled: bool) -> void:
+    _clean_view = enabled
+    queue_redraw()
+
+
 func _draw() -> void:
     if _frame.is_empty():
         return
@@ -131,6 +137,10 @@ func _draw() -> void:
             _ground(c,_frame.terrain[y][x],phase)
     if _rain:
         _weather(rect,phase)
+    if _clean_view:
+        for actor in _people:
+            _unit(actor,px)
+        return
     # Markers and combatants render above every weather effect.
     for x in GRID.x:
         _text(_center(Vector2i(x,0))-Vector2(0,_side*0.84),String.chr(65+x),PAPER,px)
@@ -216,6 +226,8 @@ func _unit(u: Dictionary, px: int) -> void:
         draw_circle(p,radius+2,INK)
         draw_circle(p,radius,Color("853f31") if enemy else Color("205066"))
         _text(p,tag,PAPER,px)
+    if _clean_view:
+        return
     if u.id == _frame.get("active_id",""):
         _selection(feet)
     var bar := Rect2((p+Vector2(-0.35,0.415)*s).round(),Vector2(roundf(s*0.7),3))

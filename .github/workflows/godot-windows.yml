@@ -209,3 +209,17 @@ jobs:
           path: build/itch/
           retention-days: 30
           if-no-files-found: error
+
+      - name: Stage isolated Windows Ford playtest
+        if: github.ref_name == 'godot-stage-35b-ford-preview' || github.ref_name == 'godot-stage-36a-ford-illustrated'
+        shell: bash
+        run: bash .github/scripts/package-private-playtest.sh
+
+      - name: Upload separate Ford developer build
+        if: github.ref_name == 'godot-stage-35b-ford-preview' || github.ref_name == 'godot-stage-36a-ford-illustrated'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrototypeZero-Ford-Developer-${{ github.sha }}
+          path: build/ford-developer/
+          if-no-files-found: error
+          retention-days: 30
