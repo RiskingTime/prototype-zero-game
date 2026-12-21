@@ -64,7 +64,32 @@ func run():
     check(State.inventory!=pack and State.questing_day!=day,"isolated campaign")
     var first=ctl.snapshot().entry
     await key(KEY_I)
-    check(ctl._inspector.visible and not ctl.preview_facing("north"),"marker inspection")
+    if FileAccess.file_exists("res://private/ford/roles.json"):
+        var board = current_scene.board
+        var view = board._view
+        var roles = JSON.parse_string(FileAccess.get_file_as_string("res://private/ford/roles.json"))
+        for actor in view._people:
+            check(ctl.inspect_actor(actor.id),"inspect "+actor.id)
+            check(board.cell_at(board.cell_center(actor.cell))==actor.cell,"ground "+actor.id)
+            if not roles.has(actor.id):
+                check(not ctl.preview_facing("north"),"marker "+actor.id)
+                continue
+            var frame = view._idle_frame(actor)
+            check(not frame.is_empty(),"sprite "+actor.id)
+            var seen := {}
+            for direction in ctl._inspector.DIRECTIONS:
+                if ctl.preview_facing(direction):
+                    seen[ctl._inspector._portrait.texture.region] = true
+            check(seen.size()==8 and view._idle_frame(actor)==frame,"isolated facings "+actor.id)
+            var down = actor.duplicate(true)
+            down.hp = 0
+            check(view._idle_frame(down).is_empty(),"fallen "+actor.id)
+            if actor.id=="camp.mara":
+                down.hp = actor.hp
+                down.equipment = {}
+                check(view._idle_frame(down).is_empty(),"no invented bow")
+    else:
+        check(ctl._inspector.visible and not ctl.preview_facing("north"),"marker inspection")
     await key(KEY_V)
     check(ctl._clean and not ctl._inspector.visible,"clean view")
     await key(KEY_V)

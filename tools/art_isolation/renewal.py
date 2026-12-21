@@ -72,7 +72,28 @@ def load(path,digest):
         return game,z.read(pck)
 
 
-def build(profile,base,donor,out,revision):
+def add_ford_sprites(entries, folder, registry):
+    # The folder is a private digest store. Only explicitly bound Ford roles ship.
+    roles = {}
+    for cast, item in registry.items():
+        actor = item["ford_actor"]
+        if not actor:
+            continue
+        digest = item["sha256"]
+        require(re.fullmatch("[0-9a-f]{64}",digest) and actor not in roles,"invalid sprite binding")
+        path = folder/digest
+        if not path.is_file():
+            print("Marker fallback",cast)
+            continue
+        data = path.read_bytes()
+        require(sha(data)==digest and data.startswith(b"\x89PNG") and
+                struct.unpack(">II",data[16:24])==(512,256),"invalid sheet "+cast)
+        entries["private/ford/"+digest+".bin"] = data
+        roles[actor] = digest
+    entries["private/ford/roles.json"] = json.dumps(roles,sort_keys=True).encode()
+
+
+def build(profile,base,donor,out,revision,sprites=None):
     import os
     require(re.fullmatch("[0-9a-f]{40}",revision),"game revision")
     os.environ["PZ_REVISION"]=revision
@@ -88,7 +109,12 @@ def build(profile,base,donor,out,revision):
         entries[name] = media[name]
     entries["private/revision.txt"] = revision.encode()
     paths = ["scripts/"+s+".gd" for s in SCRIPTS]
+    if sprites:
+        add_ford_sprites(entries,sprites,json.loads((HERE/"bn3.json").read_text()))
+        paths.append("scripts/ford/presentation/ford_view.gd")
     if profile=="Centre":
+        if sprites:
+            paths.append("dev/actor_inspector.gd")
         paths.extend("dev/centre/"+s+".gd" for s in ("menu","catalogue","narrative"))
     else:
         require(not any(k.startswith("dev/") for k in entries),"developer leak")
@@ -118,4 +144,5 @@ if __name__=="__main__":
     for key in ("base","donor","out"):
         parser.add_argument(key,type=Path)
     parser.add_argument("revision")
+    parser.add_argument("--sprites",type=Path,help="private BN3 digest store")
     build(**vars(parser.parse_args()))

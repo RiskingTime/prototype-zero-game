@@ -26,7 +26,53 @@ var _elapsed := 0.0
 var _rain := false
 var _people: Array = []
 
+# Private GS-05 sheets. Facing is visual only and never enters a combat receipt.
+const STEPS := [Vector2i.DOWN,Vector2i(-1,1),Vector2i.LEFT,Vector2i(-1,-1),
+    Vector2i.UP,Vector2i(1,-1),Vector2i.RIGHT,Vector2i(1,1)]
+var _sheets := {}
+var _last_cells := {}
+var _directions := {}
+
+
+func _load_sheets() -> void:
+    const INDEX := "res://private/ford/roles.json"
+    if not FileAccess.file_exists(INDEX):
+        return
+    var roles = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+    if not roles is Dictionary:
+        return
+    for actor in roles:
+        if not TAGS.has(actor) or actor == "created":
+            continue
+        var digest := str(roles[actor])
+        var path := "res://private/ford/"+digest+".bin"
+        if digest.length() != 64 or not digest.is_valid_hex_number() or FileAccess.get_sha256(path) != digest:
+            continue
+        var sheet := Image.new()
+        if sheet.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK or sheet.get_size() != Vector2i(512,256):
+            continue
+        var atlas := ImageTexture.create_from_image(sheet)
+        var frames := []
+        for i in 8:
+            var tile := AtlasTexture.new()
+            tile.atlas = atlas
+            tile.region = Rect2((i%4)*128,floori(i/4.0)*128,128,128)
+            tile.filter_clip = true
+            frames.append({"texture":tile,"scale":1.15,"sole":108})
+        _sheets[actor] = frames
+
+
+func _track_idle(u: Dictionary) -> void:
+    if _illustrated or not _sheets.has(u.id):
+        return
+    var delta_cell: Vector2i = u.cell - _last_cells.get(u.id,u.cell)
+    if delta_cell != Vector2i.ZERO:
+        _directions[u.id] = STEPS.find(delta_cell.sign())
+    _last_cells[u.id] = u.cell
+
+
 func _ready() -> void:
+    _load_sheets()
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     set_process(not _frame.is_empty() and not _frame.get("reduced_motion",false))
@@ -66,6 +112,7 @@ func present(frame: Dictionary) -> void:
             continue
         if not u.get("hp") is int or not u.get("max_hp") is int or u.max_hp < 1:
             continue
+        _track_idle(u)
         _people.append(u)
     _people.sort_custom(func(a,b):
         if _illustrated:
@@ -211,7 +258,14 @@ func set_idle_frames(actor_id: String, images: Dictionary, scale: float, soles: 
 
 
 func _idle_frame(u: Dictionary) -> Dictionary:
-    if _idle.is_empty() or _fallen(u) or not _idle.has(u.id):
+    if _fallen(u):
+        return {}
+    if not _illustrated and not _idle.has(u.id) and _sheets.has(u.id):
+        if u.id == "camp.mara" and u.get("equipment",{}).get("mainHand") != "longbow":
+            return {}
+        var initial := 0 if u.team == "enemy" else 4
+        return _sheets[u.id][_directions.get(u.id,initial)]
+    if not _idle.has(u.id):
         return {}
     var appearance = u.get("appearance",{})
     var facing = u.get("facing",appearance.get("facing","north") if appearance is Dictionary else "north")
