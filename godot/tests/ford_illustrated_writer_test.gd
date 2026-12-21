@@ -12,6 +12,9 @@ func run() -> void:
         for name in ["H8","D8"]:
             check_variant(name)
         check(VariantMap.variant(Map.data,"N8").is_empty(),"N8 never a crossing")
+        for bad in [null,{},{"rows":[],"battle_map_rows":[],"crossings":["D8","H8"]}]:
+            check(VariantMap.variant({"encounter":"ENC-001","grid":bad},"H8").is_empty(),"invalid grid")
+        check(VariantMap.variant({"encounter":"ENC-001"},"H8").is_empty(),"absent grid")
         check(original == Map.data,"no shared edits")
     check(Iso.center(Vector2i(7,7)) == Vector2(1280,1024),"H8")
     check(Iso.center(Vector2i(3,7)) == Vector2(1024,896),"D8")

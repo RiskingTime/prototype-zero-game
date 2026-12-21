@@ -4,6 +4,15 @@ extends SceneTree
 static func variant(source: Dictionary, crossing: String) -> Dictionary:
     if crossing not in ["H8","D8"] or source.get("encounter") != "ENC-001":
         return {}
+    var input = source.get("grid")
+    if not input is Dictionary or not input.get("crossings") is Array:
+        return {}
+    for key in ["rows","battle_map_rows"]:
+        if not input.get(key) is Array or input[key].size() != 13:
+            return {}
+        for row in input[key]:
+            if not row is String or row.length() != 17:
+                return {}
     var result := source.duplicate(true)
     var grid: Dictionary = result.grid
     if grid.rows[7] != "~~~=~~~=~~~~~~~~~" or grid.battle_map_rows[7] != "...#...#........." or grid.crossings != ["D8","H8"]:
