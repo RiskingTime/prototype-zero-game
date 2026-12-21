@@ -249,10 +249,8 @@ func set_idle_frames(actor_id: String, images: Dictionary, scale: float, soles: 
         var mask: Image = image.duplicate()
         frames[direction] = {"texture":ImageTexture.create_from_image(mask),"mask":mask,
             "scale":scale,"sole":sole}
-    if frames.is_empty():
-        _idle.erase(actor_id)
-    else:
-        _idle[actor_id] = frames
+    # An explicit empty override requests a marker even when a private sheet exists.
+    _idle[actor_id] = frames
     queue_redraw()
     return true
 
