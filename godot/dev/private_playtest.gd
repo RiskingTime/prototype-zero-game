@@ -32,9 +32,14 @@ func _start() -> void:
     tree.current_scene = null
     queue_free()
     controller.stopped.connect(tree.quit)
-    controller.failed.connect(func(reason: String):
+    var fail := func(reason: String):
+        if controller.stopped.is_connected(tree.quit):
+            controller.stopped.disconnect(tree.quit)
+            controller.stopped.connect(tree.quit.bind(1))
         if DisplayServer.get_name() != "headless":
             OS.alert(reason, "Ford playtest")
-        printerr(reason))
-    if not controller.launch():
+        printerr(reason)
         controller.shutdown()
+    controller.failed.connect(fail)
+    if not controller.launch():
+        fail.call("Ford launch refused")
