@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/opening_screen.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/menu/road_of_lanterns.webp" id="2"]
 [ext_resource type="Script" path="res://scripts/ornate_button.gd" id="3"]
 
 [node name="OpeningScreen" type="Control"]
@@ -21,45 +20,36 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("2")
+
 expand_mode = 1
-stretch_mode = 6
+stretch_mode = 5
 
-[node name="Title" type="VBoxContainer" parent="."]
+[node name="Title" type="Label" parent="."]
 layout_mode = 0
-offset_left = 42.0
-offset_top = 116.0
-offset_right = 402.0
-offset_bottom = 268.0
+offset_left = 14.0
+offset_top = 110.0
+offset_right = 470.0
+offset_bottom = 244.0
 mouse_filter = 2
-theme_override_constants/separation = -18
-accessibility_name = "Prototype Zero"
-
-[node name="TitleTop" type="Label" parent="Title"]
-layout_mode = 2
-text = "PROTOTYPE"
+text = "AVERETH"
 horizontal_alignment = 1
-
-[node name="TitleBottom" type="Label" parent="Title"]
-layout_mode = 2
-text = "ZERO"
-horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Flourish" type="Control" parent="."]
 layout_mode = 0
-offset_left = 82.0
-offset_top = 268.0
-offset_right = 362.0
-offset_bottom = 300.0
+offset_left = 102.0
+offset_top = 236.0
+offset_right = 382.0
+offset_bottom = 268.0
 mouse_filter = 2
 
 [node name="Menu" type="VBoxContainer" parent="."]
 layout_mode = 0
 offset_left = 56.0
-offset_top = 337.0
-offset_right = 343.0
-offset_bottom = 569.0
-theme_override_constants/separation = 6
+offset_top = 336.0
+offset_right = 352.0
+offset_bottom = 589.0
+theme_override_constants/separation = 15
 
 [node name="NewGame" type="Button" parent="Menu"]
 custom_minimum_size = Vector2(0, 52)

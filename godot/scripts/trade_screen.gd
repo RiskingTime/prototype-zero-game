@@ -8,8 +8,8 @@ const Art = preload("res://scripts/menu_art.gd")
 const Style = preload("res://scripts/menu_theme.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const PORTRAITS := {
-    "Bera":preload("res://assets/trade/Bera.webp"),
-    "Daro":preload("res://assets/trade/Daro.webp"),
+    "Bera":preload("res://neutral.tres"),
+    "Daro":preload("res://neutral.tres"),
 }
 
 var trader: String
@@ -36,7 +36,7 @@ var back: Button
 
 
 static func portrait(parent: Control, id: String) -> void:
-    var texture: Texture2D = Art.Portraits.for_record(State.character) if id == "" else PORTRAITS.get(id)
+    var texture: Texture2D = Art.Portraits.for_record(State.character) if id not in ["Bera","Daro"] else Art.Portraits.actor(id)
     if texture:
         var view := Art.picture(parent, texture, Vector2(68, 68))
         view.flip_h = id != ""

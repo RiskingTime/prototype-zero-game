@@ -16,7 +16,7 @@ const Ornate = preload("res://scripts/ornate.gd")
 const OrnateButton = preload("res://scripts/ornate_button.gd")
 const Cinematic = preload("res://scripts/cinematic.gd")
 const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
-const BACKDROP = preload("res://assets/menu/bedside.webp")
+const BACKDROP = preload("res://neutral.tres")
 const OPENING := "res://scenes/opening_screen.tscn"
 const CAMP := "res://scenes/camp.tscn"
 const INTRODUCTION := "MG01"
@@ -198,12 +198,11 @@ func _build() -> void:
     _portrait = TextureRect.new()
     _portrait.name = "Portrait"
     _portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    _portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    _portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     _portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     _portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
     frame.add_child(_portrait)
     _portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
     var decor := Control.new()
     decor.name = "HeadingRules"
     decor.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -321,7 +320,7 @@ func _hair_button(slot: int, rect: Rect2) -> Button:
     var thumb := TextureRect.new()
     thumb.name = "Thumbnail"
     thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     thumb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
     # Drawn under the button's border and selection marks.

@@ -32,6 +32,14 @@ func begin_entry(id: String) -> bool:
 
 func _start() -> bool:
     _fixture = Fixture.new()
+    if _entry.start in ["BTS","WTFY"]:
+        State.start_new_game()
+        if _entry.start=="BTS":
+            Film.play(get_tree(),Film.INTRO,"res://scenes/character_creation.tscn","Between Two Silences")
+        else:
+            State.finish_draft()
+            Film.play(get_tree(),Film.FOUND,"res://scenes/dialogue.tscn","Where They Found You")
+        return true
     var receipt := _fixture.departure(0)
     if receipt.is_empty():
         return false
@@ -40,7 +48,7 @@ func _start() -> bool:
         if not journey.begin_journey() or not journey.arrive(receipt.expedition_id):
             return false
     journey.travel(get_tree())
-    return true
+    return _entry.start != "MG09-B" or Film.select_pending_mg09_b()
 
 func _attach() -> void:
     var scene := get_tree().current_scene
@@ -53,6 +61,13 @@ func _attach() -> void:
 
 func _film_end(destination: String) -> bool:
     if _closing:
+        return true
+    if _entry.start in ["BTS","WTFY"]:
+        var expected := "res://scenes/character_creation.tscn" if _entry.start == "BTS" else "res://scenes/dialogue.tscn"
+        if destination != expected:
+            failed.emit("Unexpected successor for " + _entry.title)
+            return true
+        boundary.emit(_entry.title+"  ·  Next is "+_entry.stop+".")
         return true
     var status: Dictionary = State.questing_day.journey.snapshot()
     if destination != Journey.STREAM or status.cue != "S01" or status.revision != 1:

@@ -14,10 +14,8 @@ var _details: Label
 var _choices := GridContainer.new()
 var _seen := ""
 var _portrait := TextureRect.new()
-const PORTRAITS := {
-    "Mara":"res://assets/dialogue/portraits/Mara-Archer.png",
-    "Tovan":"res://assets/dialogue/portraits/Tovan-Ranger.png",
-}
+const PortraitBank = preload("res://scripts/portrait_registry.gd")
+
 
 
 func _ready() -> void:
@@ -29,10 +27,7 @@ func _ready() -> void:
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-    var pack := Pack.new()
-    if _journey.snapshot().phase=="stream" and pack.load_path(Journey.FILM):
-        background.texture = pack.frames.get("ridge.webp")
-    background.visible = _journey.snapshot().phase == "stream"
+    background.visible = false
     add_child(background)
     _voice.name = "StreamVoice"
     add_child(_voice)
@@ -137,13 +132,15 @@ func _render_cue(view: Dictionary) -> void:
         var line: Dictionary = Journey.RETURN_LINES.data[view.cue] if view.cue.begins_with("F") else Journey.LINES.data[view.cue]
         _speaker.text = "At the stream" if line.speaker == "Narration" else line.speaker
         _text.text = line.text
-        if PORTRAITS.has(line.speaker):
-            _portrait.texture = load(PORTRAITS[line.speaker])
+        if line.speaker in ["Tovan","Mara","Alden"]:
+            _portrait.texture = PortraitBank.actor(line.speaker)
             _portrait.show()
         if view.cue != _seen:
             _voice.stop()
-            _voice.stream = load(line.voice)
-            _voice.play()
+            _voice.stream = null
+            if ResourceLoader.exists(line.voice):
+                _voice.stream = load(line.voice)
+                _voice.play()
             _seen = view.cue
         if view.cue == "S02":
             _details.text = "Dagger   ·   300 g   ·   Goes into your pack"

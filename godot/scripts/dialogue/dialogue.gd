@@ -847,11 +847,7 @@ func _stage_cast() -> void:
         if player:
             art = Portraits.for_record(GameState.character)
         else:
-            var path := str(info.get("file", ""))
-            if not path.is_empty() and ResourceLoader.exists(path):
-                art = load(path)
-            else:
-                push_warning("Dialogue portrait %s is missing; showing the placeholder." % entry.key)
+            art = Portraits.actor(id)
         if art == null:
             art = Portraits.placeholder()
         var flip := not player and str(info.get("facing", "right")) == "right"
@@ -885,9 +881,9 @@ func _add_figure(row: HBoxContainer, id: String, nameplate: String, art: Texture
     var picture := TextureRect.new()
     picture.name = "Portrait_" + id
     picture.texture = art
-    picture.flip_h = flip
+    picture.flip_h = false
     picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     picture.custom_minimum_size = Vector2(FIGURE_WIDTH, FIGURE_WIDTH)
     picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -65,19 +65,6 @@ index 0000000000000000000000000000000000000000..af06d635b86f53194b45f994f744e7d1
 +
 +[resource]
 +size = Vector2(1280, 800)
-diff --git a/godot/scenes/opening_screen.tscn b/godot/scenes/opening_screen.tscn
-index 823bd51b2caca20b2a6bc10de6f84fca8a2ee4f7..bc766db307799e3de8796d9798237c0b30dc5bc0 100644
---- a/godot/scenes/opening_screen.tscn
-+++ b/godot/scenes/opening_screen.tscn
-@@ -1,7 +1,7 @@
- [gd_scene format=3]
- 
- [ext_resource type="Script" path="res://scripts/opening_screen.gd" id="1"]
--[ext_resource type="Texture2D" path="res://assets/menu/road_of_lanterns.webp" id="2"]
-+[ext_resource type="Texture2D" path="res://neutral.tres" id="2"]
- [ext_resource type="Script" path="res://scripts/ornate_button.gd" id="3"]
- 
- [node name="OpeningScreen" type="Control"]
 diff --git a/godot/scripts/atmosphere.gd b/godot/scripts/atmosphere.gd
 index 196d772983129dad580b96c143c525bb7270cdae..38b2a12eb169932d462ee9f3d3251924dea49e67 100644
 --- a/godot/scripts/atmosphere.gd
@@ -93,19 +80,6 @@ index 196d772983129dad580b96c143c525bb7270cdae..38b2a12eb169932d462ee9f3d3251924
      if playing and stream.resource_path == cue:
          return
      stream = load(cue) as AudioStreamOggVorbis
-diff --git a/godot/scripts/camp.gd b/godot/scripts/camp.gd
-index 02e983d49e57f65dea25e276a1489353fef0af16..5e89fb9b986375dcc59271f032a69169597463cc 100644
---- a/godot/scripts/camp.gd
-+++ b/godot/scripts/camp.gd
-@@ -10,7 +10,7 @@ const TownSquare = preload("res://scenes/town_square.tscn")
- const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
- const Marker = preload("res://scripts/camp_marker.gd")
- const Ornate = preload("res://scripts/ornate.gd")
--const BACKDROP = preload("res://assets/menu/Mossgate-Camp-Clean.png")
-+const BACKDROP = preload("res://neutral.tres")
- # Camp destinations remain distinct from the pre-departure conversation.
- const CAMP_DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
-     "Town Square", "Character Profile", "Character Inventory"]
 diff --git a/godot/scripts/camp_expedition.gd b/godot/scripts/camp_expedition.gd
 index e9b3509768f60f1dc0d7d23f89a6a2d876bc646d..904fa4bf152e640a6b57db897bd4ac573f85e126 100644
 --- a/godot/scripts/camp_expedition.gd
@@ -135,81 +109,6 @@ index 6a668a30db7c94317df1f1e157f2a1cba7422e86..b647d8a98fddc151d5e6974b5db48b88
      name = caption.replace(" ", "")
      accessibility_name = caption
      text = "" if board else caption
-diff --git a/godot/scripts/character_creation.gd b/godot/scripts/character_creation.gd
-index 032cad520fac1b70c87d547eb14507b8bb2b569c..191ca689de71f7d19145d358377f4050c29daaaa 100644
---- a/godot/scripts/character_creation.gd
-+++ b/godot/scripts/character_creation.gd
-@@ -16,7 +16,7 @@ const Ornate = preload("res://scripts/ornate.gd")
- const OrnateButton = preload("res://scripts/ornate_button.gd")
- const Cinematic = preload("res://scripts/cinematic.gd")
- const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
--const BACKDROP = preload("res://assets/menu/bedside.webp")
-+const BACKDROP = preload("res://neutral.tres")
- const OPENING := "res://scenes/opening_screen.tscn"
- const CAMP := "res://scenes/camp.tscn"
- const INTRODUCTION := "MG01"
-@@ -203,6 +203,13 @@ func _build() -> void:
-     _portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-     frame.add_child(_portrait)
-     _portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-+    var missing := Label.new()
-+    missing.text = "Portrait unavailable"
-+    missing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-+    missing.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-+    missing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-+    _portrait.add_child(missing)
-+    missing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- 
-     var decor := Control.new()
-     decor.name = "HeadingRules"
-diff --git a/godot/scripts/cinematic.gd b/godot/scripts/cinematic.gd
-index e4b979a41e16c8ec4e1756343ad9b1f9231ae9d8..9dfc75573a1a39592f062ae9ced125ceda1005a0 100644
---- a/godot/scripts/cinematic.gd
-+++ b/godot/scripts/cinematic.gd
-@@ -119,24 +119,16 @@ func _on_finished() -> void:
- 
- 
- func _start() -> void:
--    if not pack.load_path(film_path):
--        _fail("missing or invalid cinematic pack")
-+    # Isolated build. Retain the production clock, pause, input guard and single exit.
-+    var timelines := {INTRO:180.0, FOUND:104.0, "res://assets/cinematics/MG09.pzpack":55.5}
-+    if not timelines.has(film_path):
-+        _fail("unknown placeholder timeline")
-         return
--    # Keep the approved pack intact. The first ridge film predates variant tags.
--    if film_path == "res://assets/cinematics/MG09.pzpack":
--        for shot in pack.shots:
--            for effect in shot.get("effects",[]):
--                if effect.type == "smoke":
--                    effect.variant = "MG09"
--    fx.flame = pack.flame
--    _show_time(0.0)
--    if pack.audio:
--        # Only a single explicitly voiceless shot may supply background sound.
--        if loop_while_waiting and (pack.shots.size() != 1 or not pack.shots[0].get("ambience_only", false)):
--            return
--        pack.audio.loop = loop_while_waiting
--        audio.stream = pack.audio
--        audio.play()
-+    pack.duration = timelines[film_path]
-+    film.hide()
-+    caption.hide()
-+    notice.text = "Cinematic placeholder · " + film_path.get_file().get_basename() + "\n" + title_label.text
-+    notice.show()
- 
- 
- func _process(delta: float) -> void:
-@@ -168,7 +160,8 @@ func _process(delta: float) -> void:
-             return
-     if loop_while_waiting:
-         elapsed = fmod(effect_time, pack.duration)
--    _show_time(elapsed)
-+    if not pack.shots.is_empty():
-+        _show_time(elapsed)
- 
- 
- func _show_time(t: float) -> void:
 diff --git a/godot/scripts/ford/presentation/ford_projection.gd b/godot/scripts/ford/presentation/ford_projection.gd
 index a36e9267fa3d7675818e4d662726e5ae7fcf44fc..831e3748fa09ea95cdae730280d102950bd913f7 100644
 --- a/godot/scripts/ford/presentation/ford_projection.gd
@@ -277,41 +176,6 @@ index 53f3338ee62f058c17a6f4f668b54ca54af02bde..ac589b5ab670df249e0b87e3451fe49b
 +    if ITEM_CELLS.has(id) and not EQUIPMENT is PlaceholderTexture2D:
          button.icon = cell(EQUIPMENT, 4, 4, ITEM_CELLS[id])
          button.add_theme_constant_override("icon_max_width", 28)
-diff --git a/godot/scripts/oak_stream_view.gd b/godot/scripts/oak_stream_view.gd
-index 966ab09d7bff177abf38b1d433886e0a53f21976..16cb540e8bf71c9735da2361618ca90883a230ef 100644
---- a/godot/scripts/oak_stream_view.gd
-+++ b/godot/scripts/oak_stream_view.gd
-@@ -29,10 +29,7 @@ func _ready() -> void:
-     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-     background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
--    var pack := Pack.new()
--    if _journey.snapshot().phase=="stream" and pack.load_path(Journey.FILM):
--        background.texture = pack.frames.get("ridge.webp")
--    background.visible = _journey.snapshot().phase == "stream"
-+    background.visible = false
-     add_child(background)
-     _voice.name = "StreamVoice"
-     add_child(_voice)
-@@ -137,13 +134,15 @@ func _render_cue(view: Dictionary) -> void:
-         var line: Dictionary = Journey.RETURN_LINES.data[view.cue] if view.cue.begins_with("F") else Journey.LINES.data[view.cue]
-         _speaker.text = "At the stream" if line.speaker == "Narration" else line.speaker
-         _text.text = line.text
--        if PORTRAITS.has(line.speaker):
-+        if PORTRAITS.has(line.speaker) and ResourceLoader.exists(PORTRAITS[line.speaker]):
-             _portrait.texture = load(PORTRAITS[line.speaker])
-             _portrait.show()
-         if view.cue != _seen:
-             _voice.stop()
--            _voice.stream = load(line.voice)
--            _voice.play()
-+            _voice.stream = null
-+            if ResourceLoader.exists(line.voice):
-+                _voice.stream = load(line.voice)
-+                _voice.play()
-             _seen = view.cue
-         if view.cue == "S02":
-             _details.text = "Dagger   ·   300 g   ·   Goes into your pack"
 diff --git a/godot/scripts/opening_screen.gd b/godot/scripts/opening_screen.gd
 index d64d78ac35f75554bf0421c4d40033e127805190..c432e7b53fce2558a6878f81a5165fe0f820358a 100644
 --- a/godot/scripts/opening_screen.gd
@@ -325,34 +189,6 @@ index d64d78ac35f75554bf0421c4d40033e127805190..c432e7b53fce2558a6878f81a5165fe0
      build.add_theme_font_override("font", Ornate.BODY_FONT)
      build.add_theme_font_size_override("font_size", 14)
      build.add_theme_color_override("font_color", Color(Ornate.CREAM, 0.6))
-diff --git a/godot/scripts/portrait_registry.gd b/godot/scripts/portrait_registry.gd
-index a99b18134b96f855c809b7df53aecb9e19ae4e58..c4225653898c0515d1ac9835654acb41061f2f99 100644
---- a/godot/scripts/portrait_registry.gd
-+++ b/godot/scripts/portrait_registry.gd
-@@ -42,7 +42,7 @@ static func label(ancestry: String, gender: String, slot: int) -> String:
- 
- 
- static func placeholder() -> Texture2D:
--    return load(str(REGISTRY.data.get("placeholder", "res://assets/portraits/pending.svg")))
-+    return preload("res://neutral.tres")
- 
- 
- # The portrait for a slot, or the neutral placeholder if its file is missing.
-diff --git a/godot/scripts/trade_screen.gd b/godot/scripts/trade_screen.gd
-index 7942aa1e73a71e19cc38f9978124235779a134ce..86e265bb9548cf8e34ec6b2a7fc4b3fafd856b8a 100644
---- a/godot/scripts/trade_screen.gd
-+++ b/godot/scripts/trade_screen.gd
-@@ -8,8 +8,8 @@ const Art = preload("res://scripts/menu_art.gd")
- const Style = preload("res://scripts/menu_theme.gd")
- const Ornate = preload("res://scripts/ornate.gd")
- const PORTRAITS := {
--    "Bera":preload("res://assets/trade/Bera.webp"),
--    "Daro":preload("res://assets/trade/Daro.webp"),
-+    "Bera":preload("res://neutral.tres"),
-+    "Daro":preload("res://neutral.tres"),
- }
- 
- var trader: String
 diff --git a/godot/tests/ford_illustrated_writer_test.gd b/godot/tests/ford_illustrated_writer_test.gd
 index 8621049cb037101a4ddf5621b1b33bb806cb42d1..32c512abf7a975efef68117b1fb42196ae32ba79 100644
 --- a/godot/tests/ford_illustrated_writer_test.gd

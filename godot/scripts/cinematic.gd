@@ -62,6 +62,13 @@ static func play(tree: SceneTree, path: String, next_scene: String, title := "",
     tree.change_scene_to_file(SCENE)
 
 
+static func select_pending_mg09_b() -> bool:
+    if _pending.get("film") != "res://assets/cinematics/MG09.pzpack":
+        return false
+    _pending["alternate_mg09"] = true
+    return true
+
+
 func _ready() -> void:
     film.add_child(fx)
     caption.add_theme_font_override("font", Ornate.BODY_FONT)
@@ -80,6 +87,7 @@ func _ready() -> void:
         return
     var request := _pending
     _pending = {}
+    alternate_mg09 = request.get("alternate_mg09",false)
     _on_advance = request.get("on_advance",Callable())
     film_path = str(request.get("film", ""))
     destination = str(request.get("destination", OPENING))
@@ -119,26 +127,51 @@ func _on_finished() -> void:
     _leave()
 
 
-func _start() -> void:
-    if not pack.load_path(film_path):
-        _fail("missing or invalid cinematic pack")
-        return
-    # Keep the approved pack intact. The first ridge film predates variant tags.
-    if film_path == "res://assets/cinematics/MG09.pzpack":
-        for shot in pack.shots:
-            for effect in shot.get("effects",[]):
-                if effect.type == "smoke":
-                    effect.variant = "MG09"
-    fx.flame = pack.flame
-    _show_time(0.0)
-    if pack.audio:
-        # Only a single explicitly voiceless shot may supply background sound.
-        if loop_while_waiting and (pack.shots.size() != 1 or not pack.shots[0].get("ambience_only", false)):
-            return
-        pack.audio.loop = loop_while_waiting
-        audio.stream = pack.audio
-        audio.play()
+# Resolve the variant against this scene's host, never a global playback flag.
+var alternate_mg09 := false
 
+func _start() -> void:
+    var folder := "res://private/film/"
+    var key := film_path.get_file().get_basename()
+    if key not in ["opening","found","MG09"]:
+        _fail("unavailable film")
+        return
+    var durations := {"opening":180.0, "found":104.0, "MG09":55.5}
+    if not FileAccess.file_exists(folder+key+".json"):
+        pack.duration = durations[key]
+        film.hide()
+        caption.hide()
+        notice.text = "Cinematic placeholder · " + key + "\n" + title_label.text
+        notice.show()
+        return
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(folder+key+".json"))
+    if not parsed is Array or parsed.is_empty():
+        _fail("invalid timeline")
+        return
+    var timeline: Array = parsed
+    film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    film.size = Vector2(1280,720)
+    for shot in timeline:
+        if key == "MG09" and alternate_mg09 and shot.has("alternate"):
+            shot.image = shot.alternate
+        var image := Image.new()
+        if image.load_jpg_from_buffer(FileAccess.get_file_as_bytes(folder+shot.image+".bin")) != OK:
+            _fail("missing approved shot")
+            return
+        pack.frames[shot.image] = ImageTexture.create_from_image(image)
+        pack.duration = shot.start + shot.duration
+    if not is_equal_approx(pack.duration, durations[key]):
+        _fail("invalid duration")
+        return
+    pack.shots = timeline
+    pack.audio = AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(folder+key+".audio"))
+    if not pack.audio or absf(pack.audio.get_length()-pack.duration)>0.25:
+        _fail("soundtrack mismatch")
+        return
+    _show_time(0.0)
+    audio.stream = pack.audio
+    audio.play()
 
 func _process(delta: float) -> void:
     _age += delta
@@ -169,7 +202,8 @@ func _process(delta: float) -> void:
             return
     if loop_while_waiting:
         elapsed = fmod(effect_time, pack.duration)
-    _show_time(elapsed)
+    if not pack.shots.is_empty():
+        _show_time(elapsed)
 
 
 func _show_time(t: float) -> void:

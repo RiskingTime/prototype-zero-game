@@ -1,13 +1,7 @@
 extends Control
 
-# Stage 19: the Road of Lanterns opening screen. The title and the four menu items are live
-# Controls over the clean background art, positioned on the 1280x800 reference canvas; the
-# project's canvas_items/keep stretch scales them with the window. New Game starts a fresh
-# session. Settings still opens the creator without wiping the session (a known shortcut
-# until a real settings menu exists). Load Game and Options stay unavailable.
-# Stage 20: New Game resets the session once, then plays Between Two Silences before the
-# creator. Settings still goes straight to the creator, with no film.
-
+# SCR-01. Only a cleared, menu-free plate with the painted title and underline
+# may be bound to Background.texture. Otherwise use the live neutral title.
 const GameState = preload("res://scripts/game_state.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const GOLD_TEXT = preload("res://shaders/gold_text.gdshader")
@@ -24,9 +18,19 @@ var _leaving := false
 
 
 func _ready() -> void:
-    _style_title($Title/TitleTop, 46)
-    _style_title($Title/TitleBottom, 103)
-    $Flourish.draw.connect(_draw_flourish)
+    var fallback: bool = $Background.texture == null
+    $Title.visible = fallback
+    $Flourish.visible = fallback
+    if fallback:
+        _style_title($Title, 84)
+        $Flourish.draw.connect(_draw_flourish)
+    else:
+        $Background.accessibility_name = $Title.text
+    for button in [new_game, settings]:
+        var other: Button = settings if button == new_game else new_game
+        button.focus_neighbor_bottom = button.get_path_to(other)
+        button.focus_neighbor_top = button.get_path_to(other)
+        button.mouse_entered.connect(button.grab_focus)
     for button in [new_game, load_game, settings, options]:
         _style_menu_item(button)
     new_game.pressed.connect(_start_game)
@@ -78,6 +82,7 @@ func _style_title(title: Label, size: int) -> void:
 
 func _style_menu_item(button: Button) -> void:
     button.look = OrnateButton.Look.MENU
+    button.alignment = HORIZONTAL_ALIGNMENT_LEFT
     button.cut = 10
     Ornate.set_font(button, Ornate.DISPLAY_FONT, 38)
     button.add_theme_color_override("font_color", Ornate.MENU_TEXT)
@@ -88,6 +93,9 @@ func _style_menu_item(button: Button) -> void:
     button.add_theme_constant_override("outline_size", 5)
     var empty := StyleBoxEmpty.new()
     var frame := Ornate.chamfer(Ornate.MENU_FILL, Ornate.GOLD, 2, 10)
+    for style in [empty, frame]:
+        style.content_margin_left = 50.0
+        style.content_margin_right = 8.0
     Ornate.set_styles(button, {"normal": empty, "hover": frame, "pressed": frame,
         "hover_pressed": frame, "focus": empty, "disabled": empty})
     # Keyboard and controller focus shows the same frame as the mouse.

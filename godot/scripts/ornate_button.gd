@@ -27,9 +27,11 @@ func _draw() -> void:
                 _outline(Rect2(Vector2.ZERO, size).grow(-4), cut - 2, Ornate.BRONZE)
                 _diamond(Vector2(16, middle), 4, Ornate.GOLD)
         Look.MENU:
-            if lit():
+            if has_focus() and not disabled:
                 _outline(Rect2(Vector2.ZERO, size).grow(-4), cut - 3, Ornate.BRONZE)
-                _diamond(Vector2(24, middle), 6, Ornate.GOLD)
+                var point := Vector2(24, middle)
+                draw_polyline(PackedVector2Array([point + Vector2(-5,-10), point + Vector2(5,0),
+                    point + Vector2(-5,10)]), Ornate.GOLD, 4.0, true)
                 _diamond(Vector2(size.x - 24, middle), 6, Ornate.GOLD)
         Look.BEGIN:
             _outline(Rect2(Vector2.ZERO, size).grow(-5), cut - 3, Ornate.BEGIN_INNER)

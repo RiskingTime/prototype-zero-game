@@ -10,7 +10,7 @@ const TownSquare = preload("res://scenes/town_square.tscn")
 const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
 const Marker = preload("res://scripts/camp_marker.gd")
 const Ornate = preload("res://scripts/ornate.gd")
-const BACKDROP = preload("res://assets/menu/Mossgate-Camp-Clean.png")
+const BACKDROP = preload("res://neutral.tres")
 # Camp destinations remain distinct from the pre-departure conversation.
 const CAMP_DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
     "Town Square", "Character Profile", "Character Inventory"]
@@ -150,6 +150,7 @@ func open_destination(destination: String) -> bool:
             return false
     _open = "Character Inventory" if destination == "Character Profile" else destination
     var missions := destination in ["Town Square", "The Bent Wren"]
+    _destination_title.get_node("CampSpeaker").hide()
     _destination_title.text = "Town Square  ·  The Bent Wren" if missions else destination
     _choose.hide()
     var character_page := destination in ["Character Profile", "Character Inventory"]
@@ -172,6 +173,7 @@ func open_destination(destination: String) -> bool:
         _destination_panel.add_child(sheet)
         _destination_panel.move_child(sheet, _back_to_camp.get_index())
         sheet.page_changed.connect(func(inventory: bool):
+            _destination_title.get_node("CampSpeaker").hide()
             _destination_title.text = "Character Inventory" if inventory else "Character Profile")
         var owner := GameState.packing.selected_owner
         if not GameState.packing.present(owner):
@@ -214,6 +216,7 @@ func _render_bridge(view: Dictionary) -> void:
     _expedition.speak("bridge",view.cue)
     _back_to_camp.visible = view.cue != "CONFIRM"
     _destination_body.show()
+    _destination_title.get_node("CampSpeaker").hide()
     _destination_title.text = "North road"
     if view.cue == "CONFIRM":
         _destination_body.text = "You’re still at Camp. No journey has begun."
@@ -221,7 +224,12 @@ func _render_bridge(view: Dictionary) -> void:
             _destination_body.text += "\nTovan’s dagger is with you."
     else:
         var line: Dictionary = Bridge.LINES.data[view.cue]
+        _destination_title.get_node("CampSpeaker").hide()
         _destination_title.text = line.speaker
+        var face := _destination_title.get_node("CampSpeaker") as TextureRect
+        if line.speaker in ["Mara","Tovan","Orra"]:
+            face.texture = Art.Portraits.actor(line.speaker)
+            face.visible = face.texture != Art.Portraits.placeholder()
         _destination_body.text = line.text
         if view.cue == "C08":
             _destination_body.text += "\n\nDagger   ·   300 g   ·   Goes into your pack"
@@ -508,6 +516,18 @@ func _build_panel() -> void:
     _surface.add_child(_destination_panel)
     _destination_title = Ornate.label(_destination_panel, "", Ornate.DISPLAY_FONT, 34, Ornate.GOLD)
     _destination_title.name = "DestinationTitle"
+    var face := TextureRect.new()
+    face.name = "CampSpeaker"
+    face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _destination_title.add_child(face)
+    face.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+    face.offset_left = -56
+    face.offset_right = 0
+    face.offset_top = -28
+    face.offset_bottom = 28
+    face.hide()
     _destination_body = Ornate.label(_destination_panel, "", Ornate.BODY_FONT, 21, Ornate.CREAM)
     _destination_body.name = "DestinationBody"
     _destination_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

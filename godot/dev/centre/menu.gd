@@ -24,7 +24,7 @@ func _button(parent: Node, button: Button, id: String, caption: String, callback
     button.custom_minimum_size.y = 52
     button.size_flags_horizontal = SIZE_EXPAND_FILL
     button.add_theme_font_override("font",Style.BODY_BOLD_FONT)
-    button.add_theme_font_size_override("font_size",21)
+    button.add_theme_font_size_override("font_size",16 if parent == _list else 21)
     for state in ["normal","hover","pressed","focus","disabled"]:
         var fill := Style.NAVY if state=="normal" else Style.NAVY_SELECTED
         if button==_start:
@@ -45,6 +45,8 @@ func _ready() -> void:
     _content.size = Vector2(1056,720)
     _content.add_theme_constant_override("separation",15)
     var revision: String = ProjectSettings.get_setting("application/config/centre_revision","unversioned")
+    if FileAccess.file_exists("res://private/revision.txt"):
+        revision = FileAccess.get_file_as_string("res://private/revision.txt").strip_edges()
     _label(_content,"PROTOTYPE ZERO    /    PRIVATE    /    STAGE " + Catalogue.STAGE + "    /    PC-" + revision.left(10),17,Style.GOLD,Style.BODY_BOLD_FONT)
     _label(_content,"Playtest Centre",48,Style.CREAM,Style.TITLE_FONT)
     var tabs := HBoxContainer.new()
@@ -61,7 +63,7 @@ func _ready() -> void:
     _instructions = _label(_content,"",20,Style.GOLD)
     _status = _label(_content,"",21,Style.CREAM)
     _status.size_flags_vertical = SIZE_EXPAND_FILL
-    _label(_content,"Neutral presentation   ·   Film, voice, sprites and environment art unverified",18,Style.GOLD)
+    _label(_content,"Private review   ·   Neutral battlefield",18,Style.GOLD)
     var nav := HBoxContainer.new()
     nav.add_theme_constant_override("separation",14)
     _content.add_child(nav)
