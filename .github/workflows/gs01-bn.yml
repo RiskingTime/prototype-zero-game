@@ -1,0 +1,27 @@
+name: Renewal neutral Windows verification
+on:
+  push:
+    branches: [gs01-bn-private-verification]
+    paths:
+      - '.github/workflows/gs01-bn.yml'
+      - '.github/gs01-bn/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'RiskingTime/prototype-zero-game' && github.run_attempt == 1
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 6
+          persist-credentials: false
+          sparse-checkout: |
+            .github/gs01-bn
+            tools/art_isolation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export and test the approved Windows fallback profiles in isolation
+        run: python -u .github/gs01-bn/native.py
