@@ -271,7 +271,7 @@ func _idle_box(u: Dictionary) -> Rect2:
 
 func actor_at(point: Vector2, ground: Vector2i) -> Vector2i:
     # Cell centres are always accessible, including under an overlapping sprite.
-    if not _illustrated or point.distance_to(_center(ground)) <= 8*_side:
+    if not _illustrated or point.distance_to(_center(ground)) <= 2*_side:
         return ground
     for i in range(_people.size()-1,-1,-1):
         var u: Dictionary = _people[i]
