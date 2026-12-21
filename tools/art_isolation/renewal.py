@@ -93,7 +93,7 @@ def add_ford_sprites(entries, folder, registry):
     entries["private/ford/roles.json"] = json.dumps(roles,sort_keys=True).encode()
 
 
-def build(profile,base,donor,out,revision,sprites=None):
+def build(profile,base,donor,out,revision,sprites=None,opening=None):
     import os
     require(re.fullmatch("[0-9a-f]{40}",revision),"game revision")
     os.environ["PZ_REVISION"]=revision
@@ -109,6 +109,13 @@ def build(profile,base,donor,out,revision,sprites=None):
         entries[name] = media[name]
     entries["private/revision.txt"] = revision.encode()
     paths = ["scripts/"+s+".gd" for s in SCRIPTS]
+    if opening:
+        require(profile=="Campaign","opening cue is campaign only")
+        recording = opening.read_bytes()
+        require(sha(recording)=="140228604e285fb00946993caa67aeddc7f4b96d761ab7589b89f8cdaa5910ee",
+                "unexpected opening recording")
+        entries["private/opening/roots.ogg.bin"] = recording
+        paths.append("scripts/atmosphere.gd")
     if sprites:
         add_ford_sprites(entries,sprites,json.loads((HERE/"bn3.json").read_text()))
         paths.append("scripts/ford/presentation/ford_view.gd")
@@ -145,4 +152,5 @@ if __name__=="__main__":
         parser.add_argument(key,type=Path)
     parser.add_argument("revision")
     parser.add_argument("--sprites",type=Path,help="private BN3 digest store")
+    parser.add_argument("--opening",type=Path,help="approved original SCR-01 Ogg loop")
     build(**vars(parser.parse_args()))

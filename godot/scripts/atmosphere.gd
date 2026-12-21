@@ -10,9 +10,41 @@ func _ready() -> void:
     get_tree().scene_changed.connect(_on_scene_changed)
     _on_scene_changed.call_deferred()
 
+# The private campaign permits this recording only during SCR-01.
+const PRIVATE_ROOTS := "res://private/opening/roots.ogg.bin"
+var _opening_loop: AudioStreamOggVorbis
+
+
+func _stop_opening() -> void:
+    stop()
+    stream = null
+
+
+func _private_opening(scene: Node) -> void:
+    if scene.scene_file_path != "res://scenes/opening_screen.tscn":
+        _stop_opening()
+        return
+    if _opening_loop == null:
+        _opening_loop = AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(PRIVATE_ROOTS))
+        if _opening_loop == null:
+            _stop_opening()
+            return
+        _opening_loop.loop = true
+        _opening_loop.loop_offset = 0.0
+    if not scene.tree_exiting.is_connected(_stop_opening):
+        scene.tree_exiting.connect(_stop_opening, CONNECT_ONE_SHOT)
+    if playing and stream == _opening_loop:
+        return
+    stream = _opening_loop
+    play()
+
+
 func _on_scene_changed() -> void:
     var scene := get_tree().current_scene
     if scene == null:
+        return
+    if FileAccess.file_exists(PRIVATE_ROOTS):
+        _private_opening(scene)
         return
     var cue: String
     match scene.scene_file_path:

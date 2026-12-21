@@ -51,7 +51,7 @@
   "godot/scenes/oak_stream.tscn": "ee7e18c5bcc1fceb2c585125af28931227534744b41069ccc437a8ea6aced0e4",
   "godot/scenes/opening_screen.tscn": "4973f8ed559349cc2dbf9054a849fd3cd5f0326fd530bebeeb0ac94b2efd3df3",
   "godot/scenes/town_square.tscn": "83b74f7a19453079a387e9c15a19f5daa58db5964c55b554ae0184492d23a6d4",
-  "godot/scripts/atmosphere.gd": "49e287bddedad10799a93b5dde1078824dc301282cde37eabaeb53515d8c3315",
+  "godot/scripts/atmosphere.gd": "1846699c4c615b61746b0a92df0b2cd3c73a637100f02bf2699bfd8914b628ae",
   "godot/scripts/battle_map.gd": "e8e5873b1e8e46e180849a516477f50ed229fe34b8764a58ffc2cd0c4fa2eadd",
   "godot/scripts/battlefield.gd": "d22f66747c4f9118e0f3e97f358d22f7e825a8b1445982ec992407c0430e08d4",
   "godot/scripts/bedroll.gd": "4647696e56fdc83561001f2d351b09f54404d295d458e1855603c6bf378cae1b",

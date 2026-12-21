@@ -35,6 +35,15 @@ func run():
     change_scene_to_file(main)
     await scene_changed
     await process_frame
+    var music = root.get_node("Atmosphere")
+    var private_cue := FileAccess.file_exists("res://private/opening/roots.ogg.bin")
+    if private_cue:
+        check(music.playing and music.stream.loop and music.stream.loop_offset==0.0,"opening loop")
+        check(music.volume_db==-10.0 and abs(music.stream.get_length()-168.0)<0.1,"approved cue")
+        var held = music.get_stream_playback()
+        music._on_scene_changed()
+        check(music.get_stream_playback()==held,"no duplicate start")
+        music.volume_db = -17.0
     var screen = current_scene
     var labels := []
     for label in screen.find_children("*","Label",true,false):
@@ -66,10 +75,16 @@ func run():
     check(screen.settings.has_focus(),"hover selection")
     await press(KEY_ENTER)
     check(current_scene and current_scene.scene_file_path.ends_with("character_creation.tscn") and State.questing_day==prior,"settings preserves state")
+    if private_cue:
+        check(not music.playing and music.stream==null,"silent on Settings")
     change_scene_to_file(main)
     await scene_changed
     await process_frame
+    if private_cue:
+        check(music.playing and music.volume_db==-17.0,"return preserves volume")
     await press(JOY_BUTTON_A,true)
+    if private_cue:
+        check(not music.playing and music.stream==null,"silent during film")
     check(current_scene and current_scene.scene_file_path.ends_with("cinematic.tscn") and State.questing_day!=prior and State.character.is_empty(),"fresh start")
     if not failures:
         print("SCR01 NAVIGATION PASSED")
