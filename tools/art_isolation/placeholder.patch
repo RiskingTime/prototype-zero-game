@@ -210,28 +210,6 @@ index e4b979a41e16c8ec4e1756343ad9b1f9231ae9d8..9dfc75573a1a39592f062ae9ced125ce
  
  
  func _show_time(t: float) -> void:
-diff --git a/godot/scripts/ford/ford_board.gd b/godot/scripts/ford/ford_board.gd
-index fe16ba79bdbe6d8481f567aef543ed9b01b7d4e3..4212a63a7a7a3ad2b67e2b51680691b8ea6b41af 100644
---- a/godot/scripts/ford/ford_board.gd
-+++ b/godot/scripts/ford/ford_board.gd
-@@ -121,15 +121,9 @@ func _aid() -> void:
- 
- func begin(data: Dictionary, receipt: Dictionary) -> bool:
-     if _illustrated:
--        var directory := OS.get_executable_path().get_base_dir()
--        if OS.has_feature("editor"):
--            directory = ProjectSettings.globalize_path("res://")
--        var plate := Iso.load_plate(directory.path_join("Ford.png"))
--        if plate == null or Battle.Config.data.grid.crossings != ["H8"]:
--            if DisplayServer.get_name() != "headless":
--                OS.alert("Keep the original Ford.png beside the executable. Extract the entire playtest ZIP again.","Ford artwork missing or invalid")
-+        if Battle.Config.data.grid.crossings != ["H8"]:
-             return false
--        _plate.texture = ImageTexture.create_from_image(plate)
-+        _plate.texture = null
-     if not is_node_ready() or not battle.deploy(data,receipt):
-         return false
-     _pump()
 diff --git a/godot/scripts/ford/presentation/ford_projection.gd b/godot/scripts/ford/presentation/ford_projection.gd
 index a36e9267fa3d7675818e4d662726e5ae7fcf44fc..831e3748fa09ea95cdae730280d102950bd913f7 100644
 --- a/godot/scripts/ford/presentation/ford_projection.gd

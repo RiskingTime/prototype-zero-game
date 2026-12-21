@@ -5,7 +5,8 @@ signal combat_event(value: Dictionary)
 signal disposition_ready(value: Dictionary)
 signal casualty_selected(id: String)
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
-var _illustrated: bool = Battle.Config.data.grid.crossings.size() == 1
+# Staging selects a renderer. The encounter alone defines legal terrain.
+var _illustrated: bool = ProjectSettings.get_setting("application/config/ford_presentation", "grid") == "projected"
 var _plate: TextureRect
 var _manual := false
 var _dragging := false
@@ -120,16 +121,6 @@ func _aid() -> void:
         _refresh()
 
 func begin(data: Dictionary, receipt: Dictionary) -> bool:
-    if _illustrated:
-        var directory := OS.get_executable_path().get_base_dir()
-        if OS.has_feature("editor"):
-            directory = ProjectSettings.globalize_path("res://")
-        var plate := Iso.load_plate(directory.path_join("Ford.png"))
-        if plate == null or Battle.Config.data.grid.crossings != ["H8"]:
-            if DisplayServer.get_name() != "headless":
-                OS.alert("Keep the original Ford.png beside the executable. Extract the entire playtest ZIP again.","Ford artwork missing or invalid")
-            return false
-        _plate.texture = ImageTexture.create_from_image(plate)
     if not is_node_ready() or not battle.deploy(data,receipt):
         return false
     _pump()

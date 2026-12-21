@@ -45,8 +45,10 @@ def stage(source,out,profile='campaign',tests=False):
         preset=root/'export_presets.cfg'
         preset.write_text(preset.read_text().replace('dev/*,tests/*','tests/*,dev/ford_direct.gd,dev/ford_one_crossing.gd'))
         # Invoke the reviewed variant function through its existing staging sentinel later.
+    # Geometry is validated separately by the pinned scenario in prepare.py.
+    presentation='projected' if profile=='developer' else 'grid'
     user='PrototypeZero-Isolated-'+profile+('-tests' if tests else '')
-    project.write_text(text.replace('[application]',f'[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="{user}"\nconfig/placeholder_profile="{profile}"'))
+    project.write_text(text.replace('[application]',f'[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="{user}"\nconfig/placeholder_profile="{profile}"\nconfig/ford_presentation="{presentation}"'))
     (out/'preimport.json').write_text(json.dumps(listfiles(root),sort_keys=True))
     return root
 if __name__=='__main__':

@@ -43,6 +43,7 @@ for mode in campaign developer; do
   ! grep -E 'SCRIPT ERROR|^ERROR:|FAILED' "$mode.log" || exit 1
   sha256sum "$mode-win"/*
 done
+python3 "$tools/windows_candidate.py" campaign-win private-check
 mkdir web
 godot --headless --path "$root/campaign/godot" --export-pack Web "$root/web/index.pck"
 test "$(ls -A web)" = index.pck
