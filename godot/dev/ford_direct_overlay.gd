@@ -6,6 +6,10 @@ signal stopped()
 
 const Fixture = preload("res://dev/ford_fixture.gd")
 const SESSION := "res://scenes/ford_session.tscn"
+var _controls := preload("res://dev/playtest_controls.gd").new()
+var _inspector := preload("res://dev/actor_inspector.gd").new()
+var _clean := false
+var _board
 var _fixture: Fixture
 var _busy := false
 var _closing := false
@@ -23,6 +27,10 @@ func _ready() -> void:
     _curtain.color = Color.BLACK
     _curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _curtain.hide()
+    add_child(_controls)
+    add_child(_inspector)
+    _controls.clean_requested.connect(_toggle_clean)
+    _controls.inspect_requested.connect(_toggle_inspection)
     add_child(_buttons)
     _restart.name = "RestartEncounter"
     _restart.text = "Restart Encounter (R)"
@@ -61,6 +69,10 @@ func restart() -> bool:
 
 
 func _queue() -> void:
+    _controls.hide()
+    _inspector.hide()
+    _clean = false
+    _board = null
     _busy = true
     _buttons.hide()
     _curtain.color = Color.BLACK
@@ -89,6 +101,9 @@ func _deploy() -> void:
         failed.emit("Ford expedition or deployment validation failed")
     else:
         tree.current_scene.child_entered_tree.connect(_on_session_child)
+        _board = tree.current_scene.board
+        _inspector.attach(_board._view)
+        _controls.show()
         _buttons.show()
         deployed.emit(_seed)
 
@@ -96,7 +111,17 @@ func _deploy() -> void:
 func _input(event: InputEvent) -> void:
     if _busy or _closing:
         get_viewport().set_input_as_handled()
-    elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R and restart():
+    elif event is InputEventKey and event.pressed and not event.echo:
+        match event.keycode:
+            KEY_R:
+                if not restart():
+                    return
+            KEY_V: _toggle_clean()
+            KEY_I: _toggle_inspection()
+            _: return
+        get_viewport().set_input_as_handled()
+    elif _clean and (event is InputEventKey or event is InputEventJoypadButton or
+            (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)):
         get_viewport().set_input_as_handled()
 
 
@@ -104,6 +129,8 @@ func _on_session_child(child: Node) -> void:
     # Keep the production result visible, but stop before withdrawal or
     # settlement. Restart and Exit remain available on the developer layer.
     if child.name == "AfterCrossing":
+        restore_scenario_presentation()
+        _controls.hide()
         child.process_mode = Node.PROCESS_MODE_DISABLED
         _curtain.color = Color.TRANSPARENT
         _curtain.show()
@@ -117,6 +144,8 @@ func _scene_changed() -> void:
 func shutdown() -> void:
     if _closing:
         return
+    _controls.hide()
+    _inspector.hide()
     _closing = true
     _buttons.hide()
     if not _busy:
@@ -140,3 +169,56 @@ func _dispose() -> void:
     _curtain.hide()
     set_process_input(false)
     stopped.emit()
+
+
+func _toggle_clean() -> void:
+    set_clean_view(not _clean)
+
+
+func set_clean_view(enabled: bool) -> void:
+    if not is_instance_valid(_board) or (enabled and (_board.dice.is_open() or _curtain.visible or _board.confirm.visible)):
+        return
+    _clean = enabled
+    _inspector.hide()
+    _controls.visible = not enabled
+    _buttons.visible = not enabled
+    _board._view.set_clean_view(enabled)
+    _board.info.visible = not enabled
+    if enabled:
+        for item in [_board.end,_board.aid_button,_board.helper,_board.leave]:
+            item.hide()
+    else:
+        _board._refresh()
+
+
+func _process(_delta: float) -> void:
+    if _clean and is_instance_valid(_board) and _board.dice.is_open():
+        set_clean_view(false)
+
+
+func _toggle_inspection() -> void:
+    if _inspector.visible:
+        clear_inspection()
+    else:
+        inspect_actor("camp.tovan")
+
+
+func inspect_actor(id: String) -> bool:
+    if _clean or not is_instance_valid(_board) or _board.dice.is_open() or _curtain.visible:
+        return false
+    _inspector.attach(_board._view)
+    return _inspector.inspect_actor(id)
+
+
+func preview_facing(direction: String) -> bool:
+    return _inspector.visible and _inspector.preview_facing(direction)
+
+
+func clear_inspection() -> void:
+    _inspector.hide()
+
+
+func restore_scenario_presentation() -> void:
+    if _clean:
+        set_clean_view(false)
+    clear_inspection()
