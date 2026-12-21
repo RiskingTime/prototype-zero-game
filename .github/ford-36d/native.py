@@ -82,6 +82,16 @@ def main():
     from stage import listfiles
     editor=engine()
     project=ROOT/'campaign'
+    # stage.py runs Git with a minimal environment. Preserve the pinned LF bytes
+    # in that exact environment, on this disposable hosted worker only.
+    require(os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted","Hosted runner required")
+    minimal={"PATH":os.environ["PATH"],"GIT_CEILING_DIRECTORIES":str(ROOT)}
+    def setting():
+        return subprocess.run(['git','config','--get','core.autocrlf'],env=minimal,capture_output=True,text=True).stdout.strip()
+    run("git","config","--global","core.autocrlf","false")
+    if setting().lower() in ("true","yes","1"):
+        run("git","config","--system","core.autocrlf","false")
+    print("Git apply core.autocrlf",setting())
     run(sys.executable,tools/'prepare.py',src,project,'--profile','campaign')
     data=(project/'godot/project.godot').read_text()
     for field in ['config/use_custom_user_dir=true','config/custom_user_dir_name="PrototypeZero-Isolated-campaign"','config/ford_presentation="grid"','run/main_scene="res://scenes/opening_screen.tscn"']:
