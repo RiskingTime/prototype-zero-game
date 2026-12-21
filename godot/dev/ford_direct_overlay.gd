@@ -118,7 +118,9 @@ func _input(event: InputEvent) -> void:
                     return
             KEY_V: _toggle_clean()
             KEY_I: _toggle_inspection()
-            _: return
+            _:
+                if not _clean:
+                    return
         get_viewport().set_input_as_handled()
     elif _clean and (event is InputEventKey or event is InputEventJoypadButton or
             (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)):
