@@ -1,8 +1,32 @@
 extends RefCounted
 
 const CATEGORIES = ["Cinematics and Dialogue", "Battlefield and Combat"]
-const STAGE = "A"
+const STAGE = "B"
 const ENTRIES = {
+    "MG09": {
+        "category":0, "title":"MG09 alone", "start":"MG09", "stop":"S01",
+        "context":"After departure  ·  Elf with Mara, Tovan and Bracken\nNo class chosen  ·  Dagger offer available  ·  Seed 0",
+        "controls":"Use the scene controls  ·  Replay to reset  ·  F10 to return",
+        "boundary":"Stop before the stream conversation (S01).",
+        "adapter":"res://dev/centre/narrative.gd",
+        "requires":["res://scenes/cinematic.tscn","res://scenes/oak_stream.tscn"]
+    },
+    "S01": {
+        "category":0, "title":"Stream alone", "start":"S01", "stop":"ENC-001",
+        "context":"After departure  ·  Elf with Mara, Tovan and Bracken\nNo class chosen  ·  Dagger offer available  ·  Seed 0",
+        "controls":"Use the scene controls  ·  Replay to reset  ·  F10 to return",
+        "boundary":"Stop before Wolves at the Ford (ENC-001).",
+        "adapter":"res://dev/centre/narrative.gd",
+        "requires":["res://scenes/cinematic.tscn","res://scenes/oak_stream.tscn"]
+    },
+    "MG09-S01": {
+        "category":0, "title":"MG09 + Stream", "start":"MG09", "stop":"ENC-001",
+        "context":"After departure  ·  Elf with Mara, Tovan and Bracken\nNo class chosen  ·  Dagger offer available  ·  Seed 0",
+        "controls":"Use the scene controls  ·  Replay to reset  ·  F10 to return",
+        "boundary":"Stop before Wolves at the Ford (ENC-001).",
+        "adapter":"res://dev/centre/narrative.gd",
+        "requires":["res://scenes/cinematic.tscn","res://scenes/oak_stream.tscn"]
+    },
     "ENC-001": {
         "category":1, "title":"Wolves at the Ford",
         "context":"Ranger with Tovan’s dagger  ·  Mara, Tovan and Bracken\nStandard campaign grid  ·  D8 and H8  ·  Seed 0",

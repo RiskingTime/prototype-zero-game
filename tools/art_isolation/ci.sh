@@ -33,12 +33,13 @@ runner="$repo/.github/scripts/run-godot-test.sh"
   bash "$runner" ford_illustrated_writer_test.gd
 )
 cd "$root"
-for probe in centre_test centre_outcome; do
+for probe in centre_test centre_outcome centre_story; do
   godot --headless --path "$root/centre-tests/godot" --script "$tools/$probe.gd" 2>&1 | tee "$probe.log"
   if grep -E 'SCRIPT ERROR|^FAIL|Parse Error' "$probe.log"; then exit 1; fi
 done
 grep -E '^CENTRE A PASSED ' centre_test.log
 grep -E '^CENTRE OUTCOME PASSED ' centre_outcome.log
+grep -E '^CENTRE STORY PASSED ' centre_story.log
 for mode in campaign developer centre; do
   mkdir "$mode-win"
   godot --headless --path "$root/$mode/godot" --export-release "Windows Desktop" "$root/$mode-win/PrototypeZero.exe"

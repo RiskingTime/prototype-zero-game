@@ -2,7 +2,7 @@ extends "res://dev/temporary_state.gd"
 
 const Contract = preload("res://scripts/ford_contract.gd")
 
-func prepare(tree: SceneTree, seed_value: int) -> Dictionary:
+func departure(seed_value: int) -> Dictionary:
     State.start_new_game()
     State.draft.ancestry = "Elf"
     State.draft.gender = "Female"
@@ -24,6 +24,14 @@ func prepare(tree: SceneTree, seed_value: int) -> Dictionary:
     if receipt.get("party") != Contract.IDS or not day.journey.stream_installed():
         return {}
 
+    return receipt
+
+
+func prepare(tree: SceneTree, seed_value: int) -> Dictionary:
+    var receipt := departure(seed_value)
+    if receipt.is_empty():
+        return {}
+    var day = State.questing_day
     # Use the normal MG09 completion callback and stream choices. Never write
     # journey phases, inventory revisions, battle state or deployment records.
     var journey = day.journey

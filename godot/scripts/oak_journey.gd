@@ -69,13 +69,19 @@ func _present() -> bool:
     return true
 
 
-func travel(tree: SceneTree) -> void:
+func begin_journey() -> bool:
     var active := _active()
-    if active.is_empty():
+    if active.is_empty() or _phase != "":
+        return false
+    _expedition = active.expedition_id
+    _phase = "MG09"
+    return true
+
+
+func travel(tree: SceneTree) -> void:
+    if _active().is_empty():
         return
-    if _phase == "":
-        _expedition = active.expedition_id
-        _phase = "MG09"
+    if begin_journey():
         var film = load("res://scripts/cinematic.gd")
         film.play(tree,FILM,STREAM,"Smoke Beyond the Stream",arrive.bind(_expedition))
     elif _phase in ["stream","encounter_ready"]:

@@ -51,7 +51,7 @@ func run():
     check(home._tabs.size()==2 and home.selected=="ENC-001","two categories")
     check(home._content.size.y<=size_guard(),"menu fits")
     home._tabs[0].pressed.emit()
-    check(not home._start.visible,"unfinished entry is unavailable")
+    check(home._start.visible and home._list.get_child_count()==3,"three narrative entries")
     home._tabs[1].pressed.emit()
     check(not home.session.start(home,"bad") and home._status.text.contains("Unknown"),"invalid entry")
     restored()

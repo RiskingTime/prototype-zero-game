@@ -159,6 +159,9 @@ func _render_cue(view: Dictionary) -> void:
     _details.visible = _details.text != ""
 
 
+var handoff := Callable()
+
+
 func _answer(token: String, action: String) -> void:
     var next := _journey.resolve(token,action)
     if next.get("cue") == "CAMP":
@@ -166,7 +169,10 @@ func _answer(token: String, action: String) -> void:
         return
     if next.get("cue") == "ENC-001" and not _journey.encounter_request().is_empty():
         _voice.stop()
-        get_tree().change_scene_to_file("res://scenes/ford_session.tscn")
+        var destination := "res://scenes/ford_session.tscn"
+        if handoff.is_valid() and handoff.call(destination):
+            return
+        get_tree().change_scene_to_file(destination)
         return
     if not next.is_empty() or _journey.preview().is_empty():
         _render()

@@ -22,6 +22,7 @@ const STALL_LIMIT := 4.0
 const Pack = preload("res://scripts/cinematic_pack.gd")
 
 signal advance(target: String)
+var handoff := Callable()
 
 @export var loop_while_waiting := false
 @export var pack_path := ""
@@ -284,6 +285,8 @@ func _go() -> void:
             destination = OPENING
         _on_advance = Callable()
     _notify_host()
+    if handoff.is_valid() and handoff.call(destination):
+        return
     tree.change_scene_to_file.call_deferred(destination)
 
 
