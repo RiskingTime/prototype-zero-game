@@ -30,7 +30,7 @@ def prepare(source,dest,profile,tests):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('source',type=Path);p.add_argument('destination',type=Path)
-    p.add_argument('--profile',choices=['campaign','developer'],required=True)
+    p.add_argument('--profile',choices=['campaign','developer','centre'],required=True)
     p.add_argument('--tests',action='store_true')
     a=p.parse_args()
     print(prepare(a.source,a.destination.absolute(),a.profile,a.tests))

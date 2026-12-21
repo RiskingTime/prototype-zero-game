@@ -13,7 +13,8 @@ def allowed(profile):
     names=set(['project.binary','.godot/uid_cache.bin','.godot/global_script_class_cache.cfg','.godot/extension_list.cfg'])
     for item in json.loads((HERE/'staged.json').read_text()):
         name=item.removeprefix('godot/')
-        if name.startswith(('tests/','dev/')) and (profile!='developer' or not name.startswith('dev/')):continue
+        if name.startswith(('tests/','dev/')) and (profile=='campaign' or not name.startswith('dev/')):continue
+        if name.startswith('dev/centre/') and profile!='centre':continue
         if name in ('project.godot','export_presets.cfg','dev/ford_direct.gd','dev/ford_one_crossing.gd'):continue
         if name.endswith(('.ttf','.woff2')):
             names.add(name+'.import')
@@ -72,7 +73,7 @@ def inspect(data,profile):
     require(targets<=entries.keys(),'missing remap target')
     require(entries.keys()-known<=targets,'orphan imports')
     require('project.binary' in entries,'missing project settings')
-    main='dev/private_playtest.tscn' if profile=='developer' else 'scenes/opening_screen.tscn'
+    main='dev/centre/menu.tscn' if profile=='centre' else 'dev/private_playtest.tscn' if profile=='developer' else 'scenes/opening_screen.tscn'
     for item in (main,'scenes/ford_session.tscn','data/ford/enc_001.json'):
         require(item in entries or item+'.remap' in entries,'missing '+item)
     end=base
@@ -87,8 +88,8 @@ def audit(data,profile):
     entries=inspect(data,profile)
     expected={'campaign':'9ed5999b55c29ce2a816d6f1450c6924b5029e26f85034fb030c0a2c356f2f55',
               'developer':'649e7b0892bc967b2e7eaf2ec6d98a5c05b42a9532c2712bfbed8f17d4c83ed6'}
-    require(entries.get("data/ford/enc_001.json")==expected[profile],"wrong crossing configuration")
-    main=b'dev/private_playtest.tscn' if profile=='developer' else b'scenes/opening_screen.tscn'
+    require(entries.get("data/ford/enc_001.json")==expected['campaign' if profile=='centre' else profile],"wrong crossing configuration")
+    main=b'dev/centre/menu.tscn' if profile=='centre' else b'dev/private_playtest.tscn' if profile=='developer' else b'scenes/opening_screen.tscn'
     offset=struct.unpack_from('<Q',data,32)[0]
     settings=data[0:offset]
     require(main in settings and ('PrototypeZero-Isolated-'+profile).encode() in settings,'profile missing')
@@ -125,7 +126,7 @@ def verify_bundle(folder,profile,approved):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('path',type=Path)
-    p.add_argument('--profile',choices=['campaign','developer'],required=True)
+    p.add_argument('--profile',choices=['campaign','developer','centre'],required=True)
     p.add_argument('--reviewed',type=Path)
     a=p.parse_args()
     if a.reviewed:

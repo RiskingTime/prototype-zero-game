@@ -10,7 +10,7 @@ export PYTHONDONTWRITEBYTECODE=1
 export XDG_CACHE_HOME="$root/cache" XDG_CONFIG_HOME="$root/config"
 godot --version | grep -E '^4\.7\.2\.'
 PINNED_SOURCE="$repo" python3 "$tools/test_isolation.py"
-for mode in campaign developer; do
+for mode in campaign developer centre; do
   python3 "$tools/prepare.py" "$repo" "$root/$mode-tests" --profile "$mode" --tests
   python3 "$tools/prepare.py" "$repo" "$root/$mode" --profile "$mode"
 done
@@ -33,7 +33,13 @@ runner="$repo/.github/scripts/run-godot-test.sh"
   bash "$runner" ford_illustrated_writer_test.gd
 )
 cd "$root"
-for mode in campaign developer; do
+for probe in centre_test centre_outcome; do
+  godot --headless --path "$root/centre-tests/godot" --script "$tools/$probe.gd" 2>&1 | tee "$probe.log"
+  if grep -E 'SCRIPT ERROR|^FAIL|Parse Error' "$probe.log"; then exit 1; fi
+done
+grep -E '^CENTRE A PASSED ' centre_test.log
+grep -E '^CENTRE OUTCOME PASSED ' centre_outcome.log
+for mode in campaign developer centre; do
   mkdir "$mode-win"
   godot --headless --path "$root/$mode/godot" --export-release "Windows Desktop" "$root/$mode-win/PrototypeZero.exe"
   test -s "$mode-win/PrototypeZero.exe"
