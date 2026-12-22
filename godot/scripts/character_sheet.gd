@@ -917,7 +917,10 @@ func _profile_v3c() -> void:
         var hero:Dictionary=battle.entry.get("character",{}) if ford_inspection else State.character
         portrait=Art.Portraits.texture(str(hero.get("ancestry","")),str(hero.get("gender","")),int(hero.get("hair_slot",0)))
     if portrait!=null: _picture("Portrait",portrait,54,84,90,90)
-    _label(_name(),151,83,207,35,25,GOLD,true)
+    var identity := _label(_name(),151,83,207,35,25,GOLD,true)
+    identity.name = "MemberName"
+    identity.tooltip_text = _name()
+    identity.mouse_filter = Control.MOUSE_FILTER_STOP
     _label("Battlefield · Read only" if ford_inspection else protagonist_identity(),151,120,207,40,14,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     var record=_inspection_record if ford_inspection else State.roster.member(member)
     var hp="—"

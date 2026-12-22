@@ -554,6 +554,7 @@ func _choice_button(key: String, text: String, node: Dictionary) -> Button:
     button.add_theme_color_override("font_focus_color",Color("#ffe39f"))
     var marker=Label.new()
     marker.text="♦"
+    marker.add_theme_font_override("font", Ornate.BODY_FONT)
     marker.add_theme_font_size_override("font_size",12)
     marker.add_theme_color_override("font_color",Color("#ffe39f"))
     marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -975,7 +976,11 @@ func _add_figure(row: HBoxContainer, id: String, nameplate: String, art: Texture
     plate.custom_minimum_size = Vector2(0, CAPTION_HEIGHT)
     plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(plate)
-    var caption := _text_label(plate, nameplate, Ornate.DISPLAY_FONT, 22, CAPTION)
+    # Keep the approved display face; use the bundled body face for its missing diamond.
+    var caption_font := FontVariation.new()
+    caption_font.base_font = Ornate.DISPLAY_FONT
+    caption_font.fallbacks = [Ornate.BODY_FONT]
+    var caption := _text_label(plate, nameplate, caption_font, 22, CAPTION)
     caption.name = "Name_" + id
     caption.autowrap_mode = TextServer.AUTOWRAP_OFF
     caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

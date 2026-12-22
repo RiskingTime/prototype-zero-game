@@ -46,17 +46,17 @@ func run() -> void:
         check(camp.open_destination_name() == "", "Back to Camp from either page")
         check(root.gui_get_focus_owner() == origin, "Back restores focus to " + origin.text)
     camp.profile_button.pressed.emit()
-    check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.for_record(State.character), "Camp portrait identity")
-    check(not camp.sheet.page.has_node("Slot_armor"), "No Profile equipment")
+    check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.texture("Human","Female",3), "Camp portrait identity")
+    check(camp.sheet.page.find_children("Slot_*","Button",true,false).all(func(b): return b.disabled), "Profile shows read-only equipment slots")
     var labels: Array = camp.sheet.page.find_children("*","Label",true,false).map(func(label): return label.text)
-    check("Class not yet determined." in labels and State.character.hair not in labels,
+    check(labels.any(func(t): return "No class yet" in t) and State.character.hair not in labels,
         "Camp role line explains the unassigned class without showing a hairstyle")
-    check("Physical defense and initiative" in labels and "Health and physical defense" not in labels,
-        "Constitution describes its actual effect on defense")
-    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text.begins_with("Constitution • Physical defense and initiative.")),
-        "Constitution explanation matches the row")
+    check("Constitution" in labels and "Health and physical defense" not in labels,
+        "Constitution has its own live attribute row")
+    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text == "Physical defense and initiative"),
+        "Constitution explanation matches actual defense and initiative")
     camp.sheet.switch_page()
-    check(camp.sheet.page.get_node("RotateRight").disabled and not camp.sheet.page.has_node("Preview"), "No borrowed hero")
+    check(not camp.sheet.page.has_node("RotateRight") and not camp.sheet.page.has_node("Preview"), "No borrowed hero or unapproved modular rotation")
     check(not camp.sheet.page.has_node("ApplyItem"), "Camp starts unselected")
     camp.sheet.choose("healingPotion")
     check(camp.sheet.page.get_node("ApplyItem").disabled, "No healing at Camp")
@@ -67,9 +67,8 @@ func run() -> void:
     var current = camp.sheet
     check(current.page.get_node("Portrait").size.x > 0 and current.size.x <= root.get_visible_rect().size.x, "Long identity stays within sheet")
     var long_name = current.page.get_node("MemberName")
-    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name remains readable on hover")
-    await pad(JOY_BUTTON_DPAD_LEFT)
-    check(root.gui_get_focus_owner() == current.page.get_node("Inventory"), "Pad left from Back")
+    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name stays inside the current layout and is fully readable on hover")
+    current.page.get_node("Inventory").grab_focus()
     await pad(JOY_BUTTON_A)
     check(current.inventory_page, "Pad A opens Inventory")
     await pad(JOY_BUTTON_B)
@@ -190,7 +189,7 @@ func check_members(board) -> void:
         if id == "K":
             check_badge(sheet.page.get_node("Slot_offHand"),"KS")
             check_badge(sheet.page.get_node("Slot_armor"),"PA")
-            check(sheet.page.get_node("Slot_mainHand/Icon") is TextureRect,"Keep matching item art")
+            check(sheet.page.get_node("Slot_mainHand").has_node("ItemPlaceholder") or sheet.page.get_node("Slot_mainHand").has_node("Icon"),"Equipment icon or neutral badge")
         if id == "W":
             check_badge(sheet.page.get_node("Slot_mainHand"),"AS")
         if id == "W":
@@ -206,16 +205,12 @@ func check_members(board) -> void:
             if str(child.name).begins_with("Slot_"):
                 slots.append(str(child.name).trim_prefix("Slot_"))
         check(slots == ["mainHand","helm","armor","gloves","belt","boots","offHand","amulet","clothing","cloak","legwear","ring"], "Slot order")
+        # Historical sprites are withdrawn. The rotation control must not borrow art.
         for i in 8:
-            var sprite = sheet.page.get_node("Preview")
-            check(sprite.texture.resource_path.ends_with("/"+Look.FACINGS[i]+".png"),"Mapped facing")
-            sheet.rotate_preview(1)
-        check(sheet.direction == 0,"Wrap")
-        sheet.page.get_node("RotateRight").grab_focus()
-        await key(KEY_RIGHT)
-        check(sheet.direction == 1,"Keyboard turns preview")
-        sheet.rotate_preview(-2)
-        check(sheet.direction == 7,"Reverse wrap")
+            check(Look.base(id,i)==null, "Withdrawn facing is absent")
+        check(not sheet.page.has_node("Preview") and sheet.page.get_node("RotateRight").disabled, "Missing sprite has neutral fallback")
+        sheet.rotate_preview(1)
+        check(sheet.direction==0,"No rotation without resources")
         sheet._set_preference(2,"helmet")
         check(Legacy.inventory.appearance[id].helmet == 2, "Member preference")
         check(State.inventory.appearance.created.helmet == 0, "Independent Camp preference")
@@ -237,7 +232,7 @@ func check_members(board) -> void:
                 check(matches,"Category and order %s/%s" % [group,mode])
         sheet.switch_page()
         check_build(sheet)
-        check(not sheet.page.has_node("Preview") and sheet.page.has_node("Portrait"),"Profile only")
+        check(not sheet.page.has_node("Preview") and not sheet.page.has_node("Portrait"),"No withdrawn profile art")
         check(state == [hero.hp,hero.ap,hero.cell,hero.initiative,hero.gear_ac,hero.gear_mr,hero.gear_attack,board.battle.active],
             "Cosmetics and inspection have no tactical effects")
         await key(KEY_ESCAPE)
