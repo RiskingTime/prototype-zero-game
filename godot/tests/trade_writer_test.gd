@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 const State = preload("res://scripts/game_state.gd")
 const Market = preload("res://scripts/trade.gd")
 const Camp = preload("res://scenes/camp.tscn")
@@ -24,7 +26,7 @@ func denied(id: String, buy: Dictionary, sell: Dictionary) -> void:
 
 
 func run() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     var market := State.market
     var bags: Dictionary = State.inventory.bags
     var bera: Dictionary = market.traders.Bera
@@ -73,7 +75,10 @@ func run() -> void:
         "repurchase sold stock")
     check(market.gold + bera.gold == 130 and State.inventory.equipment == worn, "gold conserved, gear untouched")
     State.start_new_game()
-    check(first == [State.market.gold,State.market.traders,State.inventory.bags], "new game resets market")
+    check(State.market.gold == 0 and State.market.traders == first[1] and State.inventory.bags.is_empty(),
+        "New Game restores traders and clears party holdings")
+    Supplies.trade_session()
+    check(first == [State.market.gold,State.market.traders,State.inventory.bags], "stocked fixture is repeatable")
     var camp := Camp.instantiate()
     root.add_child(camp)
     for destination in Market.CAMP:

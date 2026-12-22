@@ -63,7 +63,7 @@ func run() -> void:
 
 # Regression (Stage 16): on the fixed Mossgate camera, a result over the Archer on its
 # starting tile overlaps the turn-order panel. Captions must draw above every encounter
-# panel they overlap, while the character sheet and the roll dialog still cover them.
+# panel they overlap, while the character sheet still covers them; the retired combat roll dialog must not appear.
 func check_mossgate_archer() -> void:
     var scene = load("res://scenes/encounter.tscn").instantiate()
     scene.auto_enemy = false
@@ -103,6 +103,7 @@ func check_mossgate_archer() -> void:
         and scene.sheet_panel.get_index() > scene._feedback.get_index(),
         "Character sheet still draws above captions")
     scene.close_character()
-    check(scene.roll_dialog().layer > hud.layer, "Roll dialog layer still draws above captions")
+    check(not scene.is_roll_dialog_open() and scene.roll_dialog() == null, "No retired resolution modal overlays the battlefield")
+    check(scene._resolution_history.size() == 1 and not scene._resolution_history[0].is_empty(), "Detailed resolution remains in the combat log")
     root.remove_child(scene)
     scene.free()

@@ -1,0 +1,186 @@
+diff --git a/godot/dev/private_playtest.gd b/godot/dev/private_playtest.gd
+index 29afdff8b5b8e4d3ccc898379336ee8f2e9aa991..8b4ec1e6b1108b2e649dff13d08f03341bd400a5 100644
+--- a/godot/dev/private_playtest.gd
++++ b/godot/dev/private_playtest.gd
+@@ -11,21 +11,11 @@ func _start() -> void:
+     var tree := get_tree()
+     if tree.current_scene != self:
+         return
+-    # Illustrated packages declare a mandatory, byte-exact sidecar.
+-    # Reject broken extractions before a disposable expedition is created.
+-    var digest := str(ProjectSettings.get_setting("application/config/ford_artwork_sha256",""))
+-    if not digest.is_empty():
+-        var directory := OS.get_executable_path().get_base_dir()
+-        if OS.has_feature("editor"):
+-            directory = ProjectSettings.globalize_path("res://")
+-        var path := directory.path_join("Ford.png")
+-        if not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != digest:
+-            var message := "Keep the original Ford.png beside the executable. Extract the entire playtest ZIP again."
+-            if DisplayServer.get_name() != "headless":
+-                OS.alert(message,"Ford artwork missing or invalid")
+-            printerr(message)
+-            tree.quit(1)
+-            return
++    # Reject obsolete sidecar configuration before a temporary expedition can start.
++    if not str(ProjectSettings.get_setting("application/config/ford_artwork_sha256","")).is_empty():
++        printerr("External artwork is disabled in placeholder builds")
++        tree.quit(1)
++        return
+     var controller := Controller.new()
+     controller.name = "FordDirect"
+     tree.root.add_child(controller)
+diff --git a/godot/export_presets.cfg b/godot/export_presets.cfg
+index a1a5c4fa1fb01aede220aef388a15c28c1906fb8..a82d0b6dbd0a4abe206955ad3383fc6cc57d3a76 100644
+--- a/godot/export_presets.cfg
++++ b/godot/export_presets.cfg
+@@ -7,8 +7,8 @@ advanced_options=false
+ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+-include_filter="*.pzpack"
+-exclude_filter="*.ogv,dev/*,tests/ford_direct*"
++include_filter="assets/fonts/*-OFL.txt"
++exclude_filter="*.ogv,*.pzpack,*.png*,*.webp*,*.svg*,*.ogg*,dev/*,tests/*"
+ export_path=""
+ encryption_include_filters=""
+ encryption_exclude_filters=""
+@@ -37,8 +37,8 @@ name="Web"
+ platform="Web"
+ runnable=true
+ export_filter="all_resources"
+-include_filter="*.pzpack"
+-exclude_filter="*.ogv,dev/*,tests/ford_direct*"
++include_filter="assets/fonts/*-OFL.txt"
++exclude_filter="*.ogv,*.pzpack,*.png*,*.webp*,*.svg*,*.ogg*,dev/*,tests/*"
+ export_path=""
+ 
+ [preset.1.options]
+diff --git a/godot/neutral.tres b/godot/neutral.tres
+new file mode 100644
+index 0000000000000000000000000000000000000000..af06d635b86f53194b45f994f744e7d16d401198
+--- /dev/null
++++ b/godot/neutral.tres
+@@ -0,0 +1,4 @@
++[gd_resource type="PlaceholderTexture2D" format=3]
++
++[resource]
++size = Vector2(1280, 800)
+diff --git a/godot/scripts/atmosphere.gd b/godot/scripts/atmosphere.gd
+index 196d772983129dad580b96c143c525bb7270cdae..38b2a12eb169932d462ee9f3d3251924dea49e67 100644
+--- a/godot/scripts/atmosphere.gd
++++ b/godot/scripts/atmosphere.gd
+@@ -26,6 +26,10 @@ func _on_scene_changed() -> void:
+             cue = ASH
+         _:
+             cue = LAST_WATCH
++    if not ResourceLoader.exists(cue):
++        stop()
++        stream = null
++        return
+     if playing and stream.resource_path == cue:
+         return
+     stream = load(cue) as AudioStreamOggVorbis
+diff --git a/godot/scripts/camp_marker.gd b/godot/scripts/camp_marker.gd
+index 6a668a30db7c94317df1f1e157f2a1cba7422e86..b647d8a98fddc151d5e6974b5db48b882815a049 100644
+--- a/godot/scripts/camp_marker.gd
++++ b/godot/scripts/camp_marker.gd
+@@ -7,7 +7,10 @@ var board := false
+ 
+ 
+ func configure(caption: String, centre: Vector2, point: Vector2, area: Rect2) -> void:
+-    board = caption == "Town Square"
++    board = false # Plain layout needs a visible text button for every destination.
++    if caption == "Town Square":
++        centre = area.get_center()
++        point = centre
+     name = caption.replace(" ", "")
+     accessibility_name = caption
+     text = "" if board else caption
+diff --git a/godot/scripts/ford/presentation/ford_projection.gd b/godot/scripts/ford/presentation/ford_projection.gd
+index a36e9267fa3d7675818e4d662726e5ae7fcf44fc..831e3748fa09ea95cdae730280d102950bd913f7 100644
+--- a/godot/scripts/ford/presentation/ford_projection.gd
++++ b/godot/scripts/ford/presentation/ford_projection.gd
+@@ -23,21 +23,6 @@ static func artwork_bounds() -> Rect2:
+     return Rect2(center(Vector2i(7,7))-STONE*SCALE,ART_SIZE*SCALE)
+ 
+ 
+-static func load_plate(path: String) -> Image:
+-    if not FileAccess.file_exists(path):
+-        return null
+-    var bytes := FileAccess.get_file_as_bytes(path)
+-    var digest := HashingContext.new()
+-    digest.start(HashingContext.HASH_SHA256)
+-    digest.update(bytes)
+-    if digest.finish().hex_encode() != ART_DIGEST:
+-        return null
+-    var plate := Image.new()
+-    if plate.load_png_from_buffer(bytes) != OK or Vector2(plate.get_size()) != ART_SIZE:
+-        return null
+-    return plate
+-
+-
+ static func clamp_origin(value: Vector2, viewport: Vector2, zoom: float) -> Vector2:
+     var bounds := artwork_bounds()
+     return value.clamp(viewport-bounds.end*zoom,-bounds.position*zoom)
+diff --git a/godot/scripts/menu_art.gd b/godot/scripts/menu_art.gd
+index 53f3338ee62f058c17a6f4f668b54ca54af02bde..ac589b5ab670df249e0b87e3451fe49b27e7aae6 100644
+--- a/godot/scripts/menu_art.gd
++++ b/godot/scripts/menu_art.gd
+@@ -1,8 +1,8 @@
+ extends RefCounted
+ 
+ const Portraits = preload("res://scripts/portrait_registry.gd")
+-const CAMP = preload("res://assets/menu/camp.webp")
+-const EQUIPMENT = preload("res://assets/menu/equipment.webp")
++const CAMP = preload("res://neutral.tres")
++const EQUIPMENT = preload("res://neutral.tres")
+ const ITEM_CELLS := {
+     "longsword":0, "shortsword":0, "greatsword":0, "warhammer":1,
+     "shortbow":2, "longbow":2, "crossbow":3, "dagger":4, "holyStaff":5,
+@@ -35,6 +35,6 @@ static func picture(parent: Control, art: Texture2D, minimum := Vector2.ZERO) ->
+     return view
+ 
+ static func item_button(button: Button, id: String) -> void:
+-    if ITEM_CELLS.has(id):
++    if ITEM_CELLS.has(id) and not EQUIPMENT is PlaceholderTexture2D:
+         button.icon = cell(EQUIPMENT, 4, 4, ITEM_CELLS[id])
+         button.add_theme_constant_override("icon_max_width", 28)
+diff --git a/godot/scripts/opening_screen.gd b/godot/scripts/opening_screen.gd
+index d64d78ac35f75554bf0421c4d40033e127805190..c432e7b53fce2558a6878f81a5165fe0f820358a 100644
+--- a/godot/scripts/opening_screen.gd
++++ b/godot/scripts/opening_screen.gd
+@@ -32,7 +32,7 @@ func _ready() -> void:
+     new_game.pressed.connect(_start_game)
+     settings.pressed.connect(_open_character_creation)
+     var build: Label = $BuildLabel
+-    build.text = GameState.build_label_text()
++    build.text = GameState.build_label_text() + " · Placeholder build"
+     build.add_theme_font_override("font", Ornate.BODY_FONT)
+     build.add_theme_font_size_override("font_size", 14)
+     build.add_theme_color_override("font_color", Color(Ornate.CREAM, 0.6))
+diff --git a/godot/tests/ford_illustrated_writer_test.gd b/godot/tests/ford_illustrated_writer_test.gd
+index 8621049cb037101a4ddf5621b1b33bb806cb42d1..32c512abf7a975efef68117b1fb42196ae32ba79 100644
+--- a/godot/tests/ford_illustrated_writer_test.gd
++++ b/godot/tests/ford_illustrated_writer_test.gd
+@@ -74,7 +74,7 @@ func staged(scenario: int) -> void:
+     await controller.deployed
+     var b = current_scene.board
+     var battle = b.battle
+-    check(b._plate.texture.get_size() == Iso.ART_SIZE,"actual source size")
++    check(b._plate.texture == null and b._view._illustrated,"neutral H8 projection")
+     check(b.info.text.contains("H8") and not b.info.text.contains("D8"),"HUD")
+     if scenario == 4:
+         await interaction(b)
+diff --git a/godot/tests/ford_preview_writer_test.gd b/godot/tests/ford_preview_writer_test.gd
+index 0b4ef00b1db4c6d0c7e81f9133c71caf5d5aa7ae..7dcff8f98962181f9eaca8294653587aa5bc3d0d 100644
+--- a/godot/tests/ford_preview_writer_test.gd
++++ b/godot/tests/ford_preview_writer_test.gd
+@@ -30,7 +30,7 @@ func run() -> void:
+         check(code == (0 if mode == "normal" else 1),mode+" exit code")
+         check(log.count("Ford disposed")== (0 if mode=="artwork" else 1) and not log.contains("SCRIPT ERROR"),mode+" disposal count")
+         var expected := {"normal":"Exit clicked","refusal":"Ford launch refused","deployment":"Ford expedition or deployment validation failed",
+-            "artwork":"Keep the original Ford.png"}
++            "artwork":"External artwork is disabled"}
+         check(log.contains(expected[mode]),mode+" expected path")
+         if errors:
+             printerr(log)

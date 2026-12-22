@@ -10,7 +10,7 @@ In the existing dialogue screen, narrate in italics “You take the dagger. Its 
 
 Wolves at the Ford is the next new battlefield test, before the fallen oak. The player controls the protagonist, Mara, Tovan and Bracken on their individual turns. AI controls three wolves. Each living participant rolls 1d10 + raw CON + gear each round, highest first with stable roster ties. Casting requires possession of the appropriate spell scroll in addition to applicable preparation and eligibility requirements. Class selection alone grants no spell availability. Nobody here has scrolls, so neither side may cast, including magical healing. Do not change scroll consumption or preparation capacity through this design amendment. After victory, continue toward the fallen oak; the brass tally is discovered only later.
 
-This is a future runtime milestone. Stage 26 supplies offline CG-0 authoring infrastructure, the approved class catalogue, initiative and INT/WIS casting reconciliation, and documentation only for this future route. No runtime route, wolves, class-selection state, companion-control changes, scroll ownership implementation, animations or assets are included. Keep existing spell fixtures, Mossgate Road and Causeway coverage, the Causeway stability investigation and the approved presentation dependencies. No new stage number or implementation authorization follows from this decision.
+Stage 26 scope only · This is a future runtime milestone. Stage 26 supplies offline CG-0 authoring infrastructure, the approved class catalogue, initiative and INT/WIS casting reconciliation, and documentation only for this future route. No runtime route, wolves, class-selection state, companion-control changes, scroll ownership implementation, animations or assets are included. Keep existing spell fixtures, isolated map coverage, closed Stage 28 evidence and the approved presentation dependencies. No new stage number or implementation authorization follows from this decision.
 
 The approved Stage 26 rules use raw Constitution for initiative. Roll once per living actor each round. Gear affects future rolls only. Re-establish seeded expectations after the class and casting corrections. The ford has no casting opportunities. Keep existing spell-enabled fixtures for Wizard INT, Cleric WIS and spell presentation coverage.
 
@@ -151,8 +151,8 @@ Phase IDs are planning labels, not official stage numbers. Each phase may contai
 | Phase | Depends on | Deliverable and acceptance gate |
 |---|---|---|
 | 0 Planning | Existing slice, art, governance | Reconciled plan, spec, procedures, registers, test matrix; exact-head docs review |
-| Causeway stability (separate stage) | 0, Stage 26 reviewed and merged | Reproduce or characterize intermittent failure, correct root cause, repeatable passes on both existing maps, full regression suite and CI; no suppressed assertions |
-| A Foundation | 0, verified Causeway stability | Director, snapshot, static-sprite path tween, player/AI continuation; seeded parity and no stalls |
+| Stage 28 stability (closed) | 0, Stage 26 reviewed and merged | Preserve repeatability evidence and both regression maps. Keep all assertions. |
+| A Foundation | 0, completed Stage 28 | Director, snapshot, static-sprite path tween, player/AI continuation; seeded parity and no stalls |
 | B Character animation | A, approved refs | One direction then approved eight-direction idle/walk study; cross-state art approval, second compatible character proof |
 | Tactical restoration and loadout/consumables (separate stages) | A | Restore approved weighted movement, cover/LOS, opportunity attacks and Disengage; separately enforce outside-combat equip/prepare and valid 1-AP healing potion. Each requires separate authorization and review. |
 | C Physical combat | A, B, verified tactical restoration; loadout/consumables before dependent item/healing effects | Swing/defense/miss/recoil/defeat, roll synchronization; second compatible weapon/unit |
@@ -162,7 +162,7 @@ Phase IDs are planning labels, not official stage numbers. Each phase may contai
 | G Living environments/characters | A/B, F, narrative data | Idle environmental activity, gestures, barks/exchanges; personality, fact/relationship gating, repetition controls, second encounter |
 | H Integration | A–G accepted or explicit exceptions | Both encounters, representative roster, accessibility/speed, Windows and Web, exact-head review, measured performance and art approval |
 
-After the separately approved Causeway stability stage, Phase A first presentation implementation proposal: smooth movement with existing sprites only. No new artwork, magic, rules, final audio or dialogue. Require explicit writer/reviewer, stage number, base and scope approval. Initially prove seven reusable animation families with the existing combatants: idle, movement, melee attack, ranged attack, spellcasting, receiving damage and defeat. Experiment BA-01 begins with one walking direction from approved 09C.2; separate budget and final approval required. Track hypothesis, reference IDs, exact source prompts/settings, budget/actual spend, asset hashes, candidates, runtime evidence, decision and next test. Register planned vs generated vs approved assets distinctly.
+Historical Phase A scope — smooth movement with existing sprites only. No new artwork, magic, rules, final audio or dialogue. Require explicit writer/reviewer, stage number, base and scope approval. Initially prove seven reusable animation families with the existing combatants: idle, movement, melee attack, ranged attack, spellcasting, receiving damage and defeat. Experiment BA-01 begins with one walking direction from approved 09C.2; separate budget and final approval required. Track hypothesis, reference IDs, exact source prompts/settings, budget/actual spend, asset hashes, candidates, runtime evidence, decision and next test. Register planned vs generated vs approved assets distinctly.
 
 ## 8. Acceptance and evidence
 
@@ -171,3 +171,51 @@ Use [combat presentation visual and playtest checklist](godot/tests/combat_prese
 ## 9. Governance and ownership
 
 AGENTS.md is canonical and unchanged. One approved stage, writer and independent reviewer; review exact full SHA, re-review after any push, merge/promotion/release only with explicit authorization. Source and implemented interfaces live in GitHub; originals, plans, registers, experiment and playtest evidence in project Drive. Linked sources by title: Project Pipeline; Art Direction and Visual Style; Art Asset Register; Content Production Procedure Manual; Character and Story Continuity Register; Game States and Transitions; Narrative Sequence Architecture; Playtest & Feedback Log. Do not publish private asset links or personal information in public repository. Update milestone after each accepted stage with scope/dependency, base/head/parent, PR/CI, actual checks, caveats, budgets, evidence, continuity findings, approvals and deferred work. Frozen browser files remain untouched.
+
+## Stage 29 Phase A | Shared movement playback
+
+Regression fixtures only — Road and Causeway share the scene-owned MovementPresenter. The only movement
+debit is EncounterRules.move. It finds the same shortest path used for the
+preview before changing the actor's cell, uses the existing AP tariff and
+publishes a snapshot after payment. A rejected action leaves the last accepted
+snapshot and both serials untouched. Poll movement_serial before and after a
+command. Never infer movement from a stale record or an attack serial.
+
+Each read of last_move returns a deep copy. Its value fields are battle_session,
+serial, map_id, seed, round, actor_id, team, origin_cell, destination_cell,
+path (including origin), ap_before, cost, ap_after, move_spent_before,
+move_spent_after and termination_reason (completed). Restart increments the
+battle session and clears movement_serial and last_move. A session and serial
+identify one command. The attack resolution and dice path are independent.
+
+Playback interpolates the existing anchored directional figures and their labels
+for 160 ms per segment at Normal. The MovementSpeed button cycles Normal, 2×
+and Instant. Changes apply immediately and are not persisted. Headless defaults
+to Instant to retain legacy synchronous tests. Tests can explicitly select
+normal or fast, set movement_presenter.manual_clock before starting and advance
+step(seconds). Interactive games default to Normal. Instant resolves travel
+only. Dice confirmation remains mandatory wherever detailed rolls are enabled.
+
+While moving, reject actions and End turn, stop enemy scheduling and defer
+character inspection until settlement. Escape completes travel. Manual zoom or
+pan suspends tracking until F or the next turn. The painted Road tracks only
+within zoom margins. The Causeway regression fixture clamps tracking to the map. Existing exact-tile
+picking and drag controls remain available.
+
+One scene continuation owns the post-move turn transition. The presenter
+clears its active command before emitting finish or cancel. Restart and tree
+exit cancel without advancing the old turn. Missing visuals and watchdog expiry
+settle against committed state. No tween, presentation RNG or delayed damage
+is involved. Cancellation never refunds AP or creates gameplay interruptions.
+
+Future walk clips, equipment anchors and footstep or surface markers can
+consume set_motion(actor_id, direction, phase) and the route. Keep the existing
+feet anchor and eight direction names. Future idle, attack, projectile and
+effect channels must not alter movement costs, attack serials or dice results.
+Phase A requires no new art or sound.
+
+Camera override belongs to the current session, round and initiative slot.
+Refreshing the same turn retains it. Recenter requests wait through an active
+drag. A new turn, even for the same actor, restores follow without changing
+zoom or consuming a held drag as a board action. The presenter test clock
+uses the same step function as engine playback and exposes no game control.

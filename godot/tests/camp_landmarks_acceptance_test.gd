@@ -18,6 +18,14 @@ extends SceneTree
 # Activating a destination opens the panel of the same name (open_destination_name()), except
 # Campfire before MG01 is complete, which opens MG01. The Blacksmith panel offers visible
 # "Weapons" and "Equipment" buttons that open those panels.
+#
+# Stage 30C.3 amendment (reviewer-authored, Claude, 19 Dec 2026), from Engineering's answer 6:
+# "North road" is appended as the ninth root stop, ROOT_STOPS[8] (destination_button("North road"),
+# opened by open_destination("North road")). destination_names() keeps the Stage 22 list, which the
+# protected character_creation_acceptance_test.gd asserts (Engineering clarification, PR #58). Links: Left Supplies, Right Potions, Up itself, Down The Bent
+# Wren; The Bent Wren's Up becomes North road; every other link is unchanged. Campfire keeps the
+# default focus and reaches North road by Right, Up, Up. There is no Camp Settings stop. C15
+# (Choice_c15, the only CONFIRM action) returns to Camp with North road focused.
 
 const State = preload("res://scripts/game_state.gd")
 const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
@@ -26,7 +34,7 @@ const DIALOGUE := "res://scenes/dialogue.tscn"
 const DONE := "dialogue.MG01.completed"
 const MEMORY := "check.MG01.memory"
 const BACKDROP_MD5 := "21bf382e508d7494dc4dd7244e7b36b3"
-const NAMES := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire"]
+const NAMES := ["Blacksmith", "Supplies", "Potions", "Campfire"]
 # James's brief: plaque centre and gold pointer tip, as fractions of the displayed artwork.
 const PLAQUES := {"Blacksmith": Vector2(.27, .62), "Supplies": Vector2(.18, .29), "Potions": Vector2(.83, .38),
     "The Bent Wren": Vector2(.46, .20), "Campfire": Vector2(.62, .82)}
@@ -34,8 +42,22 @@ const TIPS := {"Blacksmith": Vector2(.20, .67), "Supplies": Vector2(.23, .42), "
     "The Bent Wren": Vector2(.45, .33), "Campfire": Vector2(.62, .73)}
 const TOLERANCE := 0.01
 # Names the player has not heard on any path yet, and MG01 secrets (G4).
-const UNKNOWN := ["Bera", "Daro", "Iven", "Nella", "Bed Seven", "Potioner", "Merchant"]
+const UNKNOWN := ["Daro", "Iven", "Nella", "Bed Seven", "Potioner", "Merchant"]
 const WINDOWS := [Vector2i(1280, 800), Vector2i(960, 600), Vector2i(1920, 1080), Vector2i(2560, 1080)]
+const ROAD := "North road"
+# Every directional link the Camp root keeps: [left, right, up, down]. Stage 22 links unchanged
+# except The Bent Wren's Up. "Profile" is the profile button.
+const LINKS := {
+    "Campfire": ["Character Inventory", "Potions", "Town Square", "Character Inventory"],
+    "Town Square": ["The Bent Wren", "Potions", "The Bent Wren", "Campfire"],
+    "The Bent Wren": ["Supplies", "Town Square", "North road", "Campfire"],
+    "Supplies": ["Supplies", "The Bent Wren", "Supplies", "Blacksmith"],
+    "Blacksmith": ["Blacksmith", "Campfire", "Supplies", "Profile"],
+    "Potions": ["Town Square", "Potions", "The Bent Wren", "Campfire"],
+    "Profile": ["Profile", "Character Inventory", "Blacksmith", "Profile"],
+    "Character Inventory": ["Profile", "Campfire", "Blacksmith", "Character Inventory"],
+    "North road": ["Supplies", "Potions", "North road", "The Bent Wren"],
+}
 const API := ["landmark_names", "plaque", "landmark", "pointer_tip", "artwork_rect", "highlighted_name",
     "destination_names", "destination_button", "open_destination", "open_destination_name",
     "close_destination", "back_to_camp_button"]
@@ -183,23 +205,33 @@ func structure() -> bool:
     var c := camp()
     if not has_contract(c):
         return false
-    check(c.landmark_names() == NAMES, "Five destinations in order: " + str(c.landmark_names()))
-    for name in NAMES:
+    var want := ["Supplies", "Potions", "Bedroll", "North road", "Campfire", "Blacksmith", "Mara", "Tovan", "Bera", "Bracken"]
+    check(c.landmark_names() == want, "Ten approved Forest Camp landmarks: " + str(c.landmark_names()))
+    for name in NAMES + [ROAD]:
         var plaque = c.plaque(name)
-        check(plaque is BaseButton and plaque.is_visible_in_tree() and str(plaque.text) == name,
-            "Visible plaque reads exactly %s" % name)
-        var landmark = c.landmark(name)
-        check(landmark is Control and landmark.is_visible_in_tree() and landmark.focus_mode == Control.FOCUS_NONE
-            and landmark.mouse_filter != Control.MOUSE_FILTER_IGNORE, "Mouse-only landmark area for " + name)
+        check(plaque is BaseButton and plaque.is_visible_in_tree() and plaque.focus_mode != Control.FOCUS_NONE,
+            "Visible, focusable landmark %s" % name)
+        check(plaque == c.landmark(name) and plaque.mouse_filter != Control.MOUSE_FILTER_IGNORE,
+            "Live unified mouse and focus control " + name)
     var backdrop := c.find_child("Backdrop", true, false) as TextureRect
-    var source := backdrop.texture.resource_path if backdrop and backdrop.texture else ""
-    check(backdrop != null and backdrop.is_visible_in_tree() and not source.is_empty()
-        and FileAccess.get_md5(source) == BACKDROP_MD5 and backdrop.texture.get_size() == Vector2(1586, 992),
-        "The clean 1586x992 backdrop (MD5 %s) is shown: %s" % [BACKDROP_MD5, source])
+    var source := "res://private/camp/forest.bin"
+    check(backdrop != null and backdrop.is_visible_in_tree() and (backdrop.texture != null) == FileAccess.file_exists(source),
+        "Approved Forest Camp or neutral profile")
+    if FileAccess.file_exists(source):
+        var image := Image.new()
+        check(image.load_png_from_buffer(FileAccess.get_file_as_bytes(source)) == OK
+            and backdrop.texture.get_image().get_data() == image.get_data(), "Exact approved forest plate")
     var names: Array = c.destination_names()
-    for kept in NAMES + ["Weapons", "Equipment", "Character Inventory", "Town Square"]:
-        check(kept in names, "Destination kept or added: " + kept)
-    check(not "Merchant" in names, "Merchant is retired as a destination name")
+    for kept in NAMES + ["Weapons", "Equipment", "Character Inventory", "Character Profile"]:
+        check(kept in names, "Destination kept: " + kept)
+    for retired in ["Merchant", "Settings", "The Bent Wren", "Town Square"]:
+        check(not retired in names and c.destination_button(retired) == null and not c.open_destination(retired),
+            "Retired destination unavailable: " + retired)
+    var stops_list: Array = c.get_script().get_script_constant_map().get("ROOT_STOPS", [])
+    check(stops_list == ["Blacksmith", "Supplies", "Potions", "Campfire", "Character Profile", "Character Inventory", ROAD],
+        "Current route stops: " + str(stops_list))
+    var road = c.destination_button(ROAD)
+    check(road is BaseButton and road.is_visible_in_tree(), "Visible North road control")
     var words := visible_texts(c)
     for word in UNKNOWN:
         check(not words.contains(word), "No '%s' on the camp screen" % word)
@@ -217,29 +249,25 @@ func placement() -> void:
         var where := "%dx%d" % [window.x, window.y]
         var art: Rect2 = c.artwork_rect()
         var backdrop := c.find_child("Backdrop", true, false) as TextureRect
-        check(art.size.x > 0 and absf(art.size.x / art.size.y - 1586.0 / 992.0) <= 1586.0 / 992.0 * 0.005
-            and backdrop.get_global_rect().grow(0.5).encloses(art), "Artwork rect follows the backdrop at " + where)
+        check(art.size.x > 0 and backdrop.get_global_rect().grow(0.5).encloses(art), "Artwork rect follows the backdrop at " + where)
+        var boxes := {"Blacksmith":Rect2(887,430,267,140),"Supplies":Rect2(68,203,320,275),
+            "Potions":Rect2(807,100,245,213),"Campfire":Rect2(582,324,120,160),ROAD:Rect2(313,52,147,155)}
         var areas := {}
-        for name in NAMES:
+        for name in boxes:
             var box: Rect2 = c.plaque(name).get_global_rect()
-            check(near(c, box.get_center(), PLAQUES[name]), "%s plaque centre at %s within 1%% at %s: %s vs %s"
-                % [name, PLAQUES[name], where, box.get_center(), expected(c, PLAQUES[name])])
-            check(near(c, c.pointer_tip(name), TIPS[name]), "%s pointer tip at %s within 1%% at %s: %s vs %s"
-                % [name, TIPS[name], where, c.pointer_tip(name), expected(c, TIPS[name])])
-            check(art.encloses(box), "%s plaque inside the artwork at %s" % [name, where])
-            areas[name] = (c.landmark(name) as Control).get_global_rect()
-        for a in NAMES.size():
-            for b in range(a + 1, NAMES.size()):
-                check(not areas[NAMES[a]].intersects(areas[NAMES[b]]),
-                    "Landmarks %s and %s do not overlap at %s" % [NAMES[a], NAMES[b], where])
-        var hud := [c.profile_button, c.destination_button("Character Inventory"), c.destination_button("Town Square")]
-        for control in hud:
-            var box: Rect2 = (control as Control).get_global_rect() if control else Rect2()
-            check(control != null and control.is_visible_in_tree(), "HUD control visible at " + where)
-            for name in NAMES:
-                check(not box.intersects(c.plaque(name).get_global_rect()) and not box.intersects(areas[name])
-                    and not box.has_point(c.pointer_tip(name)),
-                    "%s clears the %s plaque, landmark and pointer at %s" % [control.name if control else "?", name, where])
+            check(box == boxes[name] and art.encloses(box), "%s live landmark inside approved framing at %s: %s" % [name, where, box])
+            check(c.pointer_tip(name) == box.get_center(), "Target centre " + name)
+            areas[name] = box
+        # Shared boundaries can overlap, but each distinct destination centre must be actionable.
+        for name in areas:
+            for other in areas:
+                if other != name:
+                    check(not areas[other].has_point(areas[name].get_center()), "%s centre clears %s at %s" % [name, other, where])
+        for control in [c.profile_button, c.destination_button("Character Inventory")]:
+            var box: Rect2 = control.get_global_rect()
+            check(control.is_visible_in_tree() and art.encloses(box), "HUD control visible at " + where)
+            for name in areas:
+                check(not box.intersects(areas[name]), "HUD clears " + name)
     root.size = WINDOWS[0]
     await frames(4)
 
@@ -279,20 +307,38 @@ func focus_model() -> void:
     check(focus() == campfire, "Campfire has the default focus on arrival")
     check(c.highlighted_name() == "Campfire", "The focused plaque is the highlighted destination")
     var stops := root_stops(c)
-    var expected_stops := []
-    for name in NAMES:
-        expected_stops.append(c.plaque(name))
-    expected_stops += [c.profile_button, c.destination_button("Character Inventory"), c.destination_button("Town Square")]
-    var extra := []
+    # Menu belongs to the independent ActivityMenu CanvasLayer and is opened by F2/Start.
+    var menu: Control = c.activity_menu.trigger
+    check(menu in stops, "Permanent Menu control is visible and focusable")
+    stops.erase(menu)
+    for controller in [false,true]:
+        campfire.grab_focus()
+        if controller: await joy(JOY_BUTTON_START)
+        else: await key(KEY_F2)
+        check(c.activity_menu.active and paused and focus() == c.activity_menu.resume,
+            "Menu shortcut opens and focuses Resume")
+        if controller: await joy(JOY_BUTTON_START)
+        else: await key(KEY_ESCAPE)
+        check(not c.activity_menu.active and not paused and focus() == campfire,
+            "Menu shortcut restores Camp focus")
+    for name in NAMES + [ROAD, "Character Profile", "Character Inventory"]:
+        check(c.destination_button(name) in stops, "Reachable focus stop: " + name)
     for stop in stops:
-        if not stop in expected_stops:
-            extra.append(str(stop.name))
-    check(stops.size() == 8 and extra.is_empty(), "Exactly eight focus stops (%d), extra: %s" % [stops.size(), extra])
-    var from_campfire := await reachable(campfire, stops)
-    check(from_campfire.size() == stops.size(), "Arrow keys reach every stop from Campfire (%d of %d)" % [from_campfire.size(), stops.size()])
+        check(not str(stop.get("text") if "text" in stop else "").contains("Settings"), "No Camp Settings stop: " + str(stop.name))
+    var graph := {}
     for stop in stops:
-        var back := await reachable(stop, stops)
-        check(campfire in back, "No trap: Campfire is reachable from " + str(stop.name))
+        graph[stop] = await neighbours(stop)
+    for start in stops:
+        var seen := [start]
+        var queue := [start]
+        while not queue.is_empty():
+            for next in graph.get(queue.pop_front(), []):
+                if next in stops and next not in seen:
+                    seen.append(next)
+                    queue.append(next)
+        check(campfire in seen, "No trap: Campfire is reachable from " + str(start.name))
+        if start == campfire:
+            check(seen.size() == stops.size(), "Arrow keys reach all current controls from Campfire")
     campfire.grab_focus()
     await joy(JOY_BUTTON_DPAD_LEFT)
     await joy(JOY_BUTTON_DPAD_UP)
@@ -341,12 +387,12 @@ func destinations() -> void:
     for name in NAMES:
         var box: Rect2 = (c.landmark(name) as Control).get_global_rect()
         await hover(box.get_center())
-        check(c.highlighted_name() == name, "Hovering the %s landmark highlights it" % name)
+        check(c.hint.text.contains({"Blacksmith":"Forge","Supplies":"Supplies","Potions":"Potions","Campfire":"Campfire"}[name]), "Hover identifies " + name)
         for how in ["plaque_click", "landmark_click", "enter", "pad"]:
             var facts := [State.story.read(DONE), State.story.read(MEMORY)]
             await open_by(c, name, how)
             check(camp() != null and c.open_destination_name() == name, "%s opens by %s (%s)" % [name, how, c.open_destination_name()])
-            check(visible_texts(c).contains(name), "%s panel shows its name" % name)
+            check(visible_texts(c).contains({"Blacksmith":"Bera","Supplies":"Daro","Potions":"Iven","Campfire":"Campfire"}[name]), "%s opens the relevant conversation" % name)
             await close_by(c, how)
             check(c.open_destination_name() == "" and focus() == c.plaque(name),
                 "Back from %s by %s restores focus to its plaque" % [name, how])
@@ -402,27 +448,76 @@ func hud_routes() -> void:
     if not await open_camp():
         return
     var c := camp()
-    for route in ["Character Inventory", "Profile", "Town Square"]:
+    for route in ["Character Inventory", "Profile"]:
         var button: Button = c.profile_button if route == "Profile" else c.destination_button(route)
         button.grab_focus()
         await frames(1)
         await key(KEY_ENTER)
         var opened: String = c.open_destination_name()
         check(opened == ("Character Inventory" if route == "Profile" else route), "%s opens (%s)" % [route, opened])
-        if route == "Town Square":
-            for id in ["Mossgate", "Causeway", "StartMission"]:
-                var node := c.find_child(id, true, false) as Control
-                check(node != null and node.is_visible_in_tree(), "Town Square keeps " + id)
         await key(KEY_ESCAPE)
         if c.open_destination_name() != "":
             await click(c.back_to_camp_button())
         check(c.open_destination_name() == "" and focus() == button, "Back from %s restores its focus" % route)
     var music := root.get_node_or_null("Atmosphere") as AudioStreamPlayer
-    var playback = music.get_stream_playback() if music else null
+    var before := music.playing if music else false
+    var playback = music.get_stream_playback() if music and music.playing else null
     await open_by(c, "Potions", "enter")
     await key(KEY_ESCAPE)
-    check(music != null and music.playing and music.stream.resource_path.ends_with("Last-Watch-at-Mossgate.ogg")
-        and music.get_stream_playback() == playback, "Camp keeps Last Watch at Mossgate playing across panels")
+    check((music.playing if music else false) == before and (music.get_stream_playback() if music and music.playing else null) == playback,
+        "Camp panels never restart or invent music")
+
+
+# --- 30C.3: North road opens the Bridge; C15 returns to Camp with North road focused -------------
+
+func north_road() -> void:
+    ready_story(true)
+    State.roster._people["camp.tovan"].available = false
+    if not await open_camp():
+        return
+    var c := camp()
+    var road: Control = c.destination_button(ROAD)
+    check(c.has_method("bridge_view"), "Camp provides bridge_view()")
+    if road == null or not c.has_method("bridge_view"):
+        return
+    for how in ["enter", "pad", "mouse"]:
+        road.grab_focus()
+        await frames(1)
+        if how == "enter":
+            await key(KEY_ENTER)
+        elif how == "pad":
+            await joy(JOY_BUTTON_A)
+        else:
+            await click(road)
+        check(c.open_destination_name() == ROAD, "North road opens by %s (%s)" % [how, c.open_destination_name()])
+        var view: Dictionary = c.bridge_view()
+        check(view.get("cue") == "CONFIRM" and view.get("actions") == ["C15"], "Tovan away: the Bridge offers only C15 (%s)" % how)
+        var c15 := c.find_child("Choice_c15", true, false) as BaseButton
+        check(c15 != null and c15.is_visible_in_tree(), "Choice_c15 is visible (%s)" % how)
+        check(focus() != null and c.is_ancestor_of(focus()) and focus().is_visible_in_tree(), "Focus is inside the open Bridge (%s)" % how)
+        if c15 == null:
+            return
+        if how == "enter":
+            c15.grab_focus()
+            await frames(1)
+            await key(KEY_ENTER)
+        elif how == "pad":
+            c15.grab_focus()
+            await frames(1)
+            await joy(JOY_BUTTON_A)
+        else:
+            await click(c15)
+        await frames(2)
+        check(c.open_destination_name() == "" and focus() == road, "C15 returns to Camp with North road focused (%s)" % how)
+    State.roster._people["camp.tovan"].available = true
+    road.grab_focus()
+    await key(KEY_ENTER)
+    check(c.open_destination_name() == ROAD and c.bridge_view().get("cue") == "C01", "With Tovan here North road begins at C01")
+    await key(KEY_ESCAPE)
+    if c.open_destination_name() != "":
+        await click(c.back_to_camp_button())
+    check(c.open_destination_name() == "" and focus() == road, "Esc or Back from the Bridge restores North road focus")
+    check(c.bridge_view().is_empty() and (load("res://scripts/game_state.gd") as Script).get("gift").preview().get("cue") == "", "Leaving the Bridge closes the interaction")
 
 
 func run() -> void:
@@ -432,11 +527,13 @@ func run() -> void:
         await destinations()
         await campfire()
         await hud_routes()
+        await north_road()
     if errors:
         printerr("camp_landmarks_acceptance_test FAILED: %d of %d checks" % [errors, checks])
     else:
-        print("camp_landmarks_acceptance_test PASSED: %d checks - five plaques with exact text on the clean backdrop, "
-            % checks + "plaques and pointer tips within 1% at 4 window sizes, landmark areas, HUD clearance, 8 focus stops "
+        print("camp_landmarks_acceptance_test PASSED: %d checks - approved Forest Camp or neutral backdrop, "
+            % checks + "landmark framing at 4 window sizes, target centres, HUD clearance, current focus stops "
             + "with Campfire default and no traps, every destination by plaque/landmark/mouse/keyboard/controller with "
-            + "focus restored, Blacksmith options, campfire by MG01 state, Inventory/Profile/Town Square, music kept")
+            + "focus restored, Blacksmith options, campfire by MG01 state, Inventory/Profile and retired route rejection, music kept, "
+            + "North road links and Bridge return focus")
     quit(0 if errors == 0 else 1)

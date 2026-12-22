@@ -24,6 +24,7 @@ const POINTER_CELLS := [
 
 var _failures := 0
 var _mark_count := 0
+var _synthetic: Array[Texture2D] = []
 
 
 func _initialize() -> void:
@@ -96,6 +97,16 @@ func _push_click(p: Vector2) -> void:
 
 
 func _verify() -> void:
+    # Retired plates are not permitted in the isolated profile. Register flat, test-only
+    # Texture2Ds in the resource cache so the original geometry/mipmap/input checks run.
+    for path in [PAINTING_PATH, GUIDE_PATH]:
+        _check(not FileAccess.file_exists(path), "No retired plate in isolated test: " + path)
+        var image := Image.create(2560,1600,false,Image.FORMAT_RGBA8)
+        image.fill(Color(0.18,0.18,0.18,1))
+        image.generate_mipmaps()
+        var texture := ImageTexture.create_from_image(image)
+        texture.take_over_path(path)
+        _synthetic.append(texture)
     _parsing()
     await _tiles_mode()
     await _backdrop_mode("", "painting", PAINTING_PATH, "")

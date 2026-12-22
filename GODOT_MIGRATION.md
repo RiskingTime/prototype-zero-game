@@ -16,7 +16,7 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 - **November 28 playtest build:** fixed 30° camera with placeholder shapes. This is a temporary scope choice; the build has no pitch options or rotation.
 - **Grid and scale:** one cell is 1.0 world unit. At 30° and 1280×800, art is shown at 2×: a cell is 128×64 px and the orthographic size is about 8.84. The camera implementation stage confirms these values.
 - **Highlights:** selection, path and cursor highlights are drawn over units and cover.
-- **Art:** PixelLab output stays in Drive as candidate art until James and Jeremy approve it.
+- **Art:** PixelLab output stays in Drive as candidate art until James approves it. Consult Jeremy on creative direction and invite him to playtest. His feedback is advisory. Work can proceed without his reply or sign-off.
 
 ## Milestones
 
@@ -63,7 +63,7 @@ Decided by James on November 21, 2026. Full record: Drive, Prototype Zero / Art 
 - [ ] Watch or skip *Where They Found You* and confirm *A Bowl by the Fire* (MG01) opens.
 - [ ] Ask a question, try the Wisdom check and verify the result unlocks a follow-up.
 - [ ] Choose *I need a moment* and confirm Camp opens.
-- [ ] In Town Square, select Trouble at Mossgate and start the mission. Mossgate Road opens.
+- [ ] From Campfire, verify the supported steps of Return to the Oak. Record any unavailable steps and identify the build. Use Wolves at the Ford for the following checks when available.
 - [ ] The mouse wheel zooms the battlefield.
-- [ ] Esc quits from the battlefield with no panel open.
+- [ ] Verify the documented exit controls for this build and record the result.
 - [ ] Tester reports any issues; only then promote the engineering prototype to an official alpha release.

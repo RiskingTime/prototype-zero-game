@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
 # Stage 26 battlefield rules acceptance (reviewer-authored, Claude, 16 Dec 2026). Written from
 # James's amended Stage 26 scope against head 22f0919 (encounter_rules.gd, duel_rules.gd,
 # party_inventory.gd, character_sheet.gd, encounter.gd and equipment.json as they stand there),
@@ -168,6 +170,7 @@ func staffs() -> void:
     check(str(Gear.ITEMS.data["holyStaff"]["attackStat"]) == "wis", "Holy Staff attacks with WIS")
     var gear = Gear.new()
     gear.ensure("C", "Cleric")
+    gear.bags["holyStaff"] = 1
     gear.equip("C", "Cleric", "holyStaff")
     gear.ensure("W", "Wizard")
     gear.prepared["W"] = []
@@ -257,6 +260,7 @@ func equipment_not_retroactive() -> void:
     var knight = battle.unit("K")
     var order_before: Array = ids(battle.order)
     check(knight.initiative == 8 and battle.initiative_bonus(knight) == 7, "Knight starts with initiative 8, bonus +7")
+    gear.bags["swiftBoots"] = 1
     gear.equip("K", "Knight", "swiftBoots")
     gear.apply_to(knight)
     check(knight.gear_initiative == 1 and battle.initiative_bonus(knight) == 8, "Swift Boots add +1 to the initiative bonus at once")
@@ -272,6 +276,7 @@ func equipment_not_retroactive() -> void:
 func equipment_counts_when_rolled() -> void:
     var gear = Gear.new()
     gear.ensure("K", "Knight")
+    gear.bags["swiftBoots"] = 1
     gear.equip("K", "Knight", "swiftBoots")
     var battle = fresh(null, [1, 10, 2, 9, 3, 8, 4, 5], gear)
     check(battle.unit("K").initiative == 9, "Boots worn at the start count in round 1: 1 + 7 + 1 = 9 (%d)" % battle.unit("K").initiative)
@@ -388,6 +393,7 @@ func tip_with(where, needle: String) -> String:
 
 func sheet_and_preview() -> void:
     State.start_new_game()
+    Legacy.inventory.bags["swiftBoots"] = 1
     var board = await new_board(MOSSGATE)
     var battle = board.battle
     var knight = battle.unit("K")

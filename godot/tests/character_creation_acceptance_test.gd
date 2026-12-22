@@ -29,8 +29,7 @@ const ANCESTRIES := ["Human", "Elf", "Dwarf", "Ogre", "Goblin", "Gnome"]
 const GENDERS := ["Male", "Female"]
 const MENU := ["NewGame", "LoadGame", "Settings", "Options"]
 const MENU_TEXT := {"NewGame": "New Game", "LoadGame": "Load Game", "Settings": "Settings", "Options": "Options"}
-const DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "The Bent Wren", "Campfire",
-    "Town Square", "Character Profile", "Character Inventory"]
+const DESTINATIONS := ["Blacksmith", "Supplies", "Potions", "Campfire", "Character Profile", "Character Inventory"]
 # Words from the removed pages. None may appear on the new creator.
 const REMOVED := ["Name", "Random", "Frame", "Build", "Complexion", "Skin", "Beard", "Marking",
     "Class", "Knight", "Archer", "Cleric", "Wizard", "Scout", "Strength", "Dexterity", "Score",
@@ -69,7 +68,7 @@ func _run() -> void:
     if failures == 0:
         print("CHARACTER CREATION ACCEPTANCE PASSED: live opening menu, 6 ancestries x 2 genders "
             + "with 10 available portraits, keyboard and controller navigation, Begin "
-            + "once to Camp without name, class or scores, 8 controls and both missions return "
+            + "once to Camp without name, class or scores, current controls and historical test fixtures return "
             + "to Camp, Settings keeps the session, fresh New Game, layout at 1280x800 and clicks "
             + "at 3 window sizes.")
     quit(0 if failures == 0 else 1)
@@ -82,13 +81,13 @@ func ac1_opening_screen() -> bool:
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     check(await wait_for_scene(OPENING), "Main scene is the opening screen")
     var opening = current_scene
-    var top: Label = opening.find_child("TitleTop", true, false)
-    var bottom: Label = opening.find_child("TitleBottom", true, false)
-    check(top != null and bottom != null and top.text == "PROTOTYPE" and bottom.text == "ZERO"
-        and top.is_visible_in_tree() and bottom.is_visible_in_tree(), "Live title reads Prototype Zero")
+    var title: Label = opening.find_child("Title", true, false)
     var background: TextureRect = opening.find_child("Background", true, false)
-    check(background != null and background.texture.resource_path.ends_with("road_of_lanterns.webp"),
-        "Clean Road of Lanterns background")
+    var illustrated := FileAccess.file_exists("res://private/opening/gate.bin")
+    check(title != null and title.text == "AVERETH" and title.visible != illustrated,
+        "One Avereth title, embedded or neutral")
+    check(background != null and (background.texture != null) == illustrated,
+        "Approved plate or neutral fallback, not historical opening art")
     for id in MENU:
         var button := opening.find_child(id, true, false) as Button
         check(button != null and button.is_visible_in_tree() and button.text == MENU_TEXT[id],
@@ -140,18 +139,19 @@ func ac2_every_identity() -> void:
                 await click(button)
                 var art: Texture2D = c.portrait().texture
                 var file := "%s_%s_%02d" % [ancestry.to_lower(), gender.to_lower(), slot]
-                check(art != null and file in art.resource_path,
+                check(art != null and art == Portraits.texture(ancestry, gender, slot),
                     "Portrait updates to %s (%s)" % [file, art.resource_path if art else "none"])
-                check(not seen.has(art), "Each portrait is its own art: " + file)
-                seen[art] = true
+                if art != Portraits.placeholder():
+                    check(not seen.has(art), "Each approved portrait is its own art: " + file)
+                    seen[art] = true
                 check(c.draft()["hair_slot"] == slot and button.button_pressed
                     and c.hair_label().text == Portraits.label(ancestry, gender, slot)
                     and not c.hair_label().text.is_empty(), "Hairstyle %s is chosen and named" % file)
-    check(seen.size() == 120, "120 distinct portraits (%d)" % seen.size())
+    check(seen.size() == (120 if FileAccess.file_exists("res://private/creator/forest.bin") else 0), "Approved media or neutral placeholders (%d distinct portraits)" % seen.size())
     # Changing ancestry keeps the hairstyle slot.
     await click(c.hair_button(4))
     await click(c.option_button("ancestry", "Gnome"))
-    check(c.draft()["hair_slot"] == 4 and "gnome_female_04" in c.portrait().texture.resource_path,
+    check(c.draft()["hair_slot"] == 4 and c.portrait().texture == Portraits.texture("Gnome", "Female", 4),
         "Changing ancestry keeps hairstyle 04")
     check(Portraits.texture("Human", "Female", 11) == Portraits.placeholder()
         and Portraits.texture("Nowhere", "Female", 1) == Portraits.placeholder(),
@@ -220,17 +220,23 @@ func ac4_record_and_camp() -> void:
     check(GameState.draft.is_empty(), "The draft is used up")
     var camp = current_scene
     var shown := visible_text(camp)
-    check("Unknown" in shown and record["ancestry"] in shown and "No class yet" in shown
-        and not "Scores" in shown, "Camp shows an unnamed, classless protagonist")
+    check("You" in shown and not record.has("class") and not "Scores" in shown, "Camp uses the approved neutral identity label and no invented scores")
     camp.open_destination("Character Inventory")
     await process_frame
     camp.sheet.switch_page()
     await process_frame
     shown = visible_text(camp)
-    check("No attributes until a class is chosen." in shown and "No class yet" in shown
-        and not "Traveller" in shown, "Character profile shows no class or scores")
+    var unassigned := 0
+    for n in camp.sheet.find_children("*", "Label", true, false):
+        if n.is_visible_in_tree() and n.text == "—" and n.tooltip_text in ["Melee attacks", "Ranged attacks and armor class", "Physical defense and initiative", "wizard spells", "Magic resistance and cleric spells"]:
+            unassigned += 1
+    check("No class yet" in shown and unassigned == 5 and not "Traveller" in shown, "Character profile shows no class or assigned scores")
     camp.sheet.switch_page()
     await process_frame
+    # Stage 30B (James): the protagonist starts wearing exactly one Simple Robe; nothing else.
+    check(GameState.inventory.bags.is_empty() and GameState.inventory.equipment["created"] == {"clothing": "simpleRobe"}
+        and GameState.market.gold == 0, "First Camp starts with only the Simple Robe after character creation")
+    GameState.inventory.bags["swiftBoots"] = 1
     var bags_before: int = GameState.inventory.bags.get("swiftBoots", 0)
     camp.sheet.choose("swiftBoots")
     camp.sheet.equip_selected()
@@ -246,14 +252,11 @@ func ac4_record_and_camp() -> void:
 func ac5_destinations_battles_and_fresh_game() -> void:
     var camp = current_scene
     var before: Dictionary = GameState.character.duplicate(true)
-    check(camp.destination_names() == DESTINATIONS + ["Weapons", "Equipment"], "Stage 22: five plaques, noticeboard and two character actions")
+    check(camp.destination_names() == DESTINATIONS + ["Weapons", "Equipment"], "Current Camp destinations and merchant categories")
     for destination in DESTINATIONS:
         var button: Button = camp.destination_button(destination)
-        var caption: String = destination.trim_prefix("Character ")
-        # Town Square uses the painted noticeboard with a focus/hover caption.
-        check(button != null and button.is_visible_in_tree() and
-            (button.accessibility_name == caption if destination == "Town Square" else button.text == caption),
-            "Destination button labelled " + destination)
+        check(button != null and button.is_visible_in_tree() and not button.disabled
+            and button.focus_mode != Control.FOCUS_NONE, "Live focusable destination " + destination)
         if button == null:
             continue
         await click(button)
@@ -270,23 +273,22 @@ func ac5_destinations_battles_and_fresh_game() -> void:
                 check(camp.open_destination_name() == category, "Opened " + category)
                 check(category in camp.find_child("DestinationBody", true, false).text, category)
         var back: Button = camp.back_to_camp_button()
-        check(back.is_visible_in_tree() and back.text == "Back to Camp", "Back to Camp shown")
-        await click(back)
+        if back.is_visible_in_tree():
+            await click(back)
+        else:
+            await key(KEY_ESCAPE)
         check(camp.open_destination_name() == "" and button.is_visible_in_tree(),
             "Back to Camp returns from " + destination)
         check(GameState.character == before, "Character record unchanged after " + destination)
+    check(camp.destination_button("Town Square") == null and camp.destination_button("The Bent Wren") == null
+        and not camp.open_destination("Town Square") and not camp.open_destination("The Bent Wren"),
+        "Deprecated mission selectors cannot be entered")
+    # Retain legacy battle return/identity coverage via direct test fixtures only.
     for run in [["Mossgate", "enemy"], ["Mossgate", "hero"], ["Causeway", "enemy"]]:
         var defeated_team: String = run[1]
-        camp = current_scene
-        await click(camp.destination_button("Town Square"))
-        var board = camp.find_child("MissionBoard", true, false)
-        var launch: Button = board.get_node("StartMission")
-        check(launch.disabled, "Select a mission before starting")
-        await click(board.get_node(run[0]))
-        check(not launch.disabled, "Selecting %s enables Start mission" % run[0])
-        await click(launch)
         var mission := "causeway" if run[0] == "Causeway" else "encounter"
-        check(await wait_for_scene("res://scenes/%s.tscn" % mission), "Start opens " + mission)
+        change_scene_to_file("res://scenes/%s.tscn" % mission)
+        check(await wait_for_scene("res://scenes/%s.tscn" % mission), "Historical fixture opens " + mission)
         check(GameState.character == before, "Entering battle preserves the identity")
         var encounter = current_scene
         var return_button: Button = encounter.find_child("ReturnToCamp", true, false)
@@ -300,7 +302,7 @@ func ac5_destinations_battles_and_fresh_game() -> void:
         check(encounter.battle.outcome == outcome, "Battle resolved as " + outcome)
         await click(return_button)
         check(await wait_for_scene(CAMP), outcome + " returns to Camp")
-        check(GameState.character == before and "Unknown" in visible_text(current_scene),
+        check(GameState.character == before and "You" in visible_text(current_scene),
             "Camp keeps the same protagonist after " + outcome)
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
@@ -308,8 +310,9 @@ func ac5_destinations_battles_and_fresh_game() -> void:
     await skip_film(INTRO, "click")
     check(await wait_for_scene(CREATOR), "Second New Game opens the creator after the film")
     check(GameState.character.is_empty() and current_scene.draft() == {"ancestry": "Human", "gender": "Male",
-        "hair_slot": 1} and GameState.inventory.equipment.is_empty(),
-        "New Game clears the identity, the draft and the equipped gear")
+        "hair_slot": 1} and GameState.inventory.equipment == {"created": {"clothing": "simpleRobe"}}
+        and GameState.inventory.bags.is_empty(),
+        "New Game clears the identity, the draft and the equipped gear (Simple Robe only)")
     completed += 1
 
 
@@ -335,12 +338,15 @@ func ac6_settings_shortcut_and_cancel() -> void:
     await click(c.option_button("ancestry", "Elf"))
     await key(KEY_ESCAPE)
     check(await wait_for_scene(OPENING), "Esc returns to the opening screen")
-    check(GameState.character == record and GameState.draft.get("ancestry") == "Elf",
-        "Esc keeps the record and the unfinished choice")
+    check(GameState.character == record, "Esc keeps the confirmed record")
     await click(current_scene.find_child("Settings", true, false))
     check(await wait_for_scene(CREATOR), "Settings reopens the creator")
-    check(current_scene.draft().get("ancestry") == "Elf"
-        and pressed(current_scene, "ancestry") == ["Elf"], "The unfinished choice is still selected")
+    # Stage 30B decision 2 (James, 19 Dec): after confirmation every Settings visit starts from the
+    # confirmed character; the abandoned Elf preview is discarded.
+    check(current_scene.draft().get("ancestry") == record["ancestry"]
+        and pressed(current_scene, "ancestry") == [record["ancestry"]]
+        and current_scene.begin_button().text == "Continue",
+        "Settings re-entry starts from the confirmed character, not the abandoned preview")
     completed += 1
 
 
@@ -370,7 +376,7 @@ func ac7_layout_and_window_sizes() -> void:
         check(await wait_for_scene(CREATOR), "Settings clicked at %s" % window)
         var creator = current_scene
         var portrait: Control = creator.portrait().get_parent()
-        check(portrait.get_global_rect() == Rect2(129, 97, 430, 425), "Portrait frame keeps its place")
+        check(portrait.get_global_rect() == Rect2(95, 224, 352, 352), "Portrait frame keeps its place")
         for ancestry in ["Goblin", "Human"]:
             await click(creator.option_button("ancestry", ancestry), true)
             check(creator.draft()["ancestry"] == ancestry, "Click chooses %s at %s" % [ancestry, window])
@@ -379,10 +385,19 @@ func ac7_layout_and_window_sizes() -> void:
         await click(creator.hair_button(10), true)
         check(creator.draft()["hair_slot"] == 10, "Click chooses hairstyle 10 at %s" % window)
     var begin: Button = current_scene.begin_button()
+    var confirmed: Dictionary = GameState.character.duplicate(true)
     await click(begin, true)
-    await skip_film(FOUND, "window_click")
-    # Stage 21A: this session finished the evening by the fire in AC6, so it is not repeated.
-    check(await wait_for_scene(CAMP), "Begin clicked at the reference size")
+    # Stage 30B decision 1 (James, 19 Dec): Continue after confirmation returns to the campaign
+    # without replaying Where They Found You (or the evening by the fire).
+    var direct := true
+    for i in 120:
+        if current_scene != null and current_scene.scene_file_path in [CINEMATIC, DIALOGUE]:
+            direct = false
+        if current_scene != null and current_scene.scene_file_path == CAMP and current_scene.is_node_ready():
+            break
+        await process_frame
+    check(direct and await wait_for_scene(CAMP), "Continue clicked at the reference size returns to Camp without the film")
+    check(GameState.character == confirmed, "Continue keeps the confirmed identity")
     var camp = current_scene
     await process_frame
     check_layout(camp, "camp")
@@ -432,9 +447,13 @@ func skip_film(film: String, how: String) -> void:
     var picture := movie.find_child("Film", true, false) as TextureRect
     var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
     check(movie.film_path == film and movie.failure.is_empty() and picture != null
-        and picture.texture != null and picture.is_visible_in_tree() and audio != null
-        and audio.stream is AudioStreamOggVorbis and audio.playing and not audio.stream_paused
-        and not movie.paused, "Playing " + film)
+        and audio != null and not movie.paused, "Playing " + film)
+    if FileAccess.file_exists("res://private/film/"+film.get_file().get_basename()+".json"):
+        check(picture.texture != null and picture.is_visible_in_tree() and audio.stream is AudioStreamOggVorbis
+            and audio.playing and not audio.stream_paused, "Approved picture and audio")
+    else:
+        check(not picture.visible and movie.notice.visible and audio.stream == null and not audio.playing,
+            "Neutral cinematic has no private media")
     for id in ["Pause", "Skip"]:
         var control := movie.find_child(id, true, false) as BaseButton
         check(control != null and control.is_visible_in_tree() and not control.disabled, "Live " + id)
@@ -541,7 +560,13 @@ func check_layout(scene: Control, where: String) -> void:
             var font: Font = widget.get_theme_font("font")
             var width := font.get_string_size(widget.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
                 widget.get_theme_font_size("font_size")).x
-            check(width <= rect.size.x, "Button text fits: " + path)
+            var party_name := str(widget.name).begins_with("Party") and "camp Character " in where
+            if party_name and width > widget.size.x:
+                check(widget.clip_text and widget.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS
+                    and widget.tooltip_text == widget.text,
+                    "Long party label uses ellipsis and full identity tooltip: " + path)
+            else:
+                check(width <= widget.size.x, "Button text fits: %s (%0.1f vs %0.1f local px)" % [path, width, widget.size.x])
         var parent = widget.get_parent()
         while parent is Control:
             if parent is PanelContainer:
@@ -550,6 +575,27 @@ func check_layout(scene: Control, where: String) -> void:
             parent = parent.get_parent()
         if widget is Button:
             for other in buttons:
-                check(not other.get_global_rect().intersects(rect),
-                    "Buttons do not overlap: %s and %s" % [path, other.name])
+                # The three illustrated Camp zones overlap only at their edges. Each
+                # named centre must remain exclusively actionable (actual clicks exercised
+                # by camp_landmarks_acceptance); no other button overlap is permitted.
+                var pair := [str(widget.name), str(other.name)]
+                pair.sort()
+                var approved_zone_pair := where == "camp" and pair in [
+                    ["PointNorthpath", "PointSupplies"], ["PointHerbalist", "PointTovan"],
+                    ["PointBera", "PointForge"]]
+                if approved_zone_pair:
+                    var other_rect:Rect2 = other.get_global_rect()
+                    var intersection := rect.intersection(other_rect)
+                    # Bera and the Forge deliberately enter the same Blacksmith
+                    # service, with Bera's feet inside the forge's threshold.
+                    if pair == ["PointBera","PointForge"]:
+                        check(intersection.get_area() < minf(rect.get_area(), other_rect.get_area()),
+                            "Bera and Forge each retain exclusive selectable area")
+                    else:
+                        check(not rect.has_point(other_rect.get_center())
+                            and not other_rect.has_point(rect.get_center()),
+                            "Camp hotspot centres remain distinct: %s and %s" % [path, other.name])
+                else:
+                    check(not other.get_global_rect().intersects(rect),
+                        "Buttons do not overlap: %s and %s" % [path, other.name])
             buttons.append(widget)

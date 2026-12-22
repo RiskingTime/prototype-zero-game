@@ -1,0 +1,72 @@
+{
+  "C01": {
+    "speaker": "You",
+    "text": "What’s up the north road?",
+    "next": "C02"
+  },
+  "C02": {
+    "speaker": "Tovan",
+    "text": "Mossgate. If you’ve a mind to go, take the road by the river. The other one takes you round three sides of a field and stops at a gate.",
+    "next": "C03"
+  },
+  "C03": {
+    "speaker": "You",
+    "text": "Somebody there might know me. And if they don’t, I’ll need work, a meal and a roof.",
+    "next": "C04"
+  },
+  "C04": {
+    "speaker": "Tovan",
+    "text": "Try the carters. There’s always something coming off a wagon that somebody else would rather you carried.",
+    "next": "C05"
+  },
+  "C05": {
+    "speaker": "Tovan",
+    "text": "Last week they charged a fellow at the bridge for his cart. He was pulling it himself.",
+    "next": "C06"
+  },
+  "C06": {
+    "speaker": "You",
+    "text": "How much did he pay?",
+    "next": "C07"
+  },
+  "C07": {
+    "speaker": "Tovan",
+    "text": "Never got that far. He put the handles down and sat on it. Said he had all week.",
+    "next": "GATE"
+  },
+  "C08": {
+    "speaker": "Tovan",
+    "text": "You can always turn round. If they won’t let you, take this.",
+    "next": "GIFT"
+  },
+  "C09": {
+    "speaker": "You",
+    "text": "Thank you. I’ll keep it close.",
+    "next": "TAKE"
+  },
+  "C10": {
+    "speaker": "You",
+    "text": "Keep it. You’ve done enough for me.",
+    "next": "CONFIRM"
+  },
+  "C11": {
+    "speaker": "Tovan",
+    "text": "You’ve still got that knife, then. Keep it handy.",
+    "next": "CONFIRM"
+  },
+  "C12": {
+    "speaker": "Tovan",
+    "text": "Empty hands again? I’ve only the one knife to give away. Mind how you go.",
+    "next": "CONFIRM"
+  },
+  "C13": {
+    "speaker": "Tovan",
+    "text": "Back up the north road? You know where to find us.",
+    "next": "GATE"
+  },
+  "C15": {
+    "speaker": "You",
+    "text": "I’m going to stay a little longer.",
+    "next": "CAMP"
+  }
+}

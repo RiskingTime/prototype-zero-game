@@ -2,29 +2,33 @@
 
 Prototype Zero is a party-based, turn-based tactical fantasy RPG. **Godot Alpha 0.1** is the playable vertical slice in development. The long-term targets are Windows and Steam Deck through Steam.
 
+## Game state framework
+
+See the [approved game state framework](./GAME_STATES.md) for the five states, 15 subcategories and diagrams of state transitions, the Questing Day and shared systems. The playtest notes below describe a dated build.
+
 ## Play the Godot build
 
 Open [godot/project.godot](./godot/project.godot) with Godot 4.7.2 stable and run the project (F5). For packaged playtests, use the Windows or itch.io Web artifact from the [same build run](https://github.com/RiskingTime/prototype-zero-game/actions/workflows/godot-windows.yml). Extract the entire Windows ZIP before launching `PrototypeZero.exe`. The Web ZIP is for upload to itch.io.
 
 The root [index.html](./index.html) opens the frozen v0.13 rules prototype. The itch.io build runs Godot.
 
-## What you can play
+## Quest routes and build scope
 
-Gameplay baseline on 12 December 2026 • [playtested main commit](https://github.com/RiskingTime/prototype-zero-game/commit/9a8d26a891933765427f84fce97ae15a3a5d6ebe)
+Check the commit in the build before testing. The [12 December build](https://github.com/RiskingTime/prototype-zero-game/commit/9a8d26a891933765427f84fce97ae15a3a5d6ebe) is historical. Older packaged instructions may describe retired tests. See the [Deprecated Content Register](https://chatgpt.com/library?file_id=libfile_e8b8379215dc81918723664fa8f0130d&account_id=8c5c0d0c-3c16-4e7a-bbd1-0b0ed012e1dd).
 
-1. Choose **New Game**. Complete Identity and form, Face and hair, Marks and adornment, and Class. Finish to enter **Camp**.
+1. Choose **New Game**, complete character creation and proceed through the films and opening conversation to **Camp**.
 2. Open the **Character Sheet** from Camp. Switch between Character Profile and Character Inventory to inspect attributes and manage equipment.
-3. In **Town Square**, choose **Trouble at Mossgate** (Mossgate Road) or **Mossgate Causeway**. Review the briefing and select **Start mission**.
-4. On the **Battlefield**, preview movement and take turns against enemy AI. Both battlefields support zoom. Only Mossgate Causeway supports panning. An **Encounter** is the fight on that board. Select a hero to inspect their Character Sheet and return to the fight.
-5. After victory or defeat, choose **Return to Camp**.
+3. **Return to the Oak** starts with the hunters at the **Campfire**. The quest includes **Wolves at the Ford** before reaching the oak.
+4. **The Bridge Toll** is a separate quest reached via the northbound path.
+5. Check the playtest brief for the exact build. Record any unavailable steps. The routes above describe approved design.
 
-The protagonist you create remains in Camp. Encounters use a fixed Knight, Archer, Wizard and Cleric. Equipping the protagonist does not change those heroes. Progress lasts for the session.
+The fixed-party encounters from earlier builds are isolated regression tests. They do not define character equipment, quest objectives or the destination after combat.
 
-## Current limits and story design
+## Historical build limits and story design
 
 - Potions, Equipment, Weapons and Merchant open placeholder panels. Load Game and Options are disabled. Settings currently opens character creation.
 - The battlefield displays the outcome. A separate rewards screen, character progression and persistent saves remain future work.
-- Dialogue and cinematics are design work. After mission selection a cinematic may replace, precede or follow dialogue. Camp can host either or both as companion stories unfold. Direct entry into combat remains possible.
+- In approved design, cinematics and dialogue can precede or follow each other. Camp can host both. Direct combat entry is possible when authored.
 
 ## Development
 

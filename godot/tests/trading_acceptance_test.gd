@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 # Stage 25 acceptance (reviewer-authored, Claude, 13 Dec 2026): Camp conversations and trading.
 # Independent of the writer's tests. The documented balance below is copied from godot/TRADING.md
 # (provisional values James may tune); the rules come from the approved Stage 25 review list:
@@ -38,7 +40,7 @@ const DOC := {
     "Iven": {"gold": 15, "buys": 50, "sells": 100, "stock": {"healingPotion": 3}, "other": []},
 }
 const PLACES := {"Blacksmith": "Bera", "Supplies": "Daro", "Potions": "Iven"}
-const PLAYER_GOLD := 40
+const FIXTURE_GOLD := 40
 
 var errors := 0
 var checks := 0
@@ -143,7 +145,7 @@ func balance() -> void:
     check(m != null, "GameState.market exists")
     if m == null:
         return
-    check(m.gold == PLAYER_GOLD, "The party starts with %d gold (%s)" % [PLAYER_GOLD, m.gold])
+    check(m.gold == 0 and bags().is_empty(), "The party starts with zero gold and no items")
     check(m.CAMP == PLACES, "Blacksmith, Supplies and Potions belong to Bera, Daro and Iven")
     check(m.VALUES == DOC_VALUES, "Base values match TRADING.md")
     for id in DOC:
@@ -157,7 +159,7 @@ func balance() -> void:
         documented.sort()
         check(listed == documented, "%s accepts exactly the documented goods" % id)
         check(m.willing(id, State.story), "%s starts willing to trade" % id)
-    check(total_gold() == 190, "Initial circulating gold totals 190 (%d)" % total_gold())
+    check(total_gold() == 150, "Initial circulating gold totals 150 (%d)" % total_gold())
     var orphan := []
     for id in DOC_VALUES:
         if not Gear.ITEMS.data.has(id):
@@ -204,7 +206,7 @@ func pricing() -> void:
 # --- Eligibility, willingness and story conditions -------------------------------------------------------
 
 func willingness() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     var m = market()
     if m == null:
         return
@@ -241,7 +243,7 @@ func willingness() -> void:
 # --- Atomic settlement, conservation and invalid requests -------------------------------------------------
 
 func invalid_requests() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     var m = market()
     if m == null:
         return
@@ -258,7 +260,7 @@ func invalid_requests() -> void:
     refused("Bera", {"roundShield": 1}, {"roundShield": 1}, "the same item on both sides")
     bags()["healingPotion"] = 4
     refused("Iven", {}, {"healingPotion": 4}, "a sale the trader cannot fund (20 > 15)")
-    check(trade("Iven", {}, {"healingPotion": 3}) == "" and m.traders.Iven.gold == 0 and m.gold == PLAYER_GOLD + 15,
+    check(trade("Iven", {}, {"healingPotion": 3}) == "" and m.traders.Iven.gold == 0 and m.gold == FIXTURE_GOLD + 15,
         "A sale up to the trader's last gold settles")
     refused("Iven", {}, {"healingPotion": 1}, "a sale to a trader with no gold left")
     refused("Iven", {"healingPotion": 6}, {}, "buying 6 potions for 60 with 55 gold")
@@ -267,7 +269,7 @@ func invalid_requests() -> void:
 
 
 func fuzz() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     var m = market()
     if m == null:
         return
@@ -346,22 +348,22 @@ func fuzz() -> void:
 # --- Exploits, protected and equipped items, buyback ---------------------------------------------------
 
 func exploits() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     var m = market()
     if m == null:
         return
     # Round trips always cost the party.
     for id in DOC:
         for item in DOC[id].stock:
-            State.start_new_game()
+            Supplies.trade_session()
             m = market()
+            m.gold = 100  # Include the most expensive round trips.
             var start: int = m.gold
-            if trade(id, {item: 1}, {}) != "":
-                continue
+            check(trade(id, {item: 1}, {}) == "", "Funded purchase: " + item)
             var spent: int = start - m.gold
             check(trade(id, {}, {item: 1}) == "" and m.gold < start, "%s: buying and reselling %s loses gold (%d spent)" % [id, item, spent])
     # Equipped copies never leave the party; protected types cannot change hands.
-    State.start_new_game()
+    Supplies.trade_session()
     m = market()
     State.inventory.ensure("C", "Cleric")
     check(State.inventory.equipment["C"].get("offHand") == "roundShield" and bags().get("roundShield", 0) == 1, "Setup: one shield equipped, one in the bag")
@@ -376,19 +378,19 @@ func exploits() -> void:
     m.protected_items.erase("ironHelm")
     check(m.price("Bera", "ironHelm", true) == 34, "Releasing protection restores the price")
     # Buyback at the standard asking price.
-    State.start_new_game()
+    Supplies.trade_session()
     m = market()
-    check(trade("Bera", {}, {"warhammer": 1}) == "" and m.gold == PLAYER_GOLD + 29 and m.traders.Bera.stock.get("warhammer") == 1,
+    check(trade("Bera", {}, {"warhammer": 1}) == "" and m.gold == FIXTURE_GOLD + 29 and m.traders.Bera.stock.get("warhammer") == 1,
         "Selling the Warhammer pays 29 and puts it in Bera's stock")
     check(m.price("Bera", "warhammer", true) == 58, "Bera offers it back at the standard ask (58)")
-    check(trade("Bera", {"warhammer": 1}, {}) == "" and m.gold == PLAYER_GOLD + 29 - 58 and bags().get("warhammer") == 1,
+    check(trade("Bera", {"warhammer": 1}, {}) == "" and m.gold == FIXTURE_GOLD + 29 - 58 and bags().get("warhammer") == 1,
         "Buying it back costs the full ask")
 
 
 # --- Persistence and New Game ----------------------------------------------------------------------------
 
 func persistence() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var m = market()
@@ -435,7 +437,7 @@ func persistence() -> void:
     await frames(3)
     State.start_new_game()
     m = market()
-    var reset: bool = m.gold == PLAYER_GOLD and total_gold() == 190
+    var reset: bool = m.gold == 0 and bags().is_empty() and total_gold() == 150
     for id in DOC:
         reset = reset and m.traders[id].stock == DOC[id].stock and m.traders[id].gold == DOC[id].gold
     check(reset, "New Game resets every balance and stock")
@@ -528,7 +530,7 @@ func listed(screen, prefix: String) -> Array:
 
 
 func ui_flow() -> void:
-    State.start_new_game()
+    Supplies.trade_session()
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var m = market()
@@ -556,7 +558,7 @@ func ui_flow() -> void:
         if n is Label and shown(n) and n.text.strip_edges() == "Bera":
             theirs = n
     check(left_of(mine, middle) and left_of(middle, theirs), "Player left, exchange centre, Bera right")
-    check(label_with(screen, "%d gold" % PLAYER_GOLD) != null and label_with(screen, "90 gold") != null, "Both gold balances are shown")
+    check(label_with(screen, "%d gold" % FIXTURE_GOLD) != null and label_with(screen, "90 gold") != null, "Both gold balances are shown")
     var buys := listed(screen, "Buy_")
     buys.sort()
     var bera_stock: Array = DOC.Bera.stock.keys()
@@ -570,11 +572,11 @@ func ui_flow() -> void:
     for id in sells:
         var b = named(screen, "Sell_" + id)
         check(b.disabled == (bid("Bera", id) == 0), "Sell %s is %s" % [id, "unavailable" if bid("Bera", id) == 0 else "offered"])
-    # README scenario: the Greatsword alone is 40 gold short.
+    # Stocked scenario: the Greatsword alone is 40 gold short.
     var before := holdings()
     await press(named(screen, "Buy_greatsword"), "Buy_greatsword")
-    var confirm = button_with_text(screen, "Confirm trade")
-    check(confirm is Button and confirm.disabled and label_with(screen, "40") != null, "A 40-gold shortfall disables Confirm")
+    var confirm = button_with_text(screen, "Confirm trade (refused)")
+    check(confirm is Button and confirm.disabled and label_with(screen, "40") != null, "A 40-gold shortfall explicitly refuses and disables Confirm")
     if confirm is Button:
         confirm.pressed.emit()
         await frames()

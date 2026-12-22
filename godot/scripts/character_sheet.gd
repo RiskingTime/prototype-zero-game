@@ -24,20 +24,37 @@ var unit
 var member := "created"
 var job := ""
 var inventory_page := false
+var journal_page := false
+var journal_section := "Quests"
+var activity_menu
 var category := "All"
 var selected := ""
 var sort_mode := 0
 var direction := 0
 var scroll: ScrollContainer
 var _gear
+var _packing
+var _transfer_serial := 0
+var ford_inspection:=false
+var _inspection_record:Dictionary={}
 
-func configure(inventory_first: bool, encounter = null, hero = null) -> void:
+func configure(inventory_first: bool, encounter = null, hero = null, inventory_source = null, owner := "created") -> void:
     battle = encounter
     unit = hero
     var class_id := State.character_class(State.character)
     job = (class_id if not class_id.is_empty() else "Traveller") if hero == null else str(hero.name)
     member = "created" if hero == null else str(hero.id)
-    _gear = State.inventory
+    if hero == null and encounter == null:
+        _packing = State.packing
+        if not _packing.select_owner(owner):
+            return
+        member = owner
+        _gear = State.roster.inventory_for(owner)
+        if owner != "created":
+            job = "Traveller"
+    else:
+        # Battle sheets only operate on their explicitly supplied store.
+        _gear = inventory_source if inventory_source != null else preload("res://scripts/legacy_battle_state.gd").inventory
     _gear.ensure(member,job)
     inventory_page = inventory_first
     _build_frame()
@@ -47,7 +64,41 @@ func configure(inventory_first: bool, encounter = null, hero = null) -> void:
     build.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     if OS.has_feature("web"):
         _web_build(build)
+    if v3c_frame() and activity_menu==null:
+        activity_menu=preload("res://scripts/activity_menu.gd").new()
+        activity_menu.external_trigger=true
+        add_child(activity_menu)
+        activity_menu.trigger.hide()
     render()
+
+func v3c_frame() -> bool:
+    return _packing != null or ford_inspection
+
+func configure_ford(encounter, actor) -> void:
+    ford_inspection=true
+    battle=encounter
+    unit=actor
+    member=str(actor.id)
+    job=str(encounter.entry.get("stream_choice","")) if member=="created" else str(actor.name)
+    _inspection_record=encounter.entry.get("actors",{}).get(member,{}).duplicate(true)
+    _gear=Gear.new(member,false)
+    _gear.ensure(member,job)
+    _gear.equipment[member]=_inspection_record.get("equipment",{}).duplicate(true)
+    _gear.bags=_inspection_record.get("bags",{}).duplicate(true)
+    _gear.provisions=_inspection_record.get("provisions",[]).duplicate(true)
+    _gear.purse=_inspection_record.get("purse",{"gold":0,"silver":0,"copper":0}).duplicate(true)
+    _build_frame()
+    activity_menu=preload("res://scripts/activity_menu.gd").new()
+    activity_menu.external_trigger=true
+    add_child(activity_menu)
+    render()
+
+func open_journal() -> void:
+    if ford_inspection: return
+    if not journal_page: journal_section="Quests"
+    journal_page=true
+    inventory_page=false
+    render("Journal")
 
 func _web_build(label: Label) -> void:
     # Web packages place BUILD.txt beside index.html, outside the virtual filesystem.
@@ -68,12 +119,18 @@ func _web_build(label: Label) -> void:
         request.queue_free()
 
 func switch_page() -> void:
+    journal_page=false
     inventory_page = not inventory_page
     render("Inventory" if inventory_page else "Profile")
     page_changed.emit(inventory_page)
 
 func _open_tab(inventory: bool) -> void:
-    if inventory != inventory_page:
+    if journal_page:
+        journal_page=false
+        inventory_page=inventory
+        render("Inventory" if inventory else "Profile")
+        page_changed.emit(inventory_page)
+    elif inventory != inventory_page:
         switch_page()
 
 func render(focus_id := "") -> void:
@@ -84,6 +141,9 @@ func render(focus_id := "") -> void:
     for child in page.get_children():
         page.remove_child(child)
         child.queue_free()
+    if v3c_frame():
+        _render_v3c(focus_id)
+        return
     var title := "Character Inventory" if inventory_page else "Character Profile"
     _label(title,28,5,680,43,33,WHITE,true)
     var subtitle := "Camp   /   " + _name() + "   /   " + protagonist_identity()
@@ -93,6 +153,8 @@ func render(focus_id := "") -> void:
     var identity := _label(subtitle,29,45,705,24,14,MUTED)
     identity.tooltip_text = subtitle
     identity.mouse_filter = MOUSE_FILTER_STOP
+    if _packing != null:
+        _camp_controls()
     _button("Profile","Character Profile",750,17,176,44,_open_tab.bind(false),not inventory_page)
     _button("Inventory","Inventory",936,17,128,44,_open_tab.bind(true),inventory_page)
     if inventory_page:
@@ -107,10 +169,110 @@ func render(focus_id := "") -> void:
         if inventory_page and scroll.is_ancestor_of(target):
             scroll.ensure_control_visible.call_deferred(target)
 
+func _camp_controls() -> void:
+    var picker := MenuButton.new()
+    picker.focus_mode = Control.FOCUS_ALL
+    picker.name = "InventoryOwner"
+    picker.clip_text = true
+    picker.tooltip_text = _packing.display_name(member)
+    picker.text = _packing.display_name(member) + "  ▾"
+    picker.flat = false
+    var owners := PackedStringArray()
+    for id in _packing.CARRIERS:
+        if _packing.present(id):
+            owners.append(id)
+            picker.get_popup().add_item(_packing.display_name(id))
+    picker.get_popup().index_pressed.connect(func(i: int): select_carrier(owners[i]))
+    _place(picker,364,722,100,30) if v3c_frame() else _place(picker,372,8,155,36)
+    if v3c_frame(): picker.text="Party  ▾"
+    if not inventory_page:
+        return
+    var purse: Dictionary = _packing.coins(member)
+    var menu := MenuButton.new()
+    menu.focus_mode = Control.FOCUS_ALL
+    menu.name = "Redistribute"
+    menu.flat = false
+    menu.text = "Transfer  ▾" if _packing.permitted(member) else "Inspect only"
+    menu.tooltip_text = "Select a packed item or move a coin. Transfers require permission."
+    var actions := []
+    if _packing.permitted(member):
+        for dest in _packing.CARRIERS:
+            if dest == member or not _packing.permitted(dest):
+                continue
+            for item in [selected, "copper", "silver", "gold"]:
+                var cash: bool = purse.has(item)
+                var count: int = purse.get(item,0) if cash else _gear.bags.get(item,0)
+                if count < 1 or (not cash and not Gear.ITEMS.data.has(item)):
+                    continue
+                var label: String = item if cash else Gear.ITEMS.data[item].name
+                var target: Dictionary = _packing.load_details(dest)
+                var grams: int = _packing.mass_of(item)
+                if target.is_empty() or grams < 1:
+                    continue
+                for qty in ([1,count] if count > 1 else [1]):
+                    actions.append([dest,item,qty])
+                    var projected: int = target.load_g + qty * grams
+                    var forecast := "%.3f kg" % (projected / 1000.0)
+                    if projected > target.limit_g:
+                        forecast += " (%.3f kg over)" % ((projected - target.limit_g) / 1000.0)
+                    menu.get_popup().add_item("%d × %s → %s · %s" % [qty,label,_packing.display_name(dest),forecast])
+    menu.disabled = actions.is_empty()
+    _transfer_serial += 1
+    var request := "%d-%d" % [get_instance_id(),_transfer_serial]
+    var source := member
+    menu.get_popup().index_pressed.connect(func(i: int):
+        if member != source or _packing != State.packing or _packing.selected_owner != source or menu.get_parent() != page:
+            return
+        var a: Array = actions[i]
+        var err: String = _packing.transfer(source,a[0],a[1],a[2],request)
+        if err != "":
+            hint.text = err
+            return
+        selected = ""
+        render("InventoryOwner")
+        hint.text = "%s  ·  %s" % [_packing.display_name(a[0]),_packing.load_text(a[0])])
+    _place(menu,212,620,145,36) if v3c_frame() else _place(menu,538,8,191,36)
+    var d: Dictionary = _packing.load_details(member)
+    var info := _label(_packing.load_text(member), 922 if v3c_frame() else 29, 620 if v3c_frame() else 66, 304 if v3c_frame() else 915, 30 if v3c_frame() else 20, 14,
+        GOLD if d.get("excess_g",1) > 0 else MUTED)
+    info.name = "CarryLoad"
+    if not d.is_empty():
+        var total: Dictionary = _packing.treasury()
+        _explain(info, "Worn %d g · Pack %d g · Food %d g · Coins %d g\nPurse %d gold / %d silver / %d copper\nPresent carriers %d gold / %d silver / %d copper\nCombined value in copper: %d" % [
+            d.worn_g,d.packed_g,d.food_g,d.coins_g,purse.gold,purse.silver,purse.copper,
+            total.gold,total.silver,total.copper,_packing.treasury_value_copper()])
+
+
+func select_carrier(id: String) -> bool:
+    if _packing == null or _packing != State.packing or not _packing.select_owner(id):
+        return false
+    member = id
+    _gear = State.roster.inventory_for(id)
+    job = State.character_class(State.character) if id == "created" else ""
+    if job.is_empty():
+        job = "Traveller"
+    _gear.ensure(member,job)
+    selected = ""
+    category = "All"
+    direction = 0
+    render("InventoryOwner")
+    return true
+
+
+func _editable() -> bool:
+    if ford_inspection: return false
+    return _packing == null or (_packing == State.packing and _packing.selected_owner == member and
+        _packing.permitted(member) and State.roster.inventory_for(member) == _gear)
+
+
 func _name() -> String:
+    if _packing != null:
+        return _packing.display_name(member)
     return State.character_name(State.character) if unit == null else job
 
 func protagonist_identity(include_class := true) -> String:
+    if _packing != null and member != "created":
+        return "Camp companion" if _packing.permitted(member) else "Camp companion · Inspect only"
     var parts := PackedStringArray()
     for key in ["ancestry","gender"]:
         if not str(State.character.get(key,"")).is_empty():
@@ -121,6 +283,8 @@ func protagonist_identity(include_class := true) -> String:
     return "  ·  ".join(parts)
 
 func _portrait() -> Texture2D:
+    if _packing != null and member != "created":
+        return null
     if unit == null:
         return Art.Portraits.for_record(State.character)
     # No illustrated portrait is assigned to a generic battle ID. Crop its
@@ -180,7 +344,7 @@ func _profile() -> void:
     who.name = "MemberName"
     var role := str(ROLES.get(job,""))
     if unit == null:
-        role = State.character_class(State.character)
+        role = State.character_class(State.character) if member == "created" else "Camp companion"
         if role.is_empty():
             role = "Class not yet determined."
     if unit != null and job == "Cleric" and not unit.weapon.is_empty():
@@ -221,7 +385,7 @@ func _profile() -> void:
         score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _label("Attributes",494,90,300,38,26,GOLD,true)
     _label("Score       Modifier",1087,90,165,38,14,MUTED)
-    var scores: Dictionary = State.character.get("attributes",{}) if unit == null else unit.stats
+    var scores: Dictionary = _packing.attributes(member) if _packing != null else unit.stats
     for i in ATTRIBUTES.size():
         var key: String = ATTRIBUTES.keys()[i]
         var y := 134+i*57
@@ -301,6 +465,8 @@ func _spell_slot(id: String,index: int) -> void:
         page.get_node("Spell%d" % index).grab_focus()
 
 func toggle_spell(id: String) -> void:
+    if not _editable():
+        return
     if id not in Gear.SPELLBOOK.get(job,[]):
         return
     var spells: Array = _gear.prepared[member]
@@ -312,6 +478,8 @@ func toggle_spell(id: String) -> void:
 
 func _inventory() -> void:
     hint.text = "Select an item to compare. Select an equipped slot to return its item to the party."
+    if _packing != null:
+        hint.text = "Stow gear in this carrier’s pack or select a packed item to transfer." if _editable() else "Inspect only. Moving equipment requires permission."
     for i in Gear.SLOTS.size():
         var slot: String = Gear.SLOTS.keys()[i]
         var id: String = _gear.equipment[member].get(slot,"")
@@ -319,7 +487,8 @@ func _inventory() -> void:
         var b := _button("Slot_"+slot,Gear.SLOTS[slot],28 if i < 6 else 854,90+(i%6)*47,
             398,42,remove_item.bind(slot))
         b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-        b.disabled = item.is_empty()
+        var locked: bool = _gear.requires_replacement(member, slot)
+        b.disabled = item.is_empty() or locked or not _editable()
         _icon(b,id,6,5,32)
         b.add_theme_constant_override("h_separation",9)
         var style := _box(PANEL if b.disabled else FIELD,EDGE)
@@ -331,7 +500,11 @@ func _inventory() -> void:
             b.add_theme_stylebox_override(state,box)
         var detail := _label(item.get("name","Empty"),187,0,198,42,14,MUTED if b.disabled else GOLD,false,b)
         detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-        if b.disabled:
+        if locked:
+            b.tooltip_text = item.name + " • Equip another torso item before removing this one."
+        elif b.disabled and not item.is_empty():
+            b.tooltip_text = item.name + " • Inspect only"
+        elif b.disabled:
             b.tooltip_text = Gear.SLOTS[slot]+" • Empty"
         else:
             _explain(b,"Unequip %s • %s" % [item.name,item.desc])
@@ -353,9 +526,12 @@ func _inventory() -> void:
         for option in Gear.OPTIONS[key]:
             picker.add_item(option)
         picker.select(prefs[key])
+        picker.disabled = not _editable()
         picker.item_selected.connect(_set_preference.bind(key))
         _place(picker,x+width,384,182,36)
     var note := "Base sprite  ·  Layers pending" if unit != null else "Original portrait  ·  Layers pending"
+    if _packing != null and member != "created":
+        note = "Companion equipment"
     _label(note,947,380,295,44,14,MUTED)
     _spells(28,435,1224,62)
     var y := 505 if Gear.CAPACITY.has(job) else 440
@@ -390,6 +566,8 @@ func _icon(parent: Control,id: String,x,y,side) -> void:
         icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _set_preference(index: int,key: String) -> void:
+    if not _editable():
+        return
     _gear.appearance[member][key] = index
     render("Preference_"+key)
 
@@ -491,6 +669,10 @@ func _items(y: int) -> void:
         selected = ""
 
 func remove_item(slot: String) -> void:
+    if not _editable():
+        return
+    if _gear.requires_replacement(member, slot):
+        return
     var id: String = _gear.equipment[member].get(slot,"")
     if not Gear.ITEMS.data.has(id):
         return
@@ -500,19 +682,24 @@ func remove_item(slot: String) -> void:
     refresh_member("Item_"+id)
 
 func refresh_member(focus_id := "") -> void:
+    if _packing != null:
+        _packing.invalidate()
     if unit != null:
         _gear.apply_to(unit)
     render(focus_id)
 
-func equip_selected() -> void:
+func equip_selected(instance_id := "") -> void:
+    if not _editable():
+        return
     if not Gear.ITEMS.data.has(selected) or not _gear.can_wear(member,job,Gear.ITEMS.data[selected]) or _gear.bags.get(selected,0) <= 0:
         return
     var slot: String = Gear.ITEMS.data[selected].slot
-    _gear.equip(member,job,selected)
+    _gear.equip(member,job,selected,instance_id)
     selected = ""
     refresh_member("Slot_"+slot)
 
 func use_potion() -> void:
+    if ford_inspection: return
     if unit == null or not unit.alive() or unit.hp >= unit.max_hp or _gear.bags.get("healingPotion",0) <= 0:
         return
     unit.hp = mini(unit.max_hp,unit.hp + int(Gear.ITEMS.data.healingPotion.heal))
@@ -611,6 +798,8 @@ func _detail(y: int) -> void:
                 reason = "Requires " + " or ".join(item.allowed)
             else:
                 reason = "Remove the two-handed weapon first."
+    if _packing != null and Gear.ITEMS.data.has(selected):
+        lines.append("Unit weight   %d g" % _packing.mass_of(selected))
     _label(title,858,y+2,380,30,22,GOLD,true)
     var desc := _label(description,858,y+30,380,56,13,MUTED)
     desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -624,8 +813,273 @@ func _detail(y: int) -> void:
         var line := _label(lines[i],858,y+87+i*20,382,20,13,WHITE if i==0 else GOLD)
         line.tooltip_text = lines[i]
         line.mouse_filter = MOUSE_FILTER_STOP
+    if selected == "dagger" and _packing != null and _editable() and reason == "":
+        var tag: String = State.gift.unit_id(member)
+        if tag != "":
+            if _gear.bags.get("dagger",0) > 1:
+                caption = "Equip ordinary dagger"
+                _button("EquipGift","Equip Tovan’s dagger",856,676,384,36,equip_selected.bind(tag))
+            else:
+                caption = "Equip Tovan’s dagger"
     var commit := _button("ApplyItem",caption,856,718,384,36,action)
-    commit.disabled = not reason.is_empty()
+    commit.disabled = not reason.is_empty() or not _editable()
     commit.tooltip_text = reason
     if not commit.disabled:
         commit.add_theme_stylebox_override("normal",_box(Color("#21554a"),GOLD))
+
+# V3C is the live campaign sheet. Historical standalone encounter sheets keep
+# their established layout; no trial equipment or illustrative values are copied.
+const V3_SLOTS := ["helm","amulet","cloak","torso","gloves","belt","mainHand","offHand","ring","ring2","legwear","boots"]
+const V3_NAMES := ["Helm","Amulet","Cloak","Torso","Gloves","Belt","Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"]
+
+func _render_v3c(focus_id: String) -> void:
+    _label("Wolves at the Ford · Inspect" if ford_inspection else "Forest Camp",138,25,220,28,16,MUTED)
+    _button("Profile","Profile",410,24,116,30,_open_tab.bind(false),not inventory_page and not journal_page)
+    _button("Inventory","Inventory & Equipment",534,24,204,30,_open_tab.bind(true),inventory_page)
+    _button("Journal","Journal",746,24,124,30,open_journal,journal_page).disabled=ford_inspection
+    if activity_menu:
+        _button("SheetMenu","Menu",1158,25,80,28,activity_menu.open)
+    if ford_inspection:
+        _panel(28,706,448,78)
+        _label("Read-only battlefield inspection",40,715,420,50,18,GOLD)
+    else:
+        _panel(28,706,448,78)
+        for i in 3:
+            var id: String=_packing.CARRIERS[i]
+            var b=_button("Party"+str(i),_packing.display_name(id),38+64*i,715,60,50,select_carrier.bind(id),member==id)
+            b.disabled=not _packing.present(id)
+            b.tooltip_text=_packing.display_name(id)
+        var hound=State.roster.member("camp.bracken")
+        var h=_label("Bracken",232,715,58,50,12,MUTED)
+        h.tooltip_text="Hound · equipment not applicable" if hound.get("alive",false) else "Unavailable"
+        _label("Open",296,715,50,50,12,MUTED)
+        _camp_controls()
+    if journal_page:
+        _journal_v3c()
+    else:
+        _equipment_v3c()
+        if inventory_page: _inventory_v3c()
+        else: _profile_v3c()
+    if not focus_id.is_empty():
+        var b=page.find_child(focus_id,true,false)
+        if b==null or (b is BaseButton and b.disabled):
+            b=page.get_node("Journal" if journal_page else ("Inventory" if inventory_page else "Profile"))
+        b.grab_focus()
+
+func _equipment_v3c() -> void:
+    _panel(380,72,520,612)
+    _panel(532,92,216,544,Color("#131d25"),GOLD)
+    var placeholder=_label("Character model pending",542,326,196,48,16,MUTED,true)
+    placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var contact=_panel(580,605,120,1,EDGE,EDGE)
+    contact.name="FootBaseline"
+    _label("Approved modular artwork pending",520,646,240,28,12,MUTED)
+    var gear: Dictionary=_gear.equipment[member]
+    for i in V3_SLOTS.size():
+        var key:String=V3_SLOTS[i]
+        var keys=["armor","clothing"] if key=="torso" else [key]
+        var occupied=[]
+        for k in keys:
+            if gear.has(k) and gear[k]!="": occupied.append(k)
+        var slot:String=str(occupied[0]) if occupied.size() else str(keys[0])
+        var item_id:String=gear.get(slot,"")
+        var x=392 if i<6 else 832
+        var y=105+(i%6)*98
+        var b=_button("Slot_"+slot,"",x,y,56,56,remove_item.bind(slot))
+        _icon(b,item_id,8,8,40)
+        b.disabled=not inventory_page or not _editable() or item_id=="" or key=="ring2" or _gear.requires_replacement(member,slot)
+        var title=_label(V3_NAMES[i],452 if i<6 else 750,y,76,18,11,MUTED)
+        var detail=Gear.ITEMS.data.get(item_id,{}).get("name","Empty")
+        if key=="ring2": detail="Unavailable"
+        if occupied.size()>1:
+            detail+=" + clothing"
+            if inventory_page and _editable():
+                var pop=MenuButton.new()
+                pop.text="Torso"
+                pop.name="TorsoItems"
+                for k in occupied:
+                    pop.get_popup().add_item(Gear.ITEMS.data.get(gear[k],{}).get("name",k))
+                    pop.get_popup().set_item_disabled(pop.get_popup().item_count-1,_gear.requires_replacement(member,k))
+                pop.get_popup().index_pressed.connect(func(idx:int): remove_item(occupied[idx]))
+                _place(pop,452,y+37,76,25)
+        b.tooltip_text=V3_NAMES[i]+" · "+detail
+        var l=_label(detail,452 if i<6 else 750,y+19,76,32,11,WHITE)
+        l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        l.tooltip_text=detail
+        l.mouse_filter=MOUSE_FILTER_STOP
+        if i>=6: title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; l.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+func _profile_v3c() -> void:
+    _panel(42,72,328,612)
+    _panel(910,72,328,612)
+    var portrait:Texture2D=Art.Portraits.ford_wolf(member) if ford_inspection else _portrait()
+    if member=="created":
+        var hero:Dictionary=battle.entry.get("character",{}) if ford_inspection else State.character
+        portrait=Art.Portraits.texture(str(hero.get("ancestry","")),str(hero.get("gender","")),int(hero.get("hair_slot",0)))
+    if portrait!=null: _picture("Portrait",portrait,54,84,90,90)
+    var identity := _label(_name(),151,83,207,35,25,GOLD,true)
+    identity.name = "MemberName"
+    identity.tooltip_text = _name()
+    identity.mouse_filter = Control.MOUSE_FILTER_STOP
+    _label("Battlefield · Read only" if ford_inspection else protagonist_identity(),151,120,207,40,14,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var record=_inspection_record if ford_inspection else State.roster.member(member)
+    var hp="—"
+    if ford_inspection:
+        hp="%d / %d"%[unit.hp,unit.max_hp]
+    elif record.has("hp"):
+        hp="%d / %d" % [record.hp,record.get("effective_max_hp",record.get("max_hp",record.hp))]
+    _label("Hit points   "+hp,54,182,304,37,18)
+    var scores=unit.stats if ford_inspection else _packing.attributes(member)
+    _label("Primary attributes",54,236,304,28,22,GOLD,true)
+    for i in ATTRIBUTES.size():
+        var k=ATTRIBUTES.keys()[i]
+        var score=scores.get(k,scores.get(k.to_upper()))
+        _row(ATTRIBUTES[k][0],"—" if score==null else "%s  (%+d)"%[str(score),Rules.ability_mod(score)],54,275+i*44,304,ATTRIBUTES[k][1])
+    _label("Condition",54,507,304,30,20,GOLD,true)
+    _label("Unavailable" if not record.get("available",true) else ("Injured" if record.get("serious_injury",false) else ("Stable" if record.get("stabilized",false) else "Available")),54,539,304,30,16)
+    _label("Remaining AP: %d"%unit.ap if ford_inspection else _packing.load_text(member),54,574,304,50,14,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    _label("Offence",922,83,304,34,22,GOLD,true)
+    var w: Dictionary=Gear.ITEMS.data.get(_gear.equipment[member].get("mainHand",""),{})
+    _label(unit.weapon.name if ford_inspection else w.get("name","Unarmed"),922,120,304,29,18)
+    _label("Attack: %d AP · Range %d"%[unit.weapon.ap,unit.weapon.range] if ford_inspection else "Combat totals are calculated on deployment.",922,158,304,48,14,MUTED).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    _label("Defence & mobility",922,224,304,34,22,GOLD,true)
+    _label("AC %d · MR %d · Initiative %d"%[battle.physical_defense(unit),battle.magic_defense(unit),unit.initiative] if ford_inspection else "See live combat statistics in battle.",922,265,304,42,14,MUTED)
+    _label("Abilities & prepared spells",922,330,304,34,21,GOLD,true)
+    if not ford_inspection and Gear.CAPACITY.has(job):
+        _spells(922,374,304,105)
+    else:
+        _label("No prepared spell slots",922,370,304,38,14,MUTED)
+    _label("Details & preferences",922,500,304,30,21,GOLD,true)
+    _preferences_v3c(922,540)
+    hint.text="Read only · return to the same combatant and turn" if ford_inspection else "Live roster and equipment · combat totals shown in battle"
+
+func _preferences_v3c(x:int,y:int) -> void:
+    for i in 3:
+        var k=["body","helmet","portrait"][i]
+        var picker=OptionButton.new()
+        picker.name="Preference_"+k
+        picker.fit_to_longest_item=false
+        for option in Gear.OPTIONS[k]: picker.add_item(option)
+        picker.select(_gear.appearance[member][k])
+        picker.disabled=not _editable()
+        picker.item_selected.connect(_set_preference.bind(k))
+        _label(k.capitalize(),x,y+i*35,92,30,13,MUTED)
+        _place(picker,x+94,y+i*35,200,30)
+
+func _inventory_v3c() -> void:
+    _panel(42,72,328,612)
+    _panel(910,72,328,612)
+    # Render the transfer and load controls above the panels.
+    for id in ["Redistribute","CarryLoad"]:
+        var c=page.find_child(id,true,false)
+        if c: page.move_child(c,-1)
+    _label("Selected item",54,82,304,32,22,GOLD,true)
+    var detail=_label("Choose an item in the pack.",54,124,304,456,15,MUTED)
+    detail.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    if selected!="" and Gear.ITEMS.data.has(selected) and _gear.bags.get(selected,0)>0:
+        var item:Dictionary=Gear.ITEMS.data[selected]
+        var allowed=not ford_inspection and _gear.can_wear(member,job,item) if item.get("slot")!=null else false
+        detail.text=item.name+"\n\n"+item.desc+"\n\n"+"\n".join(comparison(selected) if allowed else ["Cannot equip with current role or loadout."])+"\n\nUnit weight: %d g"%State.packing.mass_of(selected)
+        var b=_button("ApplyItem","Equip",54,620,150,36,equip_selected)
+        b.disabled=not allowed or not _editable()
+        if selected=="dagger" and State.gift.unit_id(member)!="" and _editable():
+            var tag=State.gift.unit_id(member)
+            if _gear.bags.get(selected,0)>1:
+                _button("EquipGift","Equip Tovan’s dagger",54,578,304,34,equip_selected.bind(tag)).disabled=not allowed
+            else:
+                b.pressed.disconnect(equip_selected)
+                b.pressed.connect(equip_selected.bind(tag))
+                b.text="Equip gift dagger"
+    elif not ford_inspection and selected in Gear.SPELLBOOK.get(job,[]):
+        detail.text=_spell_info(selected)
+        _button("ApplyItem","Toggle preparation",54,620,150,36,toggle_spell.bind(selected)).disabled=not _editable()
+    _label("Inventory",922,82,304,32,22,GOLD,true)
+    for i in FILTERS.size():
+        var value=FILTERS[i]
+        _button("Filter"+value,value,922+(i%3)*100,124+floori(i/3.0)*34,96,30,filter_items.bind(value),category==value)
+    var sorter=OptionButton.new()
+    sorter.name="Sort"
+    for key in SORTS: sorter.add_item("Sort by "+key)
+    sorter.select(sort_mode)
+    sorter.item_selected.connect(_sort)
+    _place(sorter,922,196,304,32)
+    scroll=ScrollContainer.new()
+    scroll.name="Items"
+    scroll.follow_focus=true
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    _place(scroll,922,238,304,374)
+    var list=VBoxContainer.new()
+    scroll.add_child(list)
+    var ids=[]
+    for id in _gear.bags:
+        var item:Dictionary=Gear.ITEMS.data.get(id,{})
+        if not item.is_empty() and _gear.bags[id]>0 and (category=="All" or item.category==category.to_lower()): ids.append(id)
+    if not ford_inspection and category in ["All","Spells"]: ids.append_array(Gear.SPELLBOOK.get(job,[]))
+    ids.sort_custom(func(a,b):return _sort_key(a)<_sort_key(b))
+    for id in ids:
+        var item=Gear.ITEMS.data.get(id,{})
+        var text:String=item.name if not item.is_empty() else Rules.SPELLS[id].name
+        var b=_button("Item_"+id,text+" ×"+str(_gear.bags.get(id,1)),0,0,280,48,choose.bind(id),selected==id)
+        b.reparent(list,false)
+        b.custom_minimum_size=Vector2(280,48)
+    if ids.is_empty(): MenuTheme.label(list,"No matching items.",16,MUTED)
+    var purse=_gear.purse if ford_inspection else _packing.coins(member)
+    _label("%dg    %ds    %dc"%[purse.gold,purse.silver,purse.copper],922,650,304,25,14)
+    if not ford_inspection:
+        var portions:=0
+        for batch in _gear.provisions:
+            if batch is Dictionary: portions+=int(batch.get("count",0))
+        _label("Provisions: %d portions"%portions,922,586,304,26,14,GOLD)
+        scroll.size.y=340
+    hint.text="Read only · no equipment or inventory changes" if ford_inspection else "Select a packed item to inspect or transfer. Camp permissions remain in effect."
+
+func _journal_select(section: String) -> void:
+    journal_section=section
+    render("Journal_"+section)
+
+func _journal_v3c() -> void:
+    _panel(42,72,328,612)
+    _panel(380,72,858,612)
+    _label("Journal",54,84,304,46,32,GOLD,true)
+    var day=State.questing_day.snapshot()
+    var phase:String=day.journey.phase
+    _label("Day %d"%day.day,54,138,304,35,18)
+    var sections=["Quests","People","Places","Lore","Chronicle","Achievements"]
+    for index in sections.size():
+        var section:String=sections[index]
+        _button("Journal_"+section,section,64,198+index*66,284,52,_journal_select.bind(section),journal_section==section)
+    _label(journal_section,398,88,814,42,27,GOLD,true)
+    var notes=PackedStringArray()
+    var introduction=State.story.read("dialogue.MG01.completed")
+    match journal_section:
+        "Quests":
+            var quest="North road to Mossgate" if day.active.get("route","")=="bridge" else "Return to the Oak"
+            notes.append(quest)
+            var status="Speak with Mara at the campfire."
+            if day.agreement!="": status="Patrol agreed. Prepare to depart."
+            if not day.active.is_empty(): status="Expedition committed."
+            if phase=="evening": status="Returned to Camp. Rest and recover."
+            if phase=="morning": status="Returned to Camp. A new day begins."
+            notes.append(status)
+            if day.watch_due: notes.append("Owe Orra a night on watch.")
+        "People":
+            if introduction: notes.append("Mara, Tovan and Brother Alden — met at Forest Camp.")
+            if day.agreement!="": notes.append("Mara and Tovan agreed to guide the patrol to the oak.")
+        "Places":
+            if introduction: notes.append("Forest Camp")
+            if day.journey.wolves_seen: notes.append("The ford — wolves encountered.")
+        "Lore":
+            notes.append("No separate lore entries recorded.")
+        "Chronicle":
+            if introduction: notes.append("A Bowl by the Fire — met the people at Forest Camp.")
+            if day.agreement!="": notes.append("Agreed to the patrol.")
+            if day.journey.wolves_seen: notes.append("Wolves encountered at the ford.")
+            if not day.journey.arrival.is_empty(): notes.append("The patrol returned to Camp.")
+        "Achievements":
+            notes.append("No separate achievements recorded.")
+    if notes.is_empty(): notes.append("No entries recorded yet.")
+    var l=_label("\n\n".join(notes),398,148,814,508,20)
+    l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    hint.text="Journal reflects current campaign state. Progression and XP remain deferred."

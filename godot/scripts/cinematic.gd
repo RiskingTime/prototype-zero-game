@@ -14,6 +14,15 @@ const SCENE := "res://scenes/cinematic.tscn"
 const OPENING := "res://scenes/opening_screen.tscn"
 const INTRO := "res://assets/cinematics/opening.pzpack"
 const FOUND := "res://assets/cinematics/found.pzpack"
+const FORD_REVEAL := "res://private/film/ford-reveal.pzpack"
+const FORD_REVEAL_APPROVED_SHA256 := "5138b7d1d6212f8d70ad849909fe7218f84c77ec38b2326de909a4d959ae98a1" # Derived from the owner-approved r02 handoff.
+
+static func ford_reveal_ready() -> bool:
+    if FORD_REVEAL_APPROVED_SHA256.length()!=64 or not FileAccess.file_exists(FORD_REVEAL):
+        return false
+    if FileAccess.get_sha256(FORD_REVEAL)!=FORD_REVEAL_APPROVED_SHA256: return false
+    var checked := Pack.new()
+    return checked.load_path(FORD_REVEAL) and checked.audio!=null
 const FADE_IN := 0.4
 const FADE_OUT := 0.35
 const FAILURE_NOTICE := 1.2
@@ -22,6 +31,7 @@ const STALL_LIMIT := 4.0
 const Pack = preload("res://scripts/cinematic_pack.gd")
 
 signal advance(target: String)
+var handoff := Callable()
 
 @export var loop_while_waiting := false
 @export var pack_path := ""
@@ -35,6 +45,7 @@ var _reveal: Tween
 
 # The next film and where it leads. Set by play() just before the scene change.
 static var _pending: Dictionary = {}
+var _on_advance := Callable()
 
 @onready var film: TextureRect = $Frame/Film
 @onready var audio: AudioStreamPlayer = $Audio
@@ -55,9 +66,16 @@ var _stalled := 0.0
 var _last_position := -1.0
 
 
-static func play(tree: SceneTree, path: String, next_scene: String, title := "") -> void:
-    _pending = {"film": path, "destination": next_scene, "title": title}
+static func play(tree: SceneTree, path: String, next_scene: String, title := "", on_advance := Callable()) -> void:
+    _pending = {"film": path, "destination": next_scene, "title": title, "on_advance": on_advance}
     tree.change_scene_to_file(SCENE)
+
+
+static func select_pending_mg09_b() -> bool:
+    if _pending.get("film") != "res://assets/cinematics/MG09.pzpack":
+        return false
+    _pending["alternate_mg09"] = true
+    return true
 
 
 func _ready() -> void:
@@ -76,8 +94,11 @@ func _ready() -> void:
         fade.hide()
         _start()
         return
+    add_child(preload("res://scripts/activity_menu.gd").new())
     var request := _pending
     _pending = {}
+    alternate_mg09 = request.get("alternate_mg09",false)
+    _on_advance = request.get("on_advance",Callable())
     film_path = str(request.get("film", ""))
     destination = str(request.get("destination", OPENING))
     title_label.text = str(request.get("title", ""))
@@ -116,20 +137,62 @@ func _on_finished() -> void:
     _leave()
 
 
-func _start() -> void:
-    if not pack.load_path(film_path):
-        _fail("missing or invalid cinematic pack")
-        return
-    fx.flame = pack.flame
-    _show_time(0.0)
-    if pack.audio:
-        # Only a single explicitly voiceless shot may supply background sound.
-        if loop_while_waiting and (pack.shots.size() != 1 or not pack.shots[0].get("ambience_only", false)):
-            return
-        pack.audio.loop = loop_while_waiting
-        audio.stream = pack.audio
-        audio.play()
+# Resolve the variant against this scene's host, never a global playback flag.
+var alternate_mg09 := false
 
+func _start() -> void:
+    if film_path==FORD_REVEAL:
+        if not ford_reveal_ready() or not pack.load_path(FORD_REVEAL) or not pack.audio:
+            _fail("unapproved or invalid Ford reveal")
+            return
+        film.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        film.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        film.size=Vector2(1280,720)
+        _show_time(0.0)
+        audio.stream=pack.audio
+        audio.play()
+        return
+    var folder := "res://private/film/"
+    var key := film_path.get_file().get_basename()
+    if key not in ["opening","found","MG09"]:
+        _fail("unavailable film")
+        return
+    var durations := {"opening":180.0, "found":104.0, "MG09":55.5}
+    if not FileAccess.file_exists(folder+key+".json"):
+        pack.duration = durations[key]
+        film.hide()
+        caption.hide()
+        notice.text = "Cinematic placeholder · " + key + "\n" + title_label.text
+        notice.show()
+        return
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(folder+key+".json"))
+    if not parsed is Array or parsed.is_empty():
+        _fail("invalid timeline")
+        return
+    var timeline: Array = parsed
+    film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    film.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    film.size = Vector2(1280,720)
+    for shot in timeline:
+        if key == "MG09" and alternate_mg09 and shot.has("alternate"):
+            shot.image = shot.alternate
+        var image := Image.new()
+        if image.load_jpg_from_buffer(FileAccess.get_file_as_bytes(folder+shot.image+".bin")) != OK:
+            _fail("missing approved shot")
+            return
+        pack.frames[shot.image] = ImageTexture.create_from_image(image)
+        pack.duration = shot.start + shot.duration
+    if not is_equal_approx(pack.duration, durations[key]):
+        _fail("invalid duration")
+        return
+    pack.shots = timeline
+    pack.audio = AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(folder+key+".audio"))
+    if not pack.audio or absf(pack.audio.get_length()-pack.duration)>0.25:
+        _fail("soundtrack mismatch")
+        return
+    _show_time(0.0)
+    audio.stream = pack.audio
+    audio.play()
 
 func _process(delta: float) -> void:
     _age += delta
@@ -160,7 +223,8 @@ func _process(delta: float) -> void:
             return
     if loop_while_waiting:
         elapsed = fmod(effect_time, pack.duration)
-    _show_time(elapsed)
+    if not pack.shots.is_empty():
+        _show_time(elapsed)
 
 
 func _show_time(t: float) -> void:
@@ -271,7 +335,13 @@ func _notify_host() -> void:
 func _go() -> void:
     audio.stop()
     var tree := get_tree()
+    if not _on_advance.is_null():
+        if not _on_advance.is_valid() or not _on_advance.call():
+            destination = OPENING
+        _on_advance = Callable()
     _notify_host()
+    if handoff.is_valid() and handoff.call(destination):
+        return
     tree.change_scene_to_file.call_deferred(destination)
 
 

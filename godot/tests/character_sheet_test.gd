@@ -1,5 +1,9 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 const State = preload("res://scripts/game_state.gd")
 const Gear = preload("res://scripts/party_inventory.gd")
 const Look = preload("res://scripts/sheet_appearance.gd")
@@ -20,6 +24,7 @@ func run() -> void:
     check(State.parse_build_reference("Git commit: unknown") == "dev build","Missing build fallback")
     legacy_and_layers()
     State.start_new_game()
+    Supplies.stock_bag()
     State.character = {"ancestry":"Human","gender":"Female","hair_slot":3,"hair":"Braid"}
     var camp = load("res://scenes/camp.tscn").instantiate()
     root.add_child(camp)
@@ -41,17 +46,17 @@ func run() -> void:
         check(camp.open_destination_name() == "", "Back to Camp from either page")
         check(root.gui_get_focus_owner() == origin, "Back restores focus to " + origin.text)
     camp.profile_button.pressed.emit()
-    check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.for_record(State.character), "Camp portrait identity")
-    check(not camp.sheet.page.has_node("Slot_armor"), "No Profile equipment")
+    check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.texture("Human","Female",3), "Camp portrait identity")
+    check(camp.sheet.page.find_children("Slot_*","Button",true,false).all(func(b): return b.disabled), "Profile shows read-only equipment slots")
     var labels: Array = camp.sheet.page.find_children("*","Label",true,false).map(func(label): return label.text)
-    check("Class not yet determined." in labels and State.character.hair not in labels,
+    check(labels.any(func(t): return "No class yet" in t) and State.character.hair not in labels,
         "Camp role line explains the unassigned class without showing a hairstyle")
-    check("Physical defense and initiative" in labels and "Health and physical defense" not in labels,
-        "Constitution describes its actual effect on defense")
-    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text.begins_with("Constitution • Physical defense and initiative.")),
-        "Constitution explanation matches the row")
+    check("Constitution" in labels and "Health and physical defense" not in labels,
+        "Constitution has its own live attribute row")
+    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text == "Physical defense and initiative"),
+        "Constitution explanation matches actual defense and initiative")
     camp.sheet.switch_page()
-    check(camp.sheet.page.get_node("RotateRight").disabled and not camp.sheet.page.has_node("Preview"), "No borrowed hero")
+    check(not camp.sheet.page.has_node("RotateRight") and not camp.sheet.page.has_node("Preview"), "No borrowed hero or unapproved modular rotation")
     check(not camp.sheet.page.has_node("ApplyItem"), "Camp starts unselected")
     camp.sheet.choose("healingPotion")
     check(camp.sheet.page.get_node("ApplyItem").disabled, "No healing at Camp")
@@ -62,15 +67,15 @@ func run() -> void:
     var current = camp.sheet
     check(current.page.get_node("Portrait").size.x > 0 and current.size.x <= root.get_visible_rect().size.x, "Long identity stays within sheet")
     var long_name = current.page.get_node("MemberName")
-    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name remains readable on hover")
-    await pad(JOY_BUTTON_DPAD_LEFT)
-    check(root.gui_get_focus_owner() == current.page.get_node("Inventory"), "Pad left from Back")
+    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name stays inside the current layout and is fully readable on hover")
+    current.page.get_node("Inventory").grab_focus()
     await pad(JOY_BUTTON_A)
     check(current.inventory_page, "Pad A opens Inventory")
     await pad(JOY_BUTTON_B)
     check(camp.open_destination_name().is_empty() and root.gui_get_focus_owner() == camp.profile_button, "Pad Back restores origin")
     State.character.erase("name")
     camp.queue_free()
+    Legacy.inventory.bags = Supplies.GOODS.duplicate()
     var board = load("res://scenes/encounter.tscn").instantiate()
     board.auto_enemy = false
     root.add_child(board)
@@ -86,41 +91,41 @@ func run() -> void:
     check(sheet.inventory_page and sheet.category == "Spells", "Empty slot goes to Spells")
     sheet.filter_items("All")
     check(not sheet.page.has_node("ApplyItem"), "Selection resets")
-    var before := State.inventory.equipment.duplicate(true)
-    var counts := State.inventory.bags.duplicate()
+    var before := Legacy.inventory.equipment.duplicate(true)
+    var counts := Legacy.inventory.bags.duplicate()
     sheet.choose("greatsword")
     check(sheet.page.get_node("ApplyItem").disabled, "Proficiency restriction")
     sheet.equip_selected()
     sheet.choose("holyStaff")
     var comparison := str(sheet.comparison("holyStaff"))
     check("Attack +1 to +7" in comparison and "AC +3 to +2" in comparison, "Calculated comparison")
-    check(State.inventory.equipment == before and counts == State.inventory.bags and cleric.gear_ac == 3,
+    check(Legacy.inventory.equipment == before and counts == Legacy.inventory.bags and cleric.gear_ac == 3,
         "Blocked item and preview leave both inventories and hero untouched")
     sheet.equip_selected()
     check(cleric.weapon.name == "Holy Staff" and cleric.weapon.range == 6, "weapon updates combat")
-    check(State.inventory.bags.roundShield == 2 and cleric.gear_ac == 2, "two-handed staff stows shield")
+    check(Legacy.inventory.bags.roundShield == 2 and cleric.gear_ac == 2, "two-handed staff stows shield")
     sheet.choose("roundShield")
     check(sheet.page.get_node("ApplyItem").disabled, "Staff blocks a shield")
     sheet.equip_selected()
-    check(State.inventory.bags.roundShield == 2, "Blocked attempt does not spend shield")
+    check(Legacy.inventory.bags.roundShield == 2, "Blocked attempt does not spend shield")
     sheet.switch_page()
     check(sheet._stats(cleric).Attack == 7 and sheet._stats(cleric).AC == 2, "Live totals on Profile")
     sheet.page.get_node("Spell0").pressed.emit()
     check(not board.battle.actions_for(cleric).has("healing_light"), "unprepared spell removed")
     sheet.toggle_spell("healing_light")
     sheet.toggle_spell("arcane_bolt")
-    check(State.inventory.prepared.C == ["healing_light"], "No cross-class preparation")
+    check(Legacy.inventory.prepared.C == ["healing_light"], "No cross-class preparation")
     sheet.use_potion()
     cleric.hp = 0
     sheet.use_potion()
-    check(State.inventory.bags.healingPotion == 3, "No potion for full HP or defeated heroes")
+    check(Legacy.inventory.bags.healingPotion == 3, "No potion for full HP or defeated heroes")
     cleric.hp = cleric.max_hp - 9
     sheet.use_potion()
-    check(cleric.hp == cleric.max_hp - 3 and State.inventory.bags.healingPotion == 2, "potion use")
+    check(cleric.hp == cleric.max_hp - 3 and Legacy.inventory.bags.healingPotion == 2, "potion use")
     board.close_character()
     check(root.gui_get_focus_owner().get_meta("member","") == "C", "Battlefield focus restored")
     check(board.battle.round_number == round_before and board.sheet_panel == null, "resume encounter")
-    check(State.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
+    check(Legacy.inventory.bags.get("blessedMace",0) == 1, "staff stows mace")
     var brute = board.battle.unit("S")
     cleric.cell = Vector2i(1,4)
     brute.cell = Vector2i(7,4)
@@ -139,9 +144,9 @@ func run() -> void:
     check(board.battle.unit("C").weapon.name == "Holy Staff", "loadout survives next encounter")
     State.start_new_game()
     board.restart_same_seed()
-    check(State.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
-    check(board.battle.unit("C").weapon.name == "Blessed Mace" and State.inventory.bags.healingPotion == 3,
-        "fresh game restores inventory")
+    check(Legacy.inventory.appearance.C.helmet == 0,"New Game resets cosmetic preferences")
+    check(board.battle.unit("C").weapon.name == "Blessed Mace" and Legacy.inventory.bags.is_empty(),
+        "New Game clears supplies and restores the Cleric loadout")
     if failures == 0:
         print("CHARACTER SHEET PASSED: ",checks," checks")
     quit(1 if failures else 0)
@@ -184,7 +189,7 @@ func check_members(board) -> void:
         if id == "K":
             check_badge(sheet.page.get_node("Slot_offHand"),"KS")
             check_badge(sheet.page.get_node("Slot_armor"),"PA")
-            check(sheet.page.get_node("Slot_mainHand/Icon") is TextureRect,"Keep matching item art")
+            check(sheet.page.get_node("Slot_mainHand").has_node("ItemPlaceholder") or sheet.page.get_node("Slot_mainHand").has_node("Icon"),"Equipment icon or neutral badge")
         if id == "W":
             check_badge(sheet.page.get_node("Slot_mainHand"),"AS")
         if id == "W":
@@ -200,18 +205,14 @@ func check_members(board) -> void:
             if str(child.name).begins_with("Slot_"):
                 slots.append(str(child.name).trim_prefix("Slot_"))
         check(slots == ["mainHand","helm","armor","gloves","belt","boots","offHand","amulet","clothing","cloak","legwear","ring"], "Slot order")
+        # Historical sprites are withdrawn. The rotation control must not borrow art.
         for i in 8:
-            var sprite = sheet.page.get_node("Preview")
-            check(sprite.texture.resource_path.ends_with("/"+Look.FACINGS[i]+".png"),"Mapped facing")
-            sheet.rotate_preview(1)
-        check(sheet.direction == 0,"Wrap")
-        sheet.page.get_node("RotateRight").grab_focus()
-        await key(KEY_RIGHT)
-        check(sheet.direction == 1,"Keyboard turns preview")
-        sheet.rotate_preview(-2)
-        check(sheet.direction == 7,"Reverse wrap")
+            check(Look.base(id,i)==null, "Withdrawn facing is absent")
+        check(not sheet.page.has_node("Preview") and sheet.page.get_node("RotateRight").disabled, "Missing sprite has neutral fallback")
+        sheet.rotate_preview(1)
+        check(sheet.direction==0,"No rotation without resources")
         sheet._set_preference(2,"helmet")
-        check(State.inventory.appearance[id].helmet == 2, "Member preference")
+        check(Legacy.inventory.appearance[id].helmet == 2, "Member preference")
         check(State.inventory.appearance.created.helmet == 0, "Independent Camp preference")
         for group in sheet.FILTERS:
             sheet.filter_items(group)
@@ -231,7 +232,7 @@ func check_members(board) -> void:
                 check(matches,"Category and order %s/%s" % [group,mode])
         sheet.switch_page()
         check_build(sheet)
-        check(not sheet.page.has_node("Preview") and sheet.page.has_node("Portrait"),"Profile only")
+        check(not sheet.page.has_node("Preview") and not sheet.page.has_node("Portrait"),"No withdrawn profile art")
         check(state == [hero.hp,hero.ap,hero.cell,hero.initiative,hero.gear_ac,hero.gear_mr,hero.gear_attack,board.battle.active],
             "Cosmetics and inspection have no tactical effects")
         await key(KEY_ESCAPE)

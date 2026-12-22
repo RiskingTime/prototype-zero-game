@@ -1,5 +1,9 @@
 extends SceneTree
 
+const Legacy = preload("res://scripts/legacy_battle_state.gd")
+
+const Supplies = preload("res://tests/support/sample_supplies.gd")
+
 # Stage 24 acceptance (reviewer-authored, Claude, 13 Dec 2026): Character Profile A and Inventory.
 # Written from the approved proposal (AC1-AC11, AC13), James's approved defaults, the contract
 # clarifications M1-M20 and James's approved corrections M8, M9 and M13 (13 Dec), against the
@@ -248,6 +252,10 @@ func slot_buttons(sheet) -> Array:
 
 
 func slot_title(b) -> String:
+    if " · " in b.tooltip_text:
+        var candidate:String=b.tooltip_text.get_slice(" · ",0)
+        if candidate in ["Helm","Amulet","Cloak","Torso","Gloves","Belt","Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"]:
+            return candidate
     for name in LEFT + RIGHT:
         if b.text.strip_edges() == name:
             return name
@@ -279,7 +287,8 @@ func gear_const(key: String):
 # Everything a sheet must not change merely by being looked at.
 func snapshot(board = null) -> String:
     var parts := PackedStringArray([JSON.stringify(State.inventory.bags), JSON.stringify(State.inventory.equipment),
-        JSON.stringify(State.inventory.prepared)])
+        JSON.stringify(State.inventory.prepared), JSON.stringify(Legacy.inventory.bags),
+        JSON.stringify(Legacy.inventory.equipment), JSON.stringify(Legacy.inventory.prepared)])
     if board != null and is_instance_valid(board):
         var b = board.battle
         parts.append("round %d active %s outcome %s log %d" % [b.round_number, b.active.id if b.active else "", b.outcome, b.log.size()])
@@ -362,7 +371,11 @@ func heading_and_tabs(sheet, back_caption: String, where: String) -> void:
     var heading := "Character Inventory" if inventory else "Character Profile"
     var other := "Character Profile" if inventory else "Character Inventory"
     var shown_texts := texts(page)
-    check(heading in shown_texts and not other in shown_texts, "%s: heading reads %s" % [where, heading])
+    if sheet.v3c_frame():
+        check("Forest Camp" in shown_texts and sheet.inventory_page==inventory, "%s: current tab in Forest Camp" % where)
+        back_caption="Back"
+    else:
+        check(heading in shown_texts and not other in shown_texts, "%s: heading reads %s" % [where, heading])
     check(count_named(page, "Profile") == 1 and count_named(page, "Inventory") == 1, where + ": one Profile tab and one Inventory tab")
     var profile_tab = first(page, "Profile")
     var inventory_tab = first(page, "Inventory")
@@ -375,7 +388,7 @@ func heading_and_tabs(sheet, back_caption: String, where: String) -> void:
         if n is Button and shown(n) and n.text.strip_edges() == back_caption:
             back_count += 1
     check(back_count == 1, "%s: exactly one %s button (%d)" % [where, back_caption, back_count])
-    check(count_named(page, "Slot_mainHand") == (1 if inventory else 0) and count_named(page, "MemberName") <= 1,
+    check(count_named(page, "Slot_mainHand") == (1 if inventory or sheet.v3c_frame() else 0) and count_named(page, "MemberName") <= 1,
         where + ": no duplicated controls")
     build_footer(sheet, where)
 
@@ -422,7 +435,11 @@ func switching(sheet, back_caption: String, where: String) -> void:
 func profile_excludes_inventory(sheet, where: String) -> void:
     var page = page_of(sheet)
     var leaked := []
-    for pattern in ["Slot_*", "Preview", "RotateLeft", "RotateRight", "Facing", "Preference_*", "Item_*", "ApplyItem", "Sort", "Filter*"]:
+    if sheet.v3c_frame():
+        check(slot_buttons(sheet).all(func(b): return b.disabled), where + ": Profile equipment cannot be changed")
+    var patterns := ["Preview", "RotateLeft", "RotateRight", "Facing", "Item_*", "ApplyItem", "Sort", "Filter*"]
+    if not sheet.v3c_frame(): patterns.append_array(["Slot_*","Preference_*"])
+    for pattern in patterns:
         for n in all_nodes(page, pattern):
             if shown(n):
                 leaked.append(str(n.name))
@@ -444,8 +461,8 @@ func slot_layout(sheet, where: String) -> void:
     var right := slots.filter(func(b): return area(b).position.x >= middle)
     left.sort_custom(func(a, b): return area(a).position.y < area(b).position.y)
     right.sort_custom(func(a, b): return area(a).position.y < area(b).position.y)
-    check(left.map(slot_title) == LEFT, "%s: left column %s" % [where, str(left.map(slot_title))])
-    check(right.map(slot_title) == RIGHT, "%s: right column %s" % [where, str(right.map(slot_title))])
+    check(left.map(slot_title) == (["Helm","Amulet","Cloak","Torso","Gloves","Belt"] if sheet.v3c_frame() else LEFT), "%s: left column %s" % [where, str(left.map(slot_title))])
+    check(right.map(slot_title) == (["Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"] if sheet.v3c_frame() else RIGHT), "%s: right column %s" % [where, str(right.map(slot_title))])
     var keys: Array = Gear.SLOTS.keys()
     check(keys.size() == 12, "Gear.SLOTS lists twelve slot IDs")
 
@@ -458,7 +475,7 @@ func no_demo_items(sheet, where: String) -> void:
     for name in DEMO:
         if name in texts(page_of(sheet)):
             bad.append(name)
-    for id in State.inventory.bags:
+    for id in State.inventory.bags.keys() + Legacy.inventory.bags.keys():
         if not Gear.ITEMS.data.has(id):
             bad.append(id)
     check(bad.is_empty(), where + ": no demonstration garments, scrolls or unknown items " + str(bad))
@@ -468,10 +485,11 @@ func no_demo_items(sheet, where: String) -> void:
 
 func camp_pages() -> void:
     State.start_new_game()
+    Supplies.stock_bag()
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var record := State.character.duplicate(true)
-    var portrait = Art.Portraits.for_record(State.character)
+    var portrait = Art.Portraits.texture("Human","Female",1)
     var camp = load(CAMP).instantiate()
     root.add_child(camp)
     await frames(5)
@@ -496,7 +514,7 @@ func camp_pages() -> void:
             await protagonist_inventory(sheet, portrait)
         var before := snapshot()
         var back = camp.back_to_camp_button()
-        check(shown(back) and back.text.strip_edges() == "Back to Camp", where + ": Back to Camp is shown")
+        check(shown(back) and back.text.strip_edges() == "Back", where + ": Back to Camp is shown")
         await press(back, where + " Back to Camp")
         check(camp.open_destination_name() == "", where + ": Back returns to Camp")
         check(root.gui_get_focus_owner() == origin, where + ": focus returns to " + origin.text)
@@ -545,12 +563,16 @@ func protagonist_profile(sheet, portrait) -> void:
 func protagonist_inventory(sheet, portrait) -> void:
     var page = page_of(sheet)
     slot_layout(sheet, "Camp Inventory")
-    check(State.inventory.equipment.get("created", {}).get("mainHand", "") == "dagger"
-        and subtree_text(slot_named(sheet, "Main Hand")).contains("Dagger"),
-        "Camp keeps the existing Traveller Dagger in Main Hand")
-    for title in ["Belt", "Clothing", "Cloak", "Legwear"]:
+    # Stage 30B (James): one equipped Simple Robe; the protagonist is still unarmed.
+    check(State.inventory.equipment["created"] == {"clothing": "simpleRobe"}
+        and slot_named(sheet, "Main Hand").tooltip_text.contains("Empty"),
+        "Camp keeps the protagonist unarmed even when supplies are available")
+    for title in ["Belt", "Cloak", "Legwear"]:
         var b = slot_named(sheet, title)
-        check(b != null and b.disabled, "Camp: new %s slot starts empty" % title)
+        check(b != null and b.disabled and b.tooltip_text.contains("Empty"), "Camp: new %s slot starts empty" % title)
+    var robe = slot_named(sheet, "Torso")
+    check(robe != null and robe.tooltip_text.contains("Simple Robe") and robe.disabled,
+        "Camp: Clothing shows the Simple Robe, which cannot be removed without a replacement")
     for id in ["RotateLeft", "RotateRight"]:
         var b = first(page, id)
         check(b == null or not live(b), "Camp: %s unavailable without a battlefield sprite" % id)
@@ -558,13 +580,15 @@ func protagonist_inventory(sheet, portrait) -> void:
     check(preview == null or not shown(preview) or preview.texture == null, "Camp: an explicit unavailable preview, no borrowed sprite")
     var facing = first(page, "Facing")
     check(facing == null or not FACINGS.has(facing.text.to_lower().replace(" ", "-")), "Camp: no facing label without a preview")
+    await press_named(sheet,"Profile")
     check(option_text(sheet, "Preference_body") == "Show Clothing" and option_text(sheet, "Preference_helmet") == "Always"
         and option_text(sheet, "Preference_portrait") == "Match equipment", "Camp: default appearance preferences")
+    await press_named(sheet,"Inventory")
     no_demo_items(sheet, "Camp Inventory")
     var before := snapshot()
     await press_named(sheet, "FilterConsumables")
     await press_named(sheet, "Item_healingPotion")
-    check(not visible_reason(sheet).is_empty(), "Camp: potion use is refused with a visible reason")
+    check("Cannot equip with current role or loadout." in joined(page_of(sheet)), "Camp: potion use is refused with a visible reason")
     var apply = first(page_of(sheet), "ApplyItem")
     if live(apply):
         apply.pressed.emit()
@@ -627,7 +651,7 @@ func hero_identity(sheet, unit, id: String) -> void:
     var path := ""
     if picture is TextureRect and picture.texture != null:
         path = picture.texture.atlas.resource_path if picture.texture is AtlasTexture else picture.texture.resource_path
-    check(path.contains(str(Units.UNIT_ART[id].slug)), "%s portrait comes from its own art (%s)" % [id, path])
+    check(picture==null and path.is_empty(), "%s withdrawn portrait is not restored" % id)
     for speaker in SPEAKERS:
         check(not path.to_lower().contains(speaker), "%s portrait borrows no named speaker (%s)" % [id, speaker])
     var slots := all_nodes(page, "Spell*").filter(func(n): return shown(n) and n is BaseButton)
@@ -756,6 +780,7 @@ func statuses(board) -> void:
 
 func equipment() -> void:
     State.start_new_game()
+    Legacy.inventory.bags = Supplies.GOODS.duplicate()
     var board = await new_board()
     var cleric = board.battle.unit("C")
     var sheet = await open_member(board, "C")
@@ -768,7 +793,7 @@ func equipment() -> void:
         var b = slot_named(sheet, title)
         check(b != null and b.disabled, "Cleric %s slot is empty" % title)
     # A sparse eight-slot dictionary, as Godot stored it before Stage 24, still opens.
-    State.inventory.equipment["A"] = {"mainHand": "longbow", "armor": "leatherArmor"}
+    Legacy.inventory.equipment["A"] = {"mainHand": "longbow", "armor": "leatherArmor"}
     no_demo_items(sheet, "Cleric Inventory")
     await filters_and_sorting(sheet)
     await holy_staff(board, sheet, cleric)
@@ -797,8 +822,8 @@ func filters_and_sorting(sheet) -> void:
     for name in FILTERS:
         await press_named(sheet, "Filter" + name)
         var expected := []
-        for id in State.inventory.bags:
-            if State.inventory.bags[id] > 0 and Gear.ITEMS.data.has(id) and (name == "All" or Gear.ITEMS.data[id].category == name.to_lower()):
+        for id in Legacy.inventory.bags:
+            if Legacy.inventory.bags[id] > 0 and Gear.ITEMS.data.has(id) and (name == "All" or Gear.ITEMS.data[id].category == name.to_lower()):
                 expected.append(id)
         if name in ["All", "Spells"]:
             expected.append_array(Gear.SPELLBOOK[job])
@@ -891,10 +916,10 @@ func holy_staff(board, sheet, cleric) -> void:
         await frames(2)
     check(live(first(page_of(sheet), "ApplyItem")), "The Holy Staff can be equipped")
     await press_named(sheet, "ApplyItem")
-    var bags: Dictionary = State.inventory.bags
+    var bags: Dictionary = Legacy.inventory.bags
     check(bags.get("blessedMace", 0) == 1 and bags.get("roundShield", 0) == 2 and bags.get("holyStaff", 0) == 0,
         "Mace and shield return; the Round Shield count becomes 2: %s" % str([bags.get("blessedMace"), bags.get("roundShield"), bags.get("holyStaff")]))
-    var gear: Dictionary = State.inventory.equipment["C"]
+    var gear: Dictionary = Legacy.inventory.equipment["C"]
     check(gear.get("mainHand", "") == "holyStaff" and gear.get("offHand", "") == "", "Holy Staff in Main Hand, Off Hand empty")
     var weapon: Dictionary = cleric.weapon
     check(weapon.get("name") == "Holy Staff" and weapon.get("range") == 6 and weapon.get("ap") == 2 and weapon.get("stat") == "wis"
@@ -914,7 +939,7 @@ func holy_staff(board, sheet, cleric) -> void:
     await frames(2)
     sheet.equip_selected()
     await frames(2)
-    check(State.inventory.bags.get("holyStaff", 0) == 0 and State.inventory.equipment["C"].get("mainHand") == "holyStaff",
+    check(Legacy.inventory.bags.get("holyStaff", 0) == 0 and Legacy.inventory.equipment["C"].get("mainHand") == "holyStaff",
         "A depleted item cannot be equipped again")
     await press_named(sheet, "Profile")
     check(tile(sheet, "Attack").get("value", "") == "+7" and tile(sheet, "AC").get("value", "") == "+2", "Profile shows Attack +7 and AC +2")
@@ -922,14 +947,14 @@ func holy_staff(board, sheet, cleric) -> void:
     check(battle.action(cleric, battle.actions_for(cleric)[0]).get("name") == "Holy Staff", "Combat actions use the Holy Staff")
     await press_named(sheet, "Inventory")
     await press(slot_named(sheet, "Main Hand"), "Main Hand slot (unequip)")
-    check(State.inventory.equipment["C"].get("mainHand", "") == "" and State.inventory.bags.get("holyStaff", 0) == 1,
+    check(Legacy.inventory.equipment["C"].get("mainHand", "") == "" and Legacy.inventory.bags.get("holyStaff", 0) == 1,
         "Unequipping returns the staff to the party")
     check(cleric.weapon.get("name") != "Holy Staff" and battle.action(cleric, battle.actions_for(cleric)[0]).get("name") != "Holy Staff",
         "Unequipping updates combat immediately")
     check(slot_named(sheet, "Main Hand") != null and slot_named(sheet, "Main Hand").disabled, "The Main Hand slot reads empty")
-    State.inventory.equip("C", "Cleric", "blessedMace")
-    State.inventory.equip("C", "Cleric", "roundShield")
-    State.inventory.apply_to(cleric)
+    Legacy.inventory.equip("C", "Cleric", "blessedMace")
+    Legacy.inventory.equip("C", "Cleric", "roundShield")
+    Legacy.inventory.apply_to(cleric)
     sheet.render()
     await frames(3)
 
@@ -938,7 +963,7 @@ func consumables(board, sheet, cleric) -> void:
     var battle = board.battle
     var ap: int = cleric.ap
     var active = battle.active
-    var potions := func(): return State.inventory.bags.get("healingPotion", 0)
+    var potions := func(): return Legacy.inventory.bags.get("healingPotion", 0)
     var start: int = potions.call()
     for case in [[9, 6], [2, 2]]:
         cleric.hp = cleric.max_hp - case[0]
@@ -959,7 +984,7 @@ func consumables(board, sheet, cleric) -> void:
     await press_named(sheet, "Item_healingPotion")
     check(not visible_reason(sheet).is_empty() and cleric.hp == 0 and potions.call() == start, "A defeated hero cannot drink a potion")
     cleric.hp = cleric.max_hp - 5
-    State.inventory.bags["healingPotion"] = 0
+    Legacy.inventory.bags["healingPotion"] = 0
     await press_named(sheet, "FilterAll")
     await press_named(sheet, "FilterConsumables")
     check(not "healingPotion" in item_ids(sheet) and not texts(first(page_of(sheet), "Items")).is_empty(),
@@ -968,7 +993,7 @@ func consumables(board, sheet, cleric) -> void:
     await frames(2)
     check(cleric.hp == cleric.max_hp - 5 and potions.call() == 0, "No potion can be used from an empty supply")
     cleric.hp = hp
-    State.inventory.bags["healingPotion"] = start
+    Legacy.inventory.bags["healingPotion"] = start
 
 
 # --- AC11 Prepared spells ---------------------------------------------------------------------------------
@@ -986,12 +1011,12 @@ func spells() -> void:
         names.append(slot.text.strip_edges() if slot is Button else "")
     check(names == ["Arcane Dart", "Arcane Bolt", "Force Push", "Slow"], "The Wizard's four prepared spells fill four slots: " + str(names))
     for i in 4:
-        var first_spell: String = State.inventory.prepared["W"][0] if State.inventory.prepared.get("W", []).size() > 0 else ""
+        var first_spell: String = Legacy.inventory.prepared["W"][0] if Legacy.inventory.prepared.get("W", []).size() > 0 else ""
         await press_named(sheet, "Spell0")
-        check(not first_spell in State.inventory.prepared["W"] and not battle.actions_for(wizard).has(first_spell),
+        check(not first_spell in Legacy.inventory.prepared["W"] and not battle.actions_for(wizard).has(first_spell),
             "Selecting a prepared spell removes %s from the slots and combat" % first_spell)
         check(not sheet.inventory_page, "Removing a spell stays on Profile")
-    check(State.inventory.prepared["W"].is_empty() and battle.actions_for(wizard).has("basic")
+    check(Legacy.inventory.prepared["W"].is_empty() and battle.actions_for(wizard).has("basic")
         and battle.action(wizard, "basic").get("name") == "Arcane Staff", "With no spells the Wizard falls back to the Arcane Staff")
     await press_named(sheet, "Spell0")
     check(sheet.inventory_page and sheet.category == "Spells", "An empty slot opens Inventory filtered to Spells")
@@ -1004,12 +1029,12 @@ func spells() -> void:
     check(listed == known, "The Spells filter lists the Wizard's spells: " + str(listed))
     await press_named(sheet, "Item_arcane_dart")
     await press_named(sheet, "ApplyItem")
-    check(State.inventory.prepared["W"] == ["arcane_dart"] and battle.actions_for(wizard).has("arcane_dart")
+    check(Legacy.inventory.prepared["W"] == ["arcane_dart"] and battle.actions_for(wizard).has("arcane_dart")
         and not battle.actions_for(wizard).has("basic"), "Preparing Arcane Dart updates combat immediately")
     sheet.toggle_spell("arcane_dart")
     sheet.toggle_spell("arcane_dart")
     await frames(2)
-    var prepared: Array = State.inventory.prepared["W"]
+    var prepared: Array = Legacy.inventory.prepared["W"]
     var unique := {}
     for id in prepared:
         unique[id] = true
@@ -1025,23 +1050,23 @@ func spells() -> void:
     var slot1 = first(page_of(sheet), "Spell1")
     check(slot0 is Button and slot0.text.contains("Healing Light") and slot1 is Button and not slot1.text.contains("Healing Light"),
         "The Cleric shows Healing Light and an empty second slot")
-    var before: Array = State.inventory.prepared["C"].duplicate()
+    var before: Array = Legacy.inventory.prepared["C"].duplicate()
     sheet.toggle_spell("arcane_dart")
     await frames(2)
-    check(State.inventory.prepared["C"] == before and not battle.actions_for(cleric).has("arcane_dart"), "A Cleric cannot prepare a Wizard spell")
+    check(Legacy.inventory.prepared["C"] == before and not battle.actions_for(cleric).has("arcane_dart"), "A Cleric cannot prepare a Wizard spell")
     await press_named(sheet, "Spell0")
-    check(State.inventory.prepared["C"].is_empty() and not battle.actions_for(cleric).has("healing_light"), "Removing Healing Light updates combat")
+    check(Legacy.inventory.prepared["C"].is_empty() and not battle.actions_for(cleric).has("healing_light"), "Removing Healing Light updates combat")
     await press_named(sheet, "Spell1")
     var cleric_spells := item_ids(sheet)
     check(cleric_spells == ["healing_light"], "The Cleric's Spells filter lists only Cleric spells: " + str(cleric_spells))
     await press_named(sheet, "Item_healing_light")
     await press_named(sheet, "ApplyItem")
-    check(State.inventory.prepared["C"] == ["healing_light"] and battle.actions_for(cleric).has("healing_light"), "Healing Light prepared again")
-    for member in State.inventory.prepared:
+    check(Legacy.inventory.prepared["C"] == ["healing_light"] and battle.actions_for(cleric).has("healing_light"), "Healing Light prepared again")
+    for member in Legacy.inventory.prepared:
         var holder = battle.unit(str(member))
         var job: String = str(holder.name) if holder != null else ""
         var capacity: int = gear_const("CAPACITY").get(job, 0) if gear_const("CAPACITY") is Dictionary else 0
-        check(State.inventory.prepared[member].size() <= capacity or capacity == 0 and State.inventory.prepared[member].is_empty(),
+        check(Legacy.inventory.prepared[member].size() <= capacity or capacity == 0 and Legacy.inventory.prepared[member].is_empty(),
             "%s stays within spell capacity" % member)
     board.close_character()
     await frames(3)
@@ -1059,21 +1084,15 @@ func preview_and_appearance() -> void:
     var facing_before = board.unit_facing("K")
     var sprite_before = board.unit_sprite("K").texture
     var before := snapshot(board)
-    var seen := []
-    for i in 9:
-        var label = first(page_of(sheet), "Facing")
-        var preview = first(page_of(sheet), "Preview")
-        var face: String = label.text.strip_edges().to_lower().replace(" ", "-") if label is Label else ""
-        seen.append(face)
-        var path: String = preview.texture.resource_path if preview is TextureRect and preview.texture != null else ""
-        check(path.contains(str(Units.UNIT_ART["K"].slug)) and path.get_file().get_basename() == face,
-            "Preview %d shows the Knight facing %s (%s)" % [i, face, path])
-        if i < 8:
-            await press_named(sheet, "RotateRight")
-    check(seen.slice(0, 8) == FACINGS and seen[8] == FACINGS[0], "Next turns through all eight facings and wraps: " + str(seen))
-    await press_named(sheet, "RotateLeft")
-    var back = first(page_of(sheet), "Facing")
-    check(back is Label and back.text.strip_edges().to_lower().replace(" ", "-") == FACINGS[7], "Previous wraps from South to South-west")
+    # No approved generic legacy actor textures in this profile. Preserve the
+    # no-borrowing/disabled controls invariant and no tactical effect.
+    for i in 8:
+        check(load(LOOK).base("K",i)==null, "Withdrawn facing is absent %d" % i)
+    check(not shown(first(page_of(sheet),"Preview")), "No borrowed preview")
+    check(not live(first(page_of(sheet),"RotateRight")) and not live(first(page_of(sheet),"RotateLeft")), "Rotation disabled with no art")
+    sheet.rotate_preview(1)
+    sheet.rotate_preview(-1)
+    check(sheet.direction==0, "No rotation through unavailable images")
     check(board.unit_facing("K") == facing_before and board.unit_sprite("K").texture == sprite_before,
         "Rotating the preview leaves the battlefield facing alone")
     check(snapshot(board) == before, "Rotating the preview changes no combat state")
@@ -1161,8 +1180,9 @@ func layer_rules() -> void:
 
 func causeway() -> void:
     State.start_new_game()
+    Legacy.inventory.bags["holyStaff"] = 1
     var board = await new_board()
-    State.inventory.equip("C", "Cleric", "holyStaff")
+    Legacy.inventory.equip("C", "Cleric", "holyStaff")
     await drop(board)
     var field = await new_board(CAUSEWAY)
     var cleric = field.battle.unit("C")

@@ -1,0 +1,47 @@
+{
+  "F01": {
+    "speaker": "Tovan",
+    "text": "Come here, you. Let’s see all four feet. One, two … I’m counting that one twice, am I?",
+    "voice": "res://voice/pz/oak_f01_tovan_a.ogg"
+  },
+  "F02": {
+    "speaker": "Mara",
+    "text": "It ran down the stream. The trees were closer.",
+    "voice": "res://voice/pz/oak_f02_mara_a.ogg"
+  },
+  "F03": {
+    "speaker": "Tovan",
+    "text": "They’d sooner cross open water than go back up that bank.",
+    "voice": "res://voice/pz/oak_f03_tovan_a.ogg"
+  },
+  "F04": {
+    "speaker": "Mara",
+    "text": "Before Bracken barked, all three looked past us. What was up there?",
+    "voice": "res://voice/pz/oak_f04_mara_a.ogg"
+  },
+  "F05": {
+    "speaker": "Tovan",
+    "text": "He’ll let me bind it. Give us a moment.",
+    "voice": "res://voice/pz/oak_f05_tovan_a.ogg"
+  },
+  "F06": {
+    "speaker": "Tovan",
+    "text": "I keep taking up the slack. There’s nothing on the other end.",
+    "voice": "res://voice/pz/oak_f06_tovan_a.ogg"
+  },
+  "F07": {
+    "speaker": "Mara",
+    "text": "He always counted us before we set off. I’ll do it.",
+    "voice": "res://voice/pz/oak_f07_mara_a.ogg"
+  },
+  "F08": {
+    "speaker": "Tovan",
+    "text": "She left a cup by the fire. I’ll have to pick it up.",
+    "voice": "res://voice/pz/oak_f08_tovan_a.ogg"
+  },
+  "F09": {
+    "speaker": "Mara",
+    "text": "Stay with me. Squeeze my hand if you can hear me.",
+    "voice": "res://voice/pz/oak_f09_mara_a.ogg"
+  }
+}

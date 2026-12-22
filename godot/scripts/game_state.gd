@@ -11,6 +11,7 @@ extends RefCounted
 # conversation can be closed and reopened without losing what it decided. dice_seed seeds the
 # d20 the conversations roll.
 
+const Roster = preload("res://scripts/campaign_roster.gd")
 const Options = preload("res://scripts/character_options.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Facts = preload("res://scripts/narrative/fact_store.gd")
@@ -18,7 +19,11 @@ const Dialogues = preload("res://scripts/dialogue/dialogue_catalogue.gd")
 
 # The identity being chosen in the creator. Empty until a game starts.
 static var inventory := preload("res://scripts/party_inventory.gd").new()
-static var market := preload("res://scripts/trade.gd").new()
+static var roster := Roster.new(inventory)
+static var market := preload("res://scripts/trade.gd").new(inventory.purse)
+static var packing := preload("res://scripts/campaign_packing.gd").new(roster)
+static var gift := preload("res://scripts/campaign_gift.gd").new()
+static var questing_day := preload("res://scripts/questing_day.gd").new()
 static var draft: Dictionary = {}
 # The finished character record. Empty until the creator's Begin is pressed. Holds
 # "ancestry", "gender", "hair" (the hairstyle's name) and "hair_slot" (its portrait slot).
@@ -30,8 +35,14 @@ static var dice_seed: int = randi()
 
 # New Game: discard any earlier draft, character and story so no choice carries over.
 static func start_new_game() -> void:
+    preload("res://scripts/legacy_battle_state.gd").reset()
     inventory = preload("res://scripts/party_inventory.gd").new()
-    market = preload("res://scripts/trade.gd").new()
+    inventory.equipment["created"] = {"clothing":"simpleRobe"}
+    roster = Roster.new(inventory)
+    market = preload("res://scripts/trade.gd").new(inventory.purse)
+    gift = preload("res://scripts/campaign_gift.gd").new()
+    questing_day = preload("res://scripts/questing_day.gd").new()
+    packing = preload("res://scripts/campaign_packing.gd").new(roster)
     draft = Options.default_draft()
     character = {}
     story = Dialogues.new_story()
@@ -40,8 +51,15 @@ static func start_new_game() -> void:
 
 # Give the creator a draft to edit if it was opened without New Game.
 static func ensure_draft() -> Dictionary:
+    gift.interrupt()
+    questing_day.cancel()
+    packing.invalidate()
     if draft.is_empty():
         draft = Options.default_draft()
+        # Settings previews a separate copy, never the live character or its progression.
+        if draft_is_complete(character):
+            for field in ["ancestry", "gender", "hair_slot"]:
+                draft[field] = character[field]
     return draft
 
 
@@ -54,6 +72,9 @@ static func draft_is_complete(choice: Dictionary) -> bool:
 
 # Turn the draft into the character record. Returns an empty record if a choice is missing.
 static func finish_draft() -> Dictionary:
+    if not character.is_empty():
+        draft = {}
+        return character.duplicate(true)
     if not draft_is_complete(draft):
         return {}
     var slot := int(draft["hair_slot"])
@@ -63,9 +84,11 @@ static func finish_draft() -> Dictionary:
         "hair": Portraits.label(draft["ancestry"], draft["gender"], slot),
         "hair_slot": slot,
     }
-    # The draft is used up; reopening the creator starts from the defaults.
+    # Settings can also start the first session without going through New Game.
+    if not inventory.equipment.has("created"):
+        inventory.equipment["created"] = {"clothing":"simpleRobe"}
     draft = {}
-    return character
+    return character.duplicate(true)
 
 
 # A name or class shows only once the record has one; the protagonist starts without either.

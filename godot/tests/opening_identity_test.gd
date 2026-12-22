@@ -41,9 +41,16 @@ func through_film(film: String, next: String) -> void:
     var movie = current_scene if current_scene and current_scene.scene_file_path == "res://scenes/cinematic.tscn" else null
     var picture := movie.find_child("Film", true, false) as TextureRect if movie else null
     var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer if movie else null
-    verify(movie != null and movie.film_path == film and movie.failure.is_empty() and picture != null
-        and picture.texture != null and audio != null and audio.stream is AudioStreamOggVorbis
-        and audio.playing, "Cinematic " + film)
+    var private_media := FileAccess.file_exists("res://private/film/" + film.get_file().get_basename() + ".json")
+    verify(movie != null and movie.film_path == film and movie.failure.is_empty() and picture != null and audio != null, "Cinematic " + film)
+    if movie != null:
+        if private_media:
+            verify(picture.texture != null and audio.stream is AudioStreamOggVorbis and audio.playing, "Approved film presents picture and audio")
+        else:
+            verify(movie.notice.visible and movie.pack.shots.is_empty() and audio.stream == null and not audio.playing, "Neutral film has no private media")
+        for i in 240:
+            if movie.accepts_input(): break
+            await process_frame
     await press("Skip")
     for i in 240:
         if current_scene and current_scene.scene_file_path == next and current_scene.is_node_ready():
@@ -81,7 +88,13 @@ func _run() -> void:
     var preview := current_scene.find_child("Portrait", true, false) as TextureRect
     var first: Texture2D = preview.texture if preview else null
     await press("Hair03")
-    verify(first != null and preview != null and preview.texture != null and first != preview.texture, "Portrait must change")
+    var portraits = preload("res://scripts/portrait_registry.gd")
+    verify(first != null and preview != null and preview.texture == portraits.texture("Human", "Female", 3), "Selected third portrait")
+    verify(current_scene.hair_label().text == portraits.label("Human", "Female", 3), "Selected third hairstyle")
+    if FileAccess.file_exists(str(portraits.entry("Human", "Female", 1).file)):
+        verify(first != preview.texture, "Approved portrait must change")
+    else:
+        verify(first == portraits.placeholder() and preview.texture == portraits.placeholder(), "Neutral portraits never substitute art")
     await press("Begin")
     # Stage 21A (writer update, see PR): the film now leads to the first evening by the fire
     # (MG01). Rest by the fire to reach Camp.

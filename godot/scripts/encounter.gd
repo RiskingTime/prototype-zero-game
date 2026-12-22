@@ -5,7 +5,6 @@ extends "res://scripts/battlefield.gd"
 
 const EncounterRules = preload("res://scripts/encounter_rules.gd")
 const CombatFeedback = preload("res://scripts/combat_feedback.gd")
-const RollDialog = preload("res://scripts/roll_dialog.gd")
 const DEFAULT_CAMERA_SIZE := VIEWPORT_HEIGHT_PX / PIXELS_PER_UNIT
 const ENEMY_STEP_SECONDS := 0.55
 const UNIT_COLOURS := {
@@ -19,7 +18,8 @@ const ENEMY_TEXT := Color(1.0, 0.56, 0.48)
 const ACTIVE_TEXT := Color(1.0, 0.84, 0.35)
 
 const Sheet = preload("res://scripts/character_sheet.gd")
-const State = preload("res://scripts/game_state.gd")
+# Inherited by both legacy maps and their directional equipment snapshots.
+const State = preload("res://scripts/legacy_battle_state.gd")
 var sheet_panel: PanelContainer
 var _inspected_id := ""
 
@@ -39,6 +39,12 @@ var _route_cost := Label.new()
 var _marks_root: Node3D
 var _hover_marker: Node3D
 var _hover_cell := Vector2i(-1, -1)
+var movement_presenter := preload("res://scripts/movement_presenter.gd").new()
+var camera_follow := true
+var _camera_turn := []
+var _recenter_pending := false
+var _speed_button: Button
+var _pending_sheet := {}
 var _enemy_timer: Timer
 var _seed_rng := RandomNumberGenerator.new()
 var _build_reference := ""
@@ -53,6 +59,8 @@ var _active_label: Label
 var _action_bar: HBoxContainer
 var _preview_label: Label
 var _log_label: Label
+var _full_log: RichTextLabel
+var _resolution_history := PackedStringArray()
 var _camp_button: Button
 var _end_button: Button
 var _action_bar_key := ""
@@ -60,6 +68,10 @@ var _roll_dialog: CanvasLayer
 
 
 func _ready() -> void:
+    movement_presenter.name = "MovementPresenter"
+    add_child(movement_presenter)
+    if DisplayServer.get_name() == "headless":
+        movement_presenter.set_speed(&"instant")
     super._ready()
     $HUD/Instructions.hide()
     _pawn.hide()
@@ -99,9 +111,6 @@ func _ready() -> void:
     # After the panels, so damage and Miss draw above them. The character sheet is added
     # to the HUD later and the roll dialog has its own higher layer, so both still cover it.
     $HUD.add_child(_feedback)
-    _roll_dialog = RollDialog.new()
-    _roll_dialog.name = "RollDialog"
-    add_child(_roll_dialog)
     new_battle()
 
 
@@ -121,6 +130,8 @@ func restart_same_seed() -> void:
 
 
 func select_action(id: String) -> bool:
+    if is_presenting():
+        return false
     if is_roll_dialog_open() or not _hero_turn() or not battle.actions_for(battle.active).has(id):
         return false
     selected_action_id = id
@@ -132,10 +143,13 @@ func select_action(id: String) -> bool:
 # Acts on a cell for the active hero: the selected action if a unit stands there,
 # otherwise a move. Returns true if something happened.
 func play_cell(cell: Vector2i) -> bool:
+    if is_presenting():
+        return false
     if not _hero_turn() or is_roll_dialog_open():
         return false
     var target = battle.unit_at(cell)
     var done := false
+    var move_before := battle.movement_serial
     var serial := _resolution_serial()
     if target != null:
         if target == battle.active and selected_action_id != "healing_light":
@@ -150,7 +164,9 @@ func play_cell(cell: Vector2i) -> bool:
             _hint = battle.last_error if cell.x >= 0 else ""
     if done:
         _hint = ""
-        if not _present_resolution(serial, _after_hero_action):
+        if battle.movement_serial != move_before:
+            _present_move(_after_hero_action)
+        elif not _present_resolution(serial, _after_hero_action):
             _after_hero_action()
         return true
     _refresh()
@@ -158,6 +174,8 @@ func play_cell(cell: Vector2i) -> bool:
 
 
 func end_player_turn() -> void:
+    if is_presenting():
+        return
     if not _hero_turn() or is_roll_dialog_open():
         return
     battle.end_turn()
@@ -165,7 +183,7 @@ func end_player_turn() -> void:
 
 
 func unit_node(id: String) -> Node3D:
-    return _unit_nodes.get(id)
+    return _unit_nodes.get(id) if is_instance_valid(_unit_nodes.get(id)) else null
 
 
 func roll_dialog() -> CanvasLayer:
@@ -173,7 +191,7 @@ func roll_dialog() -> CanvasLayer:
 
 
 func is_roll_dialog_open() -> bool:
-    return _roll_dialog != null and _roll_dialog.is_open()
+    return false
 
 
 func reachable_overlay() -> Dictionary:
@@ -229,12 +247,18 @@ func preview_for(cell: Vector2i) -> String:
 # --- Battle flow -----------------------------------------------------------------------
 
 func _start(battle_seed: int) -> void:
+    _pending_sheet.clear()
+    _recenter_pending = false
+    movement_presenter.cancel_session()
+    _marks_root.show()
     if _roll_dialog != null:
         _roll_dialog.cancel()
     _enemy_timer.stop()
     for caption in _feedback.get_children():
         _feedback.remove_child(caption)
         caption.queue_free()
+    _resolution_history.clear()
+    if is_instance_valid(_full_log): _full_log.clear()
     battle.start(battle_seed, State.inventory)
     _hint = ""
     _turn_changed()
@@ -245,6 +269,12 @@ func _hero_turn() -> bool:
 
 
 func _turn_changed() -> void:
+    # A refresh of the same actor is not a new turn. A round rollover
+    # can be a genuine new turn even when the actor ID stays the same.
+    var key := [battle.battle_session, battle.round_number, battle._turn_index]
+    if key != _camera_turn:
+        _camera_turn = key
+        camera_follow = true
     if _hero_turn():
         selected_action_id = battle.actions_for(battle.active)[0]
     _refresh()
@@ -252,17 +282,24 @@ func _turn_changed() -> void:
 
 
 func _schedule_enemy() -> void:
+    if is_presenting():
+        return
     if not is_instance_valid(sheet_panel) and auto_enemy and battle.outcome.is_empty() and battle.active.team == "enemy":
-        _enemy_timer.start(ENEMY_STEP_SECONDS)
+        _enemy_timer.start(ENEMY_STEP_SECONDS * (0.5 if movement_presenter.speed() == &"fast" else 1.0))
 
 
 func _enemy_step() -> void:
+    if is_presenting():
+        return
     if is_instance_valid(sheet_panel) or not auto_enemy or not battle.outcome.is_empty() or battle.active.team != "enemy" \
             or is_roll_dialog_open():
         return
+    var move_before := battle.movement_serial
     var serial := _resolution_serial()
     var acted: bool = battle.enemy_step()
-    if not _present_resolution(serial, _after_enemy_step.bind(acted)):
+    if battle.movement_serial != move_before:
+        _present_move(_after_enemy_step.bind(acted))
+    elif not _present_resolution(serial, _after_enemy_step.bind(acted)):
         _after_enemy_step(acted)
 
 
@@ -289,22 +326,19 @@ func _resolution_serial() -> int:
     return int(battle.last_resolution.get("serial", 0))
 
 
-# Only the detailed roll view defers the combat continuation.
-func _present_resolution(serial_before: int, continuation: Callable) -> bool:
+# Battle rules already committed the result. Playback never requires confirmation.
+func _present_resolution(serial_before: int, _continuation: Callable) -> bool:
     if _resolution_serial() == serial_before or battle.last_resolution.is_empty():
         return false
-    if not roll_dialog_enabled:
-        var head: Node3D = _hp_labels[battle.last_resolution["target"]]
-        for previous in _feedback.get_children():
-            if previous.anchor == head:
-                previous.stack_offset += 28.0
-        var caption := CombatFeedback.new()
-        _feedback.add_child(caption)
-        caption.show_result(battle.last_resolution, head)
-        return false
-    _route_border.hide()
-    _roll_dialog.open(battle.last_resolution, continuation)
-    return true
+    var head: Node3D = _hp_labels[battle.last_resolution["target"]]
+    for previous in _feedback.get_children():
+        if previous.anchor == head: previous.stack_offset += 28.0
+    var caption := CombatFeedback.new()
+    _feedback.add_child(caption)
+    caption.show_result(battle.last_resolution, head)
+    _resolution_history.append(CombatFeedback.detail(battle.last_resolution))
+    if is_instance_valid(_full_log): _full_log.text="\n\n".join(_resolution_history)
+    return false
 
 
 # --- Input -----------------------------------------------------------------------------
@@ -326,6 +360,13 @@ func _unhandled_input(event: InputEvent) -> void:
         _refresh_preview()
         get_viewport().set_input_as_handled()
         return
+    if event is InputEventKey and event.pressed and event.keycode == KEY_F:
+        _request_recenter()
+        return
+    if is_presenting():
+        if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+            movement_presenter.finish_now()
+        return
     if event is InputEventKey and event.keycode == KEY_SHIFT:
         _set_hover(_cell_under(get_viewport().get_mouse_position(), event.pressed))
     elif event is InputEventKey and event.pressed and not event.echo:
@@ -344,6 +385,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Orthographic size changes magnification while keeping the established camera angles.
 func _zoom_camera(steps: float) -> void:
+    camera_follow = false
     get_camera().size = clampf(get_camera().size * pow(1.15, steps), DEFAULT_CAMERA_SIZE * 0.55, DEFAULT_CAMERA_SIZE * 2.5)
 
 
@@ -358,6 +400,8 @@ func _cell_under(screen_position: Vector2, exact_tile := false) -> Vector2i:
     var best_depth := INF
     var best_cell := Vector2i(-1, -1)
     for who in battle.units:
+        if not is_instance_valid(_unit_nodes.get(who.id)):
+            continue
         var node: MeshInstance3D = _unit_nodes[who.id]
         if not who.alive() or not node.visible or not _ray_hits_capsule(node, origin, end):
             continue
@@ -452,6 +496,8 @@ func _outline(color: Color, width: float) -> Node3D:
 
 func _refresh_board() -> void:
     for who in battle.units:
+        if not is_instance_valid(_unit_nodes.get(who.id)):
+            continue
         var node: MeshInstance3D = _unit_nodes[who.id]
         node.visible = who.alive()
         node.position = cell_to_world(who.cell) + Vector3(0, 0.72, 0)
@@ -592,6 +638,11 @@ func _build_encounter_hud() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     controls.add_child(spacer)
+    _speed_button = _button(controls, "", _cycle_speed)
+    _speed_button.name = "MovementSpeed"
+    _speed_button.tooltip_text = "Movement speed: Normal / 2× / Instant"
+    _speed_button.custom_minimum_size.x = 76
+    set_playback_speed(movement_presenter.speed())
     _end_button = _button(controls, "End turn", end_player_turn)
     _end_button.name = "EndTurn"
     _camp_button = _button(controls, "Return to Camp", _return_to_camp)
@@ -613,6 +664,20 @@ func _build_encounter_hud() -> void:
     _log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _log_label.clip_text = true
     _log_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    _full_log=RichTextLabel.new()
+    _full_log.name="CombatLogHistory"
+    var log_skin:=StyleBoxFlat.new()
+    log_skin.bg_color=Color("#101823f5")
+    log_skin.set_content_margin_all(8)
+    _full_log.add_theme_stylebox_override("normal",log_skin)
+    hud.add_child(_full_log)
+    _full_log.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+    _full_log.offset_left=-400
+    _full_log.offset_top=120
+    _full_log.offset_right=-12
+    _full_log.offset_bottom=-115
+    _full_log.hide()
+    _button(controls,"Combat Log",func(): _full_log.visible=not _full_log.visible)
 
 
 func _return_to_camp() -> void:
@@ -725,6 +790,8 @@ func _refresh_action_bar() -> void:
 
 
 func _refresh_preview() -> void:
+    if is_presenting():
+        return
     if _hover_marker == null:
         return
     _refresh_route()
@@ -781,6 +848,9 @@ func _read_build_reference() -> String:
 
 
 func open_character(who, inventory_first := false) -> void:
+    if is_presenting():
+        _pending_sheet = {"id": who.id, "inventory": inventory_first}
+        return
     if is_roll_dialog_open() or is_instance_valid(sheet_panel):
         return
     _route_border.hide()
@@ -800,7 +870,7 @@ func open_character(who, inventory_first := false) -> void:
     var sheet := Sheet.new()
     sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
     column.add_child(sheet)
-    sheet.configure(inventory_first, battle, who)
+    sheet.configure(inventory_first, battle, who, State.inventory)
     var back := _button(column, "Back to battlefield", close_character)
     back.focus_mode = Control.FOCUS_ALL
     back.theme = null
@@ -824,3 +894,74 @@ func close_character() -> void:
             row.grab_focus()
             break
     _schedule_enemy()
+
+func is_presenting() -> bool:
+    return movement_presenter.busy()
+
+func manual_camera_override() -> bool:
+    return not camera_follow
+
+func _camera_interaction() -> bool:
+    return is_roll_dialog_open() or is_instance_valid(sheet_panel) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
+
+func _request_recenter() -> void:
+    _recenter_pending = true
+    _resume_camera()
+
+func _resume_camera() -> void:
+    if _recenter_pending and not _camera_interaction():
+        _recenter_pending = false
+        camera_follow = true
+        _recenter_visual(movement_presenter.visual_cell_position(battle.active.id))
+
+func _recenter_visual(_pos: Vector3) -> void:
+    pass
+
+func _process(_delta: float) -> void:
+    _resume_camera()
+
+func set_playback_speed(mode: StringName) -> void:
+    movement_presenter.set_speed(mode)
+    if is_instance_valid(_speed_button):
+        _speed_button.text = {&"normal": "Normal", &"fast": "2×", &"instant": "Instant"}[movement_presenter.speed()]
+
+func _cycle_speed() -> void:
+    var modes := [&"normal", &"fast", &"instant"]
+    set_playback_speed(modes[(modes.find(movement_presenter.speed()) + 1) % modes.size()])
+
+func _present_move(continuation: Callable) -> void:
+    _enemy_timer.stop()
+    if movement_presenter.speed() != &"instant":
+        _route_border.hide()
+        _hover_marker.hide()
+        _marks_root.hide()
+        _end_button.disabled = true
+        for button in _action_bar.get_children():
+            button.disabled = true
+    movement_presenter.play(battle.last_move, _settled_move.bind(continuation))
+
+func _settled_move(continuation: Callable) -> void:
+    _marks_root.show()
+    continuation.call()
+    if not _pending_sheet.is_empty():
+        var request := _pending_sheet
+        _pending_sheet = {}
+        open_character(battle.unit(request.id), request.inventory)
+
+func draw_movement(id: String, pos: Vector3, _direction: Vector2i, _phase: float) -> bool:
+    var node := unit_node(id)
+    if not is_instance_valid(node) or node.is_queued_for_deletion():
+        return false
+    node.position = Vector3(pos.x, node.position.y, pos.z)
+    _selection.position = pos + Vector3.UP * 0.01
+    return true
+
+func track_movement(_pos: Vector3, _seconds: float) -> void:
+    # The default fixed camera frames the full board.
+    pass
+
+func _exit_tree() -> void:
+    _pending_sheet.clear()
+    if is_instance_valid(_enemy_timer):
+        _enemy_timer.stop()
+    movement_presenter.cancel_session()

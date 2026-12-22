@@ -1,0 +1,16 @@
+{
+  "asset_id": "portrait.grey_wolf_2.r02",
+  "cast_id": "CAST-09",
+  "ford_id": "ford.grey2",
+  "source": "https://drive.google.com/file/d/1rVplq1ln5FhumhGsDVU0zbkpHLCE7SKi/view",
+  "filename": "GreyWolf2-Portrait-r02-512x512.png",
+  "sha256": "f8f46cfe2c70be9702cd275ec2c4d81c88948e2758c3b2b1beb35ebda8a276c5",
+  "bytes": 161853,
+  "dimensions": [
+    512,
+    512
+  ],
+  "runtime": "private/portraits/P14.r02.bin",
+  "permissions": "owner-approved private Godot implementation only; no ordinary distribution or public source artwork",
+  "supersedes": "P14 rejected duplicate; no active prior P14 payload"
+}

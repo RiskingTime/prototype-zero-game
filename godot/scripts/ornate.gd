@@ -73,3 +73,28 @@ static func label(parent: Node, text: String, font: Font, size: int, colour: Col
     result.add_theme_color_override("font_color", colour)
     parent.add_child(result)
     return result
+
+
+static func private_plate(path: String) -> Texture2D:
+    if not FileAccess.file_exists(path):
+        return null
+    var image := Image.new()
+    if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK or image.get_size() != Vector2i(1280,800):
+        push_warning("Invalid private plate, using neutral scene")
+        return null
+    return ImageTexture.create_from_image(image)
+
+
+# Explicit local review only. No file is captured during normal play.
+static func capture_review(screen: Control, label: String) -> void:
+    if not "--capture-screens" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":
+        return
+    await RenderingServer.frame_post_draw
+    if not is_instance_valid(screen) or not screen.is_inside_tree():
+        return
+    var frame := screen.get_viewport().get_texture().get_image()
+    var folder := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("Avereth Review")
+    if DirAccess.make_dir_recursive_absolute(folder) == OK:
+        var path := folder.path_join(label+"-"+str(Time.get_ticks_usec())+".png")
+        if frame.save_png(path) != OK:
+            push_warning("Could not save review screen")

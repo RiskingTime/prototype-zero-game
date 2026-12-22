@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Stage 21A writer tests for presentation (README "Acceptance evidence" 2, 3, 6 and 7): the
-# 45/55 stage split and 40/60 lower split inside the 1280x800 canvas at three window sizes;
+# 388px scenery region and 40/60 lower split inside the 1280x800 canvas at three window sizes;
 # the selected player on the left facing the companions; only the cast on stage; genuine italic
 # narration and player actions in their own rows; Alden's speech, narration, speech split;
 # first-name plates; a permanent history scrollbar; nothing clipped or overlapping; and clicks
@@ -135,15 +135,15 @@ func group_layout(window: Vector2i) -> void:
     var where := "%dx%d" % [window.x, window.y]
     check(root.get_visible_rect().size == Vector2(1280, 800), "Canvas stays 1280x800 at " + where)
     await mount(mg)
-    check(near(rect("Stage"), Rect2(0, 0, 1280, 360)), "Stage is the upper 45%: " + str(rect("Stage")))
-    check(near(rect("Responses"), Rect2(0, 360, 512, 440)), "Responses are 40% of the lower 55%: " + str(rect("Responses")))
-    check(near(rect("Aside"), Rect2(512, 360, 768, 440)), "History is 60% of the lower 55%: " + str(rect("Aside")))
+    check(near(rect("Stage"), Rect2(0, 0, 1280, 388)), "GS-04 V3B stage is 388px: " + str(rect("Stage")))
+    check(near(rect("Responses"), Rect2(0, 388, 512, 412)), "Responses are 40% of the lower region: " + str(rect("Responses")))
+    check(near(rect("Aside"), Rect2(512, 388, 768, 412)), "History is 60% of the lower region: " + str(rect("Aside")))
     var order := []
     for id in ["You", "Alden", "Tovan", "Mara"]:
         var picture := node("Portrait_" + id) as TextureRect
         var frame := rect("Figure_" + id)
         check(picture != null and picture.is_visible_in_tree() and picture.texture != null, "Portrait " + id)
-        check(rect("Stage").encloses(frame) and frame.size.x >= 218.0, "Figure inside the stage: %s %s" % [id, frame])
+        check(rect("Stage").encloses(frame) and is_equal_approx(frame.size.x, 184.0), "Figure inside the stage: %s %s" % [id, frame])
         check(picture.flip_h == (id != "You"), "Facing inward: " + id)
         var plate := node("Name_" + id) as Label
         check(plate != null and plate.is_visible_in_tree() and plate.text == id and frame.encloses(plate.get_global_rect()),
@@ -152,7 +152,7 @@ func group_layout(window: Vector2i) -> void:
     check(order[0].end.x < order[1].position.x and order[1].end.x <= order[2].position.x
         and order[2].end.x <= order[3].position.x, "Stage order You / Alden / Tovan / Mara")
     check(order[0].end.x < 640.0 and order[1].position.x > 400.0, "The player on the left, companions on the right")
-    check((node("Portrait_You") as TextureRect).texture == Portraits.for_record(State.character), "The selected portrait")
+    check((node("Portrait_You") as TextureRect).texture == Portraits.texture(str(State.character.ancestry), str(State.character.gender), int(State.character.hair_slot)), "The selected portrait")
     for frame in order:
         check(not rect("Pace").intersects(frame), "The pace control clears the portraits")
     check(rect("Stage").encloses(rect("Pace")), "The pace control sits on the stage")
@@ -262,7 +262,7 @@ func run() -> void:
     if errors:
         printerr("dialogue_layout_test FAILED: %d of %d checks" % [errors, checks])
     else:
-        print("dialogue_layout_test PASSED: %d checks - 45/55 and 40/60 at 1280x800, 960x600 and 1920x1080, " % checks
+        print("dialogue_layout_test PASSED: %d checks - GS-04 V3B 388px and 40/60 at 1280x800, 960x600 and 1920x1080, " % checks
             + "inward portraits in stage order, solo cast, nothing clipped or overlapping, clicks at each size, "
             + "italic narration and action rows")
     quit(0 if errors == 0 else 1)
