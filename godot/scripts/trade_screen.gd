@@ -8,8 +8,8 @@ const Art = preload("res://scripts/menu_art.gd")
 const Style = preload("res://scripts/menu_theme.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const PORTRAITS := {
-    "Bera":preload("res://assets/trade/Bera.webp"),
-    "Daro":preload("res://assets/trade/Daro.webp"),
+    "Bera":preload("res://neutral.tres"),
+    "Daro":preload("res://neutral.tres"),
 }
 
 var trader: String
@@ -36,7 +36,7 @@ var back: Button
 
 
 static func portrait(parent: Control, id: String) -> void:
-    var texture: Texture2D = Art.Portraits.for_record(State.character) if id == "" else PORTRAITS.get(id)
+    var texture: Texture2D = Art.Portraits.for_record(State.character) if id == "" else (Art.Portraits.actor(id) if id in ["Bera","Daro"] else null)
     if texture:
         var view := Art.picture(parent, texture, Vector2(68, 68))
         view.flip_h = id != ""
@@ -56,6 +56,12 @@ func _button(parent: Control, caption: String, action: Callable) -> Button:
 
 func _column(parent: Control, weight: float) -> VBoxContainer:
     var frame := PanelContainer.new()
+    var panel:=StyleBoxFlat.new()
+    panel.bg_color=Color("#16212a")
+    panel.border_color=Ornate.BRONZE
+    panel.set_border_width_all(1)
+    panel.set_content_margin_all(12)
+    frame.add_theme_stylebox_override("panel",panel)
     frame.size_flags_horizontal = SIZE_EXPAND_FILL
     frame.size_flags_stretch_ratio = weight
     parent.add_child(frame)
@@ -105,11 +111,17 @@ func configure(id: String, owner := "created") -> void:
     _packing.select_owner(owner)
     trader = id
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var chrome:=StyleBoxFlat.new()
+    chrome.bg_color=Color("#101923")
+    chrome.border_color=Ornate.BRONZE
+    chrome.set_border_width_all(1)
+    chrome.set_content_margin_all(16)
+    add_theme_stylebox_override("panel",chrome)
     var page := VBoxContainer.new()
     add_child(page)
     var header := HBoxContainer.new()
     page.add_child(header)
-    Ornate.label(header, "Trade", Ornate.DISPLAY_FONT, 36, Ornate.GOLD).size_flags_horizontal = SIZE_EXPAND_FILL
+    Ornate.label(header, "Merchant Trading · "+trader, Ornate.DISPLAY_FONT, 36, Ornate.GOLD).size_flags_horizontal = SIZE_EXPAND_FILL
     _weight = Style.label(header, "", 15, Ornate.GOLD)
     _owner_menu = MenuButton.new()
     _owner_menu.focus_mode = Control.FOCUS_ALL
@@ -126,6 +138,9 @@ func configure(id: String, owner := "created") -> void:
     header.add_child(_owner_menu)
     Style.label(header, State.build_label_text() + "    ", 13, Style.MUTED)
     back = _button(header, "Back to dialogue", leave)
+    var menu_space:=Control.new()
+    menu_space.custom_minimum_size.x=95
+    header.add_child(menu_space)
     _treasury = Style.label(page, "", 14, Style.MUTED)
     var row := HBoxContainer.new()
     row.size_flags_vertical = SIZE_EXPAND_FILL
@@ -286,10 +301,16 @@ func _summary() -> void:
     totals.text = "Purchases   %s\nSales   %s\n%s   %s" % [_price(quote.cost_cp), _price(quote.credit_cp),
         "You receive" if quote.net_cp < 0 else "You pay", _price(absi(quote.net_cp))]
     status.text = quote.error
+    status.modulate=Color("#d3a18f")
+    confirm.text="Confirm trade (refused)" if quote.error!="" else "Confirm trade"
+    if quote.error.contains("Exact change"):
+        status.text += "\nRefused · Neither purse nor inventory changes."
     if quote.error == "":
+        status.modulate=Color("#b1d6a9")
         var payer: String = trader if quote.payer == "merchant" else _packing.display_name(carrier)
         status.text = "Even exchange" if quote.payer == "none" else "%s pays %s" % [payer,Payment.describe(quote.pay)]
         status.text += "\nChange   %s\nYour purse after   %s" % [Payment.describe(quote.change),Payment.describe(quote.carrier_after)]
+        status.text += "\nMerchant purse after   %s" % Payment.describe(quote.merchant_after)
         status.text += "\nLoad after trade   %.3f kg" % (quote.load_g / 1000.0)
     confirm.disabled = quote.error != ""
     clear.disabled = buy.is_empty() and sell.is_empty()
@@ -328,12 +349,14 @@ func _commit() -> void:
         sell.clear()
     _refresh()
     if error.is_empty():
-        status.text = "Trade complete."
+        status.modulate=Color("#b1d6a9")
+        status.text = "Trade complete. Holdings updated."
     else:
         # Do not leave an unseen replacement offer ready to confirm.
         _packing.cancel_quote(_token)
         _token = ""
         confirm.disabled = true
+        status.modulate=Color("#d3a18f")
         status.text = error + " Adjust the cart to review."
     back.grab_focus()
 

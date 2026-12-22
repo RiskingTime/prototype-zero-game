@@ -82,13 +82,13 @@ func ac1_opening_screen() -> bool:
     change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
     check(await wait_for_scene(OPENING), "Main scene is the opening screen")
     var opening = current_scene
-    var top: Label = opening.find_child("TitleTop", true, false)
-    var bottom: Label = opening.find_child("TitleBottom", true, false)
-    check(top != null and bottom != null and top.text == "PROTOTYPE" and bottom.text == "ZERO"
-        and top.is_visible_in_tree() and bottom.is_visible_in_tree(), "Live title reads Prototype Zero")
+    var title: Label = opening.find_child("Title", true, false)
     var background: TextureRect = opening.find_child("Background", true, false)
-    check(background != null and background.texture.resource_path.ends_with("road_of_lanterns.webp"),
-        "Clean Road of Lanterns background")
+    var illustrated := FileAccess.file_exists("res://private/opening/gate.bin")
+    check(title != null and title.text == "AVERETH" and title.visible != illustrated,
+        "One Avereth title, embedded or neutral")
+    check(background != null and (background.texture != null) == illustrated,
+        "Approved plate or neutral fallback, not historical opening art")
     for id in MENU:
         var button := opening.find_child(id, true, false) as Button
         check(button != null and button.is_visible_in_tree() and button.text == MENU_TEXT[id],

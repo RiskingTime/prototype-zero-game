@@ -669,9 +669,15 @@ func normal_route(seed_value: int) -> Node:
             await hit("Choice_" + id)
     for id in ["next", "next", "next", "c20", "next", "next", "preview"]:
         await hit("Choice_" + id)
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit(c.back_to_camp_button())
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit("Choice_provisions")
     await hit("Choice_commit")
     await scene("cinematic")
@@ -679,7 +685,12 @@ func normal_route(seed_value: int) -> Node:
     await scene("oak_stream")
     for n in ["Stream_NEXT", "Stream_S03", "Stream_READY", "Stream_NEXT", "Stream_Ranger"]:
         await hit(n)
-    for _i in 5:
+    for _line in 5:
+        if current_scene and current_scene.scene_file_path.ends_with("cinematic.tscn"):
+            check(current_scene.pack.duration==28.0,"Ford reveal duration")
+            await skip()
+            break
+        if current_scene and current_scene.scene_file_path.ends_with("ford_session.tscn"): break
         await hit("Stream_NEXT")
     if not await scene("ford_session"):
         return null
@@ -1082,7 +1093,7 @@ func navigation_in_play(battle, label: String) -> void:
 func play(session, max_events: int, max_frames: int, moving: bool) -> Array:
     var board = session.board
     var battle = board.battle
-    board.dice.time_scale = 0.01
+    board.reduced_motion = true
     var decisions := 0
     var trespass := []
     for _frame in max_frames:
@@ -1094,10 +1105,6 @@ func play(session, max_events: int, max_frames: int, moving: bool) -> Array:
                 trespass.append(u.id)
         if session.snapshot().events.size() >= max_events or session.find_child("AfterCrossing", true, false):
             break
-        if board.dice.is_open():
-            if board.dice.is_ready():
-                board.dice.dismiss()
-            continue
         if battle.outcome != "":
             break
         if battle.crossing_clear and not battle.survival.pending.is_empty():
@@ -1111,7 +1118,7 @@ func play(session, max_events: int, max_frames: int, moving: bool) -> Array:
             if patient in battle.survival.pending:
                 break
             continue
-        if not (battle.ready() and battle.active.team == "hero" and not board.dice.is_open()):
+        if not (battle.ready() and battle.active.team == "hero"):
             continue
         decisions += 1
         if decisions % 4 == 1:

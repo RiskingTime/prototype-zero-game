@@ -15,11 +15,11 @@ func open(back: Callable) -> void:
     _night = State.questing_day.night
     name = "NightPanel"
     set_anchors_preset(PRESET_CENTER)
-    offset_left = -510
-    offset_right = 510
-    offset_top = -320
-    offset_bottom = 320
-    var border := Style.chamfer(Color("#191714f7"),Style.BRONZE,2,10)
+    offset_left = -566
+    offset_right = 566
+    offset_top = -327
+    offset_bottom = 343
+    var border := Style.chamfer(Color("#101923ef"),Style.BRONZE,2,10)
     border.set_content_margin_all(30)
     add_theme_stylebox_override("panel",border)
     _column.add_theme_constant_override("separation",14)
@@ -61,13 +61,20 @@ func _render(focus := "NightBack") -> void:
         item.queue_free()
     var receipt: Dictionary = _night.receipt()
     var morning := not receipt.is_empty()
-    Style.label(_column,"Day 2   ·   First light" if morning else "Day 1   ·   Tonight at Camp",Style.DISPLAY_FONT,36,Style.GOLD)
-    _word(_column,State.questing_day.journey.snapshot().arrival.journal)
+    Style.label(_column,"Forest Camp · Day 2 · Morning" if morning else "Forest Camp · Evening recovery",Style.DISPLAY_FONT,36,Style.GOLD)
+    var summary:=_word(_column,State.questing_day.journey.snapshot().arrival.journal)
+    summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     var result: Dictionary = receipt if morning else _view.get("result",{})
     if result.is_empty():
         _word(_column,"Supplies or availability changed. Reopen Bedroll to check again.",0,true)
     else:
-        _word(_column,"Established Camp   ·   Trial shelter, no charge   ·   25% recovery with a full meal",0,true)
+        _word(_column,"Meal allocation & recovery   ·   Camp shelter   ·   Full meal: 25% recovery",0,true)
+        _column.add_child(HSeparator.new())
+        var heads:=HBoxContainer.new()
+        _column.add_child(heads)
+        heads.add_theme_constant_override("separation",8)
+        for field in [["Party",128],["Meal / portions",175],["Health",200],["Condition",156]]:
+            _word(heads,field[0],field[1],true)
         for id in R.IDS:
             if not result.morning.has(id):
                 continue
@@ -84,13 +91,22 @@ func _render(focus := "NightBack") -> void:
             var hp := "%d / %d HP" % [person.hp,person.effective_max_hp]
             if not morning:
                 hp = "%d → " % _view.actors[id].hp + hp
-            _word(row,hp,200)
+            var health := VBoxContainer.new()
+            row.add_child(health)
+            _word(health,hp,200)
+            var gauge := ProgressBar.new()
+            gauge.max_value=maxi(1,person.effective_max_hp)
+            gauge.value=person.hp
+            gauge.show_percentage=false
+            gauge.custom_minimum_size=Vector2(190,8)
+            health.add_child(gauge)
             _word(row,"Serious injury" if person.get("serious_injury",false) else ("Hungry" if amount==0 else ""),156,true)
             if not morning and not covered:
                 var minus := _button(row,"Less_"+str(R.IDS.find(id)),"−",_adjust.bind(_view.token,id,-1))
                 var plus := _button(row,"More_"+str(R.IDS.find(id)),"+",_adjust.bind(_view.token,id,1))
                 minus.disabled = amount==0
                 plus.disabled = amount>=limit
+            _column.add_child(HSeparator.new())
         if not morning:
             var stock := PackedStringArray()
             for key in _view.lots:
@@ -112,7 +128,7 @@ func _render(focus := "NightBack") -> void:
     var back := _button(nav,"NightBack","Back to Camp",_back)
     if not morning and not result.is_empty():
         _button(nav,"NightReset","Share fairly",_reset)
-        _button(nav,"NightSleep","Sleep until morning",_sleep.bind(_view.token))
+        _button(nav,"NightSleep","Confirm sleep · Day 2 morning",_sleep.bind(_view.token))
     var selected = find_child(focus,true,false)
     if selected==null or selected.disabled:
         selected = back

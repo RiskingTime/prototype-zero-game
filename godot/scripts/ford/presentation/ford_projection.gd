@@ -20,6 +20,8 @@ const SCALE := 1.50
 const STONE := Vector2(810,490)
 
 static func artwork_bounds() -> Rect2:
+    if FileAccess.file_exists("res://private/ford/v3.bin"):
+        return Rect2(center(Vector2i(7,7))-Vector2(1152,720),Vector2(2304,1440))
     return Rect2(center(Vector2i(7,7))-STONE*SCALE,ART_SIZE*SCALE)
 
 

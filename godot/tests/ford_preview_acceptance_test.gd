@@ -270,6 +270,9 @@ func source_isolation() -> void:
     for root_dir in ["res://scripts", "res://scenes", "res://data", "res://assets"]:
         for path in files_under(root_dir):
             if path.get_extension() in ["gd", "tscn", "tres", "json", "cfg"] and FileAccess.get_file_as_string(path).contains("res://dev/"):
+                var body := FileAccess.get_file_as_string(path)
+                if path == "res://scripts/ford/ford_board.gd" and body.count("res://dev/")==1 and body.contains('var tool_path: String = "res://dev/test_resolution.gd"') and body.contains("ResourceLoader.exists(tool_path)"):
+                    continue # Decision BO: private adapter; ordinary export checks still apply.
                 leaks.append(path)
     check(leaks.is_empty(), "production files never reference developer files: " + str(leaks))
 

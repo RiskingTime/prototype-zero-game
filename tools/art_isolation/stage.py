@@ -40,11 +40,18 @@ def stage(source,out,profile='campaign',tests=False):
     text=project.read_text()
     main='run/main_scene="res://scenes/opening_screen.tscn"'
     require(text.count(main)==1 and 'custom_user_dir' not in text,'main or profile changed')
-    if profile=='developer':
+    if profile!='centre' and (root/'dev/centre').exists():
+        shutil.rmtree(root/'dev/centre')
+    if profile in ('developer','centre'):
         text=text.replace(main,'run/main_scene="res://dev/private_playtest.tscn"')
         preset=root/'export_presets.cfg'
         preset.write_text(preset.read_text().replace('dev/*,tests/*','tests/*,dev/ford_direct.gd,dev/ford_one_crossing.gd'))
-        # Invoke the reviewed variant function through its existing staging sentinel later.
+        if profile=='centre':
+            import re
+            revision=os.environ.get('GITHUB_SHA',os.environ.get('PZ_REVISION',''))
+            require(re.fullmatch('[0-9a-f]{40}',revision),'set PZ_REVISION to the source commit')
+            text=text.replace('res://dev/private_playtest.tscn','res://dev/centre/menu.tscn')
+            text=text.replace('[application]',f'[application]\nconfig/centre_revision="{revision}"')
     # Geometry is validated separately by the pinned scenario in prepare.py.
     presentation='projected' if profile=='developer' else 'grid'
     user='PrototypeZero-Isolated-'+profile+('-tests' if tests else '')
@@ -54,7 +61,7 @@ def stage(source,out,profile='campaign',tests=False):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('source',type=Path);p.add_argument('destination',type=Path)
-    p.add_argument('--profile',choices=['developer','campaign'],default='campaign')
+    p.add_argument('--profile',choices=['developer','campaign','centre'],default='campaign')
     p.add_argument('--tests',action='store_true')
     a=p.parse_args()
     print(stage(a.source,a.destination,a.profile,a.tests))

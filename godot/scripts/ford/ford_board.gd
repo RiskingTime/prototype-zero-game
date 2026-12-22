@@ -6,8 +6,15 @@ signal disposition_ready(value: Dictionary)
 signal casualty_selected(id: String)
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
 # Staging selects a renderer. The encounter alone defines legal terrain.
-var _illustrated: bool = ProjectSettings.get_setting("application/config/ford_presentation", "grid") == "projected"
+const V3 = "res://private/ford/v3.bin"
+var deck
+var _illustrated: bool = FileAccess.file_exists(V3) or ProjectSettings.get_setting("application/config/ford_presentation", "grid") == "projected"
 var _plate: TextureRect
+# Optional private ENV-01 B, exact reviewed shader and plate only.
+const LIVING_SHADER := "res://private/ford/env-b.gdshader.bin"
+const LIVING_SHA := "7b8521d6df6d1f4c90aed88af223d6ec24884f32a7ed78bd7f694f4a2d54171f"
+var _living_material: ShaderMaterial
+var _living_time := 0.0
 var _manual := false
 var _dragging := false
 var _tracked_turn := ""
@@ -15,7 +22,7 @@ var _tracked_cell := Iso.OUTSIDE
 var _min_zoom := 0.65
 
 const Battle = preload("res://scripts/ford/ford_battle.gd")
-const Dice = preload("res://scripts/ford/ford_roll.gd")
+const Feedback = preload("res://scripts/combat_feedback.gd")
 const MARKS = ["YOU","MA","TO","BR","G1","G2","LW"]
 const Presentation = preload("res://scenes/ford/presentation/ford_view.tscn")
 var _clip := Control.new()
@@ -23,7 +30,6 @@ var _view = Presentation.instantiate()
 var _fit_side := 42.0
 var _home := Vector2.ZERO
 var battle := Battle.new()
-var dice := Dice.new()
 var end := Button.new()
 var info := Label.new()
 var origin := Vector2.ZERO
@@ -32,6 +38,11 @@ var costs := {}
 var selected := ""
 var _sent := 0
 var _shown := 0
+var _resolution_notes := PackedStringArray()
+var _grid_log: RichTextLabel
+var _grid_log_button: Button
+var _last_result_wait := false
+var _last_result_wait_done := false
 var _finished := false
 var patient := ""
 var aid_button := Button.new()
@@ -39,6 +50,9 @@ var helper := OptionButton.new()
 var leave := Button.new()
 var confirm := ConfirmationDialog.new()
 var _scheduled := false
+var _motion_seq := -1
+var reduced_motion := false
+var _test_resolution
 
 func _ready() -> void:
     _clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,9 +64,21 @@ func _ready() -> void:
         _plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         _plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
         _clip.add_child(_plate)
+        if FileAccess.file_exists(V3) and FileAccess.get_sha256(V3)=="a6ba65f239c725168e4813092470dda87b48955ee31f16f88dbe4d64d33091a5":
+            var plate := Image.new()
+            if plate.load_png_from_buffer(FileAccess.get_file_as_bytes(V3))==OK and plate.get_size()==Vector2i(1280,800):
+                _plate.texture=ImageTexture.create_from_image(plate)
+                if FileAccess.file_exists(LIVING_SHADER) and FileAccess.get_sha256(LIVING_SHADER)==LIVING_SHA:
+                    var shader := Shader.new()
+                    shader.code=FileAccess.get_file_as_string(LIVING_SHADER)
+                    _living_material=ShaderMaterial.new()
+                    _living_material.shader=shader
+                    _living_material.set_shader_parameter("intensity",0.0)
+                    _living_material.set_shader_parameter("rain",true)
+                    _plate.material=_living_material
     _clip.add_child(_view)
     _view.zoom_requested.connect(_zoom)
-    add_child(dice)
+    _view.motion_finished.connect(_motion_ended)
     end.text = "End turn    [Space]"
     end.pressed.connect(_end_turn)
     add_child(end)
@@ -69,8 +95,45 @@ func _ready() -> void:
             patient = ""
             _pump())
     info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    if _plate and _plate.texture:
+        deck=preload("res://scripts/ford/deck.gd").new()
+        add_child(deck)
+        deck.setup(self)
+    if not deck:
+        _grid_log_button=Button.new()
+        _grid_log=RichTextLabel.new()
+        _grid_log_button.text="Combat Log"
+        _grid_log_button.pressed.connect(func(): _grid_log.visible=not _grid_log.visible; info.visible=not _grid_log.visible)
+        add_child(_grid_log_button)
+        var skin:=StyleBoxFlat.new()
+        skin.bg_color=Color("#101823")
+        _grid_log.add_theme_stylebox_override("normal",skin)
+        add_child(_grid_log)
+        _grid_log.hide()
+    # Optional developer adapter is present only in the explicitly prepared private packages.
+    var tool_path: String = "res://dev/test_resolution.gd"
+    if ResourceLoader.exists(tool_path):
+        var tool = load(tool_path).new()
+        if tool.install(self):
+            _test_resolution=tool
+            if deck:
+                deck.box(tool,Rect2(915,94,205,42))
+                tool.focus_mode=FOCUS_ALL
+            else:
+                add_child(tool)
+        else:
+            tool.free()
     resized.connect(_fit)
     _fit()
+
+# Presentation clock is independent of action receipts and never mutates combat.
+func _process(delta: float) -> void:
+    if _living_material==null: return
+    var enabled := not battle.entry.is_empty() and not reduced_motion and is_visible_in_tree()
+    _living_material.set_shader_parameter("intensity",0.76 if enabled else 0.0)
+    if enabled:
+        _living_time=fmod(_living_time+delta,120.0)
+        _living_material.set_shader_parameter("phase",_living_time)
 
 func _fit() -> void:
     var previous := _clip.size
@@ -91,6 +154,15 @@ func _fit() -> void:
     leave.position = end.position
     for button in [helper,aid_button,leave]:
         button.size = end.size
+    if is_instance_valid(_test_resolution) and not deck:
+        _test_resolution.position=Vector2(info.position.x,34)
+        info.position.y=78
+        _test_resolution.size=Vector2(info.size.x,36)
+    if not deck:
+        _grid_log_button.position=Vector2(info.position.x,0)
+        _grid_log_button.size=Vector2(info.size.x,32)
+        _grid_log.position=info.position
+        _grid_log.size=info.size
     if _illustrated:
         _clip.size = Vector2(maxf(1,size.x-310),size.y)
         info.position = Vector2(_clip.size.x+12,44)
@@ -100,6 +172,18 @@ func _fit() -> void:
         for button in [helper,aid_button,leave]:
             button.position.x = info.position.x
             button.size.x = info.size.x
+        if is_instance_valid(_test_resolution) and not deck:
+            _test_resolution.position=Vector2(info.position.x,34)
+            info.position.y=78
+            _test_resolution.size=Vector2(info.size.x,36)
+        if not deck:
+            _grid_log_button.position=Vector2(info.position.x,0)
+            _grid_log_button.size=Vector2(info.size.x,32)
+            _grid_log.position=info.position
+            _grid_log.size=info.size
+        if deck:
+            _clip.size=size
+            deck.arrange()
         var coverage := Iso.artwork_bounds().size
         _min_zoom = maxf(0.65,maxf(_clip.size.x/coverage.x,_clip.size.y/coverage.y))
         side = maxf(_min_zoom,old_zoom if previous.x > 0 else 1.0)
@@ -133,18 +217,31 @@ func acknowledge(reply: Dictionary) -> bool:
     return true
 
 func _player() -> bool:
-    return battle.ready() and battle.active.team == "hero" and not dice.is_open()
+    return battle.ready() and battle.active.team == "hero"
 
 func _pump() -> void:
-    if not is_inside_tree() or dice.is_open() or _finished:
-        return
-    if battle.last_resolution.get("serial",0) > _shown:
-        _shown = battle.last_resolution.serial
-        dice.open(battle.last_resolution.duplicate(true),_pump)
-        _refresh()
+    if not is_inside_tree() or _finished:
         return
     _refresh()
     if not battle.pending.is_empty():
+        if battle.pending.kind=="move" and _motion_seq!=battle.pending.seq:
+            _motion_seq=battle.pending.seq
+            var path: Array = battle.pending.path.map(Battle.cell_at)
+            if _view.begin_motion(battle.pending,path):
+                return
+        if battle.pending.kind in ["attack","damage","wolf_defeated"] and _motion_seq!=battle.pending.seq:
+            _motion_seq=battle.pending.seq
+            var record: Dictionary = battle.last_resolution.duplicate(true)
+            if int(record.get("serial",0))>_shown:
+                _shown=int(record.serial)
+                if deck: deck.record_resolution(record)
+                else:
+                    _resolution_notes.append(Feedback.detail(record))
+                    _grid_log.text="\n\n".join(_resolution_notes)
+                if _view.begin_action(battle.pending,Battle.cell_at(battle.pending.positions[battle.pending.actor]),Battle.cell_at(battle.pending.cell)):
+                    return
+                _view.show_feedback(battle.pending,Battle.cell_at(battle.pending.cell))
+        if not _view._movement.is_empty() or not _view._action_motion.is_empty(): return
         if _sent != battle.pending.seq:
             _sent = battle.pending.seq
             combat_event.emit(battle.pending.duplicate(true))
@@ -152,17 +249,28 @@ func _pump() -> void:
     if battle.crossing_clear and not battle.survival.pending.is_empty() and battle.outcome == "":
         return
     if battle.crossing_clear or battle.outcome != "":
+        if _view.has_feedback() and not _last_result_wait:
+            _last_result_wait=true
+            await get_tree().create_timer(0.65,false).timeout
+            _last_result_wait_done=true
+            if is_inside_tree(): _pump()
+            return
+        if _last_result_wait and not _last_result_wait_done: return
         _finished = true
         disposition_ready.emit(battle.disposition())
         return
     if battle.ready() and battle.active.team == "enemy" and not _scheduled:
         _scheduled = true
-        await get_tree().create_timer(0.35).timeout
+        await get_tree().create_timer(0.35,false).timeout
         _scheduled = false
         if is_inside_tree() and battle.ready() and battle.active.team == "enemy":
             if not battle.enemy_step():
                 battle.end_turn()
             _pump()
+
+func _motion_ended(sequence: int) -> void:
+    if not battle.pending.is_empty() and battle.pending.seq==sequence:
+        _pump.call_deferred()
 
 func _refresh() -> void:
     costs = battle.reachable(battle.active) if _player() else {}
@@ -207,6 +315,8 @@ func _refresh() -> void:
         lines.append("Wheel zoom · Middle drag pan · F centre")
     info.text = "\n".join(lines)
     _present()
+    if deck: deck.sync()
+    if is_instance_valid(_test_resolution): _test_resolution.sync()
 
 func _end_turn() -> void:
     if _player():
@@ -220,7 +330,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-    if _illustrated and event is InputEventKey and event.pressed and not dice.is_open() and not _dragging:
+    if _illustrated and event is InputEventKey and event.pressed and not _dragging:
         if event.keycode == KEY_F:
             _recenter()
             get_viewport().set_input_as_handled()
@@ -239,12 +349,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _gui_input(event: InputEvent) -> void:
     if _illustrated and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
-        _dragging = event.pressed and not dice.is_open() and _clip.get_rect().has_point(event.position)
+        _dragging = event.pressed and _clip.get_rect().has_point(event.position)
         if not event.pressed:
             _present()
-    if dice.is_open() or not event is InputEventMouse or not _clip.get_rect().has_point(event.position):
+    if not event is InputEventMouse or not _clip.get_rect().has_point(event.position):
         return
     if event is InputEventMouseMotion:
+        if deck: deck.cursor=Iso.OUTSIDE
         if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
             if _illustrated:
                 if not _dragging:
@@ -262,7 +373,7 @@ func _gui_input(event: InputEvent) -> void:
             var cell := _pick(event.position)
             if _illustrated:
                 cell = _view.actor_at(event.position,cell)
-            choose(cell)
+            if not deck or deck.accept_cell(cell): choose(cell)
         MOUSE_BUTTON_WHEEL_UP:
             _view.request_zoom(1.2,event.position)
         MOUSE_BUTTON_WHEEL_DOWN:
@@ -278,7 +389,7 @@ func _gui_input(event: InputEvent) -> void:
             _present()
 
 func choose(cell: Vector2i) -> void:
-    if dice.is_open() or not battle.pending.is_empty() or not battle.layout.contains(cell) or battle.outcome != "":
+    if not battle.pending.is_empty() or not battle.layout.contains(cell) or battle.outcome != "":
         return
     var target := battle.unit_at(cell)
     if target and target.team == "hero" and not target.alive() and (_player() or battle.crossing_clear):
@@ -348,7 +459,7 @@ func _present() -> void:
         _view.present({})
         return
     if _illustrated:
-        if battle.active and not _dragging and not dice.is_open():
+        if battle.active and not _dragging:
             var turn := "%s/%d/%d" % [battle.active.id,battle.round_number,battle.active.turn_count]
             if turn != _tracked_turn:
                 _manual = false
@@ -357,7 +468,7 @@ func _present() -> void:
             if not _manual and _tracked_cell != battle.active.cell:
                 _tracked_cell = battle.active.cell
                 var center := cell_center(_tracked_cell)
-                if not Rect2(Vector2.ZERO,_clip.size).grow(-120).has_point(center):
+                if not Rect2(Vector2.ZERO,_clip.size).grow(-170 if deck else -120).has_point(center):
                     origin = Iso.clamp_origin(_clip.size*0.5-Iso.center(_tracked_cell)*side,_clip.size,side)
         var bounds := Iso.artwork_bounds()
         _plate.position = origin + bounds.position*side
@@ -374,9 +485,9 @@ func _present() -> void:
             appearance = battle.entry.get("character",{}).get("appearance",appearance)
         units.append({"id":u.id,"team":u.team,"hp":u.hp,"max_hp":u.max_hp,"state":state,
             "cell":u.cell,"equipment":actor.get("equipment",{}),"appearance":appearance})
-    _view.present({"illustrated":_illustrated,"origin":origin,"side":side,"viewport_size":_clip.size,
+    _view.present({"deck":deck!=null,"illustrated":_illustrated,"origin":origin,"side":side,"viewport_size":_clip.size,
         "terrain":Battle.Config.data.grid.rows,"costs":costs,"units":units,
-        "active_id":battle.active.id if battle.active else "","rain":true})
+        "active_id":battle.active.id if battle.active else "","rain":true,"living_plate":_living_material!=null,"reduced_motion":reduced_motion})
 
 
 func _draw() -> void:

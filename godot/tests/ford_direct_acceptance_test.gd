@@ -25,24 +25,25 @@ const PREFIX_EVENTS := 12
 const EPHEMERAL := ["campaign_id", "expedition_id", "event_id", "instance_id", "expedition",
     "token", "_token", "bridge_token", "forecast_id", "revision", "packing_revision"]
 
-# Production files at the approved base f304107. Stage 35A adds developer files only.
+# Original f304107 pins, with four explicitly accepted presentation updates from b2405bac.
+# Authoritative Ford rules and survival remain pinned to the original baseline.
 const PRODUCTION := {
     "res://scripts/ford_session.gd": "4c16e427d03021cae2e1ff01091bc4da467ff55e66f5c760a781def018580601",
     "res://scenes/ford_session.tscn": "9f247bc6ad5c365d32f3c11df06ef70fb13d36a4e0bba450f1b0a442198c19b6",
     "res://scripts/ford/ford_battle.gd": "f9b20f6720911baa028190d9af9826d53b1f7513e4ba4d848681d7391753b516",
-    "res://scripts/ford/ford_board.gd": "6bd16aaaf18b7d26fb7953d977c46605dfb7af1a773dbfd0272fe26923b80403",
+    "res://scripts/ford/ford_board.gd": "f3c056d061dd555a58c42542e039d86e2650e3c8f7c5b283dd929a4236959606",
     "res://scripts/ford/ford_roll.gd": "e45338585efed4ab1d7a1b1166cd5ff79076de2bed7fd295e4302cc676b8a4d0",
     "res://scenes/ford/enc_001.tscn": "a8657c117cf227712b783a4cd926394ba124cd23df20e8938e77367c8c022d7b",
     "res://scripts/survival/ford_survival.gd": "cfad19b73b3868818ea999c0e34104409b7d5d289f3a8124bab6c03616dc511f",
     "res://scripts/survival/recovery.gd": "91605a1131365b171a3cfc0eb0b36d8fe9fd375ddd56274e2b1f1cf7f53d7e24",
     "res://scripts/ford_contract.gd": "9257dfc0e75cf1dd3024382e2f41b34bc9f1f1b2edf24039a388ea799ad6c10f",
     "res://scripts/ford_extraction.gd": "ac43f90582b3e0671c9b7d8ec280f82fd65fee7c2ed07647bef13f9a2e4753e9",
-    "res://scripts/oak_journey.gd": "47e75c205535c551e91990a5a00b964c5b27da5ecdb13d90907db36fa780874d",
+    "res://scripts/oak_journey.gd": "dc33b314995a6b494d4b701a112d78b09e8ca1b930582ca3e14e03654821231d",
     "res://scripts/questing_day.gd": "2fb60dae949364b31acd7af2ed43001a87d25710a75684ed2a44e3fad6fe226f",
     "res://scripts/encounter_rules.gd": "50f6c087465ccaefd166948b45dfc3b0a0fa04324e7a458362cd9eb85493aedb",
     "res://scripts/game_state.gd": "2a7fa7ec574ce572815760d7393d9cf1a2b8979c647232999d83b4d1fb8a7fdd",
-    "res://scripts/opening_screen.gd": "e7306cab83d140db9c5487650fe10c5c96a4566cb3df11fe334db13345164a02",
-    "res://scenes/opening_screen.tscn": "5af03b8d4cc447bbc1612a03ea6beab4615dda4ccea97a9d1a57264e980d0efa",
+    "res://scripts/opening_screen.gd": "77815aa8c6191921c5946124ec85a9afbad588862fe22035591721b53ce0ad17",
+    "res://scenes/opening_screen.tscn": "4973f8ed559349cc2dbf9054a849fd3cd5f0326fd530bebeeb0ac94b2efd3df3",
     "res://data/ford/enc_001.json": "9ed5999b55c29ce2a816d6f1450c6924b5029e26f85034fb030c0a2c356f2f55",
 }
 
@@ -304,7 +305,11 @@ func startup_isolation() -> void:
         for name in dir.get_files():
             if name.get_extension() in ["gd", "tscn", "tres", "json", "cfg"]:
                 var text := FileAccess.get_file_as_string(dir_path.path_join(name))
-                check(not text.contains("res://dev/"), "production never references developer files: " + name)
+                if dir_path.path_join(name) == "res://scripts/ford/ford_board.gd":
+                    # BO permits this single optional path; ordinary exports exclude it.
+                    check(text.count("res://dev/")==1 and text.contains('var tool_path: String = "res://dev/test_resolution.gd"') and text.contains("ResourceLoader.exists(tool_path)"), "only gated test adapter reference")
+                else:
+                    check(not text.contains("res://dev/"), "production never references developer files: " + name)
     check(not FileAccess.get_file_as_string("res://project.godot").contains("res://dev/"), "project.godot has no developer entry")
     var presets := ConfigFile.new()
     check(presets.load("res://export_presets.cfg") == OK, "export presets readable")
@@ -398,9 +403,15 @@ func normal_route(seed_value: int) -> Node:
             await hit("Choice_" + id)
     for id in ["next", "next", "next", "c20", "next", "next", "preview"]:
         await hit("Choice_" + id)
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit(c.back_to_camp_button())
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit("Choice_provisions")
     await hit("Choice_commit")
     await scene("cinematic")
@@ -408,7 +419,12 @@ func normal_route(seed_value: int) -> Node:
     await scene("oak_stream")
     for n in ["Stream_NEXT", "Stream_S03", "Stream_READY", "Stream_NEXT", "Stream_Ranger"]:
         await hit(n)
-    for _i in 5:
+    for _line in 5:
+        if current_scene and current_scene.scene_file_path.ends_with("cinematic.tscn"):
+            check(current_scene.pack.duration==28.0,"Ford reveal duration")
+            await skip()
+            break
+        if current_scene and current_scene.scene_file_path.ends_with("ford_session.tscn"): break
         await hit("Stream_NEXT")
     if not await scene("ford_session"):
         return null
@@ -492,17 +508,13 @@ func hit_point(point: Vector2) -> void:
 func play(session, max_events: int, max_frames: int) -> Array:
     var board = session.board
     var battle = board.battle
-    board.dice.time_scale = 0.01
+    board.reduced_motion = true
     for _frame in max_frames:
         await process_frame
         if not is_instance_valid(session) or session.snapshot().stopped:
             break
         if session.snapshot().events.size() >= max_events or session.find_child("AfterCrossing", true, false):
             break
-        if board.dice.is_open():
-            if board.dice.is_ready():
-                board.dice.dismiss()
-            continue
         if battle.outcome != "":
             break
         if battle.crossing_clear and not battle.survival.pending.is_empty():
@@ -516,7 +528,7 @@ func play(session, max_events: int, max_frames: int) -> Array:
             if patient in battle.survival.pending:
                 break
             continue
-        if not (battle.ready() and battle.active.team == "hero" and not board.dice.is_open()):
+        if not (battle.ready() and battle.active.team == "hero"):
             continue
         var act = battle.active
         var victim = null
@@ -621,12 +633,9 @@ func replace_controller(ordinary: Dictionary, label: String) -> bool:
 func await_hero_turn(session) -> bool:
     var board = session.board
     var battle = board.battle
-    board.dice.time_scale = 0.01
+    board.reduced_motion = true
     for _i in 2000:
-        if board.dice.is_open():
-            if board.dice.is_ready():
-                board.dice.dismiss()
-        elif battle.ready() and battle.active.team == "hero":
+        if battle.ready() and battle.active.team == "hero":
             await settle(2)
             return true
         await process_frame

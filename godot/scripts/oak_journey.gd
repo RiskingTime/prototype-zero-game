@@ -69,13 +69,19 @@ func _present() -> bool:
     return true
 
 
-func travel(tree: SceneTree) -> void:
+func begin_journey() -> bool:
     var active := _active()
-    if active.is_empty():
+    if active.is_empty() or _phase != "":
+        return false
+    _expedition = active.expedition_id
+    _phase = "MG09"
+    return true
+
+
+func travel(tree: SceneTree) -> void:
+    if _active().is_empty():
         return
-    if _phase == "":
-        _expedition = active.expedition_id
-        _phase = "MG09"
+    if begin_journey():
         var film = load("res://scripts/cinematic.gd")
         film.play(tree,FILM,STREAM,"Smoke Beyond the Stream",arrive.bind(_expedition))
     elif _phase in ["stream","encounter_ready"]:
@@ -206,6 +212,23 @@ func resolve(token: String, action: String) -> Dictionary:
     _show(following)
     return preview()
 
+
+# A film is only a presentation replacement for the four existing linear cues.
+# Same tokens and rules, no new encounter or narrative state writer.
+func ford_reveal_completion(expedition: String, token: String) -> bool:
+    if expedition!=_expedition or _phase!="stream" or _cue!="S11" or token!=_token or not _present():
+        return false
+    for cue in ["S11","S12","S13","S14"]:
+        var current := preview()
+        if current.get("cue")!=cue or "NEXT" not in current.get("actions",[]): return false
+        if resolve(current.token,"NEXT").is_empty(): return false
+    return not encounter_request().is_empty()
+
+func try_ford_reveal(tree: SceneTree) -> bool:
+    var film = load("res://scripts/cinematic.gd")
+    if not film.ford_reveal_ready() or _phase!="stream" or _cue!="S11" or not _present(): return false
+    film.play(tree,film.FORD_REVEAL,"res://scenes/ford_session.tscn","Wolves at the Ford",ford_reveal_completion.bind(_expedition,_token))
+    return true
 
 # The battlefield consumes current inventory and profile, never departure copies.
 func encounter_request() -> Dictionary:
@@ -392,6 +415,11 @@ func _withdraw(action: String) -> bool:
         "search":_search.duplicate(true) if action=="EXTRACT" else {},
         "day":_battle.day,"through":_battle.through,"wolves":_battle.wolves.duplicate(true),
         "losses":_result.losses.duplicate(),"journal":journal}
+    # Preserve the private test label in the durable return receipt, never in
+    # a manually fought result. The authoritative event history is the source.
+    for event in _result.get("seen",{}).values():
+        if event.has("developer_resolution"):
+            _return_receipt["developer_resolution"]=event.developer_resolution.duplicate(true)
     _show("CAMP")
     return true
 

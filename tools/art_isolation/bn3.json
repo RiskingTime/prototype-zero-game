@@ -1,0 +1,92 @@
+{
+  "CAST-01": {
+    "asset": "study.cast-01.r02",
+    "ford_actor": null,
+    "sha256": "ec741953bb3a03feac002c3ed470521d4c5a26b0fdacc6d38e81cea61cdb5c78"
+  },
+  "CAST-02": {
+    "asset": "study.cast-02.r02",
+    "ford_actor": null,
+    "sha256": "3479df6d0075ee09bbd908f14604cea76633b6067734c6e97ff59c280231bac8"
+  },
+  "CAST-03": {
+    "asset": "study.cast-03.r02",
+    "ford_actor": null,
+    "sha256": "2b9d332428b0725a1ee0b6a0a357ebe3687a4b05ecf417020bb1ec3efc81600c"
+  },
+  "CAST-04": {
+    "asset": "study.cast-04.r02",
+    "ford_actor": null,
+    "sha256": "5f68351161b03cddca9a152306a8010ef28547b573238d1f6f0ccaf4d27aef99"
+  },
+  "CAST-05": {
+    "asset": "study.cast-05.r02",
+    "ford_actor": null,
+    "sha256": "feeb4bd427bd7446bb2a8aad897147a3f23b9e3bc76e653539feac5de1ebbadc"
+  },
+  "CAST-06": {
+    "asset": "study.cast-06.r02",
+    "ford_actor": null,
+    "sha256": "95f32e62288c7263790fc5c4aa0a9047df0fbeae10c3f1b934253c88f1aa22cf"
+  },
+  "CAST-07": {
+    "asset": "study.cast-07.r01",
+    "ford_actor": "camp.bracken",
+    "sha256": "0f3b2f4e066f73f08d0b1db4de06c8809c5bc624052840c8ba99a89dba3491dc"
+  },
+  "CAST-08": {
+    "asset": "study.cast-08.r01",
+    "ford_actor": "ford.grey1",
+    "sha256": "d9a6bf441806d6e664efd76bb12eb5f935bce1c0c807914bb73275dde91dfba3"
+  },
+  "CAST-09": {
+    "asset": "study.cast-09.r01",
+    "ford_actor": "ford.grey2",
+    "sha256": "aeb833dc265b1a6826ed525c17d64f7a181445f434a37e8fd733821ce1defbe1"
+  },
+  "CAST-10": {
+    "asset": "study.cast-10.r01",
+    "ford_actor": "ford.large",
+    "sha256": "73607c4180d197e41ee8be6111f960cdf9a751fd2c44a0ea85424efa33b52caf"
+  },
+  "CAST-11": {
+    "asset": "study.cast-11.r02",
+    "ford_actor": "camp.mara",
+    "sha256": "b5c8d7657d2a673e1166564a85c7b5b8b91919f3945c3125ba9a9752c3999db5"
+  },
+  "CAST-12": {
+    "asset": "study.cast-12.r01",
+    "ford_actor": "camp.tovan",
+    "sha256": "e69f4cc8562281fe39e6b46130ef9ea933ca60d790e22cf1d5948571341d5be0"
+  },
+  "CAST-13": {
+    "asset": "study.cast-13.r01",
+    "ford_actor": null,
+    "sha256": "e41ba53bde8432963c92019dc3667664a78c43b04de7889945856f5ff50732ff"
+  },
+  "CAST-14": {
+    "asset": "study.cast-14.r01",
+    "ford_actor": null,
+    "sha256": "9b0e3232a5626cd83780c4faad219469804389f2e57c75283271e56f190443d3"
+  },
+  "CAST-15": {
+    "asset": "study.cast-15.r01",
+    "ford_actor": null,
+    "sha256": "eb2810f3d7c9ae1c37d81fb14ace5c97acfbf748a9c6a46fef726740889f1eba"
+  },
+  "CAST-16": {
+    "asset": "study.cast-16.r01",
+    "ford_actor": null,
+    "sha256": "1078a67e42f17bd905a523601c4224cab35b0ca5b088c1192d4c39436bddd0cf"
+  },
+  "CAST-17": {
+    "asset": "study.cast-17.r01",
+    "ford_actor": null,
+    "sha256": "f09781e12d3c8866ebe3a28eb2f9a74476b6afeea75598a8df3a25646afedc08"
+  },
+  "CAST-18": {
+    "asset": "study.iven.sp.01.r02",
+    "ford_actor": null,
+    "sha256": "0ea4a97965c44b4f0881c6f78cfd92c2c3b53d6a6da8e6721f848cba5315a9bd"
+  }
+}

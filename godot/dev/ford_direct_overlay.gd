@@ -43,6 +43,7 @@ func _ready() -> void:
         _buttons.add_child(button)
     _buttons.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
     _buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    _buttons.position.y=42
     _buttons.hide()
 
 
@@ -178,14 +179,15 @@ func _toggle_clean() -> void:
 
 
 func set_clean_view(enabled: bool) -> void:
-    if not is_instance_valid(_board) or (enabled and (_board.dice.is_open() or _curtain.visible or _board.confirm.visible)):
+    if not is_instance_valid(_board) or (enabled and (_curtain.visible or _board.confirm.visible)):
         return
     _clean = enabled
     _inspector.hide()
     _controls.visible = not enabled
     _buttons.visible = not enabled
     _board._view.set_clean_view(enabled)
-    _board.info.visible = not enabled
+    if is_instance_valid(_board._test_resolution): _board._test_resolution.sync()
+    _board.info.visible = not enabled and not _board.deck
     if enabled:
         for item in [_board.end,_board.aid_button,_board.helper,_board.leave]:
             item.hide()
@@ -194,7 +196,7 @@ func set_clean_view(enabled: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-    if _clean and is_instance_valid(_board) and _board.dice.is_open():
+    if _clean and is_instance_valid(_board) and _board.confirm.visible:
         set_clean_view(false)
 
 
@@ -206,7 +208,7 @@ func _toggle_inspection() -> void:
 
 
 func inspect_actor(id: String) -> bool:
-    if _clean or not is_instance_valid(_board) or _board.dice.is_open() or _curtain.visible:
+    if _clean or not is_instance_valid(_board) or _curtain.visible:
         return false
     _inspector.attach(_board._view)
     return _inspector.inspect_actor(id)
