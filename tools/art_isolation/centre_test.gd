@@ -51,7 +51,11 @@ func run():
     check(home._tabs.size()==2 and home.selected=="ENC-001","two categories")
     check(home._content.size.y<=size_guard(),"menu fits")
     home._tabs[0].pressed.emit()
-    check(home._start.visible and home._list.get_child_count()==6,"six narrative entries")
+    var actual := []
+    for button in home._list.get_children(): actual.append(str(button.name))
+    check(home._start.visible and actual==["MG09","S01","MG09-S01","BTS","WTFY","MG09-B","MG01","FORD-REVEAL"],"eight approved narrative entries")
+    home._list.get_child(7).pressed.emit()
+    check(home._start.disabled==not preload("res://scripts/cinematic.gd").ford_reveal_ready(),"reveal requires exact approved media")
     home._tabs[1].pressed.emit()
     check(not home.session.start(home,"bad") and home._status.text.contains("Unknown"),"invalid entry")
     restored()
