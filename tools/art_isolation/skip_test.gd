@@ -92,9 +92,15 @@ func play_day(method):
             await hit("Choice_"+id)
     for id in ["next","next","next","c20","next","next","preview"]:
         await hit("Choice_"+id)
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit(c.back_to_camp_button())
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit("Choice_provisions")
     check(S.packing.carried_mass("camp.mara")==5700,"preview no writes")
     await hit("Choice_commit")

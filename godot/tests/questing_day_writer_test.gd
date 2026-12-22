@@ -2,6 +2,7 @@ extends SceneTree
 
 const State = preload("res://scripts/game_state.gd")
 const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
+const ApprovedVoice = preload("res://scripts/dialogue/approved_voice.gd")
 const Camp = preload("res://scenes/camp.tscn")
 var checks := 0
 var failures := 0
@@ -43,7 +44,7 @@ func press(action: String) -> void:
 func appeal() -> void:
     check(camp.open_destination("Campfire"),"enter")
     press("C01")
-    check(camp.get_node("CampVoice").playing,"Mara recording")
+    check(camp.get_node("CampVoice").playing==FileAccess.file_exists("res://private/voice/questing_day.json"),"Mara recording in approved private profile; ordinary silent")
     press("NEXT")
     press("C03")
     press("NEXT")
@@ -55,7 +56,7 @@ func run() -> void:
     start(3)
     var day = State.questing_day
     for path in preload("res://data/camp_voices.json").data.values():
-        check(load(path) is AudioStreamOggVorbis,"approved voice "+path)
+        check(path.begins_with("res://voice/pz/") and (ApprovedVoice.clip(path)!=null)==FileAccess.file_exists("res://private/voice/questing_day.json"),"approved voice mapping / ordinary silence "+path)
     State.roster._people["camp.mara"].available = false
     check(day.begin_oak().cue == "ABSENT","missing Mara")
     State.roster._people["camp.mara"].available = true
@@ -84,6 +85,7 @@ func run() -> void:
     check(day.snapshot().agreement=="early_watch","Settings retains agreement")
     camp.open_destination("Campfire")
     press("PREVIEW")
+    await departure_lines()
     var stale = day.preview()
     State.inventory.purse.gold = 1
     check(day.confirm(stale.token).is_empty() and not day.committed(),"stale load")
@@ -100,6 +102,7 @@ func run() -> void:
     State.roster._people["camp.bracken"].available = true
     camp.open_destination("Campfire")
     press("PREVIEW")
+    await departure_lines()
     var token: String = day.preview().token
     press("COMMIT")
     var receipt = day.snapshot().active
@@ -162,7 +165,23 @@ func run() -> void:
 func briefing() -> void:
     for action in ["NEXT","NEXT","C20","NEXT","NEXT","PREVIEW"]:
         press(action)
+    await departure_lines()
     for i in 4:
         await process_frame
     check(camp._surface.get_global_rect().end.y <= 800,"preview fits")
-    check(camp._destination_body.text.contains("Bracken") and camp._destination_body.text.contains("Mara"),"actual party")
+    var readiness = camp.find_child("PartyReadiness",true,false)
+    check(readiness!=null and readiness.is_visible_in_tree(),"GS03 party readiness")
+    if readiness:
+        var names=[]
+        for row in readiness.get_children():
+            if row is HBoxContainer: names.append(row.get_child(0).text)
+        check("Bracken" in names and "Mara" in names,"actual party")
+
+func departure_lines() -> void:
+    var token: String=State.questing_day.preview().token
+    for i in 4:
+        var b=camp.find_child("Choice_departure_line",true,false)
+        if not b: break
+        b.pressed.emit()
+        await process_frame
+    check(State.questing_day.preview().token==token,"departure conversation preserves token")

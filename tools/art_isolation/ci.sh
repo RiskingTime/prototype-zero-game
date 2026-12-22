@@ -17,7 +17,7 @@ done
 runner="$repo/.github/scripts/run-godot-test.sh"
 (
   cd "$root/campaign-tests"
-  for t in ford_targeting_acceptance ford_preview_acceptance ford_day_writer ford_direct_writer ford_preview_writer ford_presentation_writer ford_camera_writer ford_contract_writer ford_enc001_writer ford_extraction_writer ford_deployment_writer survival_ford_writer ford_illustrated_writer ford_illustrated_acceptance; do
+  for t in questing_day_writer oak_journey_writer ford_targeting_acceptance ford_preview_acceptance ford_day_writer ford_direct_writer ford_preview_writer ford_presentation_writer ford_camera_writer ford_contract_writer ford_enc001_writer ford_extraction_writer ford_deployment_writer survival_ford_writer ford_illustrated_writer ford_illustrated_acceptance; do
     bash "$runner" "${t}_test.gd"
   done
   for t in clock skip scr01; do
@@ -25,7 +25,7 @@ runner="$repo/.github/scripts/run-godot-test.sh"
     ! grep -E 'SCRIPT ERROR|^ERROR:|FAILED' "$root/$t.log" || exit 1
   done
   grep '^PLACEHOLDER TIMING PASSED: 24' "$root/clock.log"
-  grep '^C2 SKIP PROBE PASSED 118' "$root/skip.log"
+  grep '^C2 SKIP PROBE PASSED 136$' "$root/skip.log"
   grep "^SCR01 NAVIGATION PASSED" "$root/scr01.log"
 )
 (
