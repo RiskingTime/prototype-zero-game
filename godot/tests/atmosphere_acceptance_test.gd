@@ -86,40 +86,30 @@ func run() -> void:
         finish()
         return
     for path in [ROOTS, ASH, WATCH]:
-        var stream := load(path) as AudioStreamOggVorbis
-        expect(stream != null and stream.loop and is_zero_approx(stream.loop_offset) and stream.get_length() > 60.0,
-            "Looping Ogg Vorbis " + path)
+        expect(not ResourceLoader.exists(path), "Superseded music excluded: " + path)
     expect(is_equal_approx(music.volume_db, -10.0) and music.bus == &"Master", "Documented level on Master")
-
+    var approved := FileAccess.file_exists("res://private/opening/roots.ogg.bin")
     State.start_new_game()
     await open(OPENING)
-    expect(cue() == ROOTS, "Opening plays The Roots Hold Their Breath")
-    var held := music.get_stream_playback()
+    if approved:
+        expect(music.playing and music.stream is AudioStreamOggVorbis and music.stream.loop and is_zero_approx(music.stream.loop_offset), "Approved opening recording loops")
+        var held := music.get_stream_playback()
+        await frames(8)
+        expect(music.get_stream_playback() == held, "One opening playback, no duplicate")
+    else:
+        expect(not music.playing and music.stream == null, "Neutral opening is silent")
     await open(CREATOR)
-    expect(cue() == ROOTS and music.get_stream_playback() == held, "Opening to creator keeps the same playback")
-    await open(OPENING)
-    expect(cue() == ROOTS and music.get_stream_playback() == held, "Creator back to opening keeps the same playback")
-
-    # Begin: the second film plays its own score, then hands over to MG01 with dialogue music.
+    expect(not music.playing and music.stream == null, "Leaving opening stops its recording")
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     Dialogue.request("MG01", {"camp": CAMP})
     Cinematic.play(self, Cinematic.FOUND, DIALOGUE)
     await skip_film(DIALOGUE)
-    expect(cue() == ASH, "MG01 plays Ash Beneath the Bowl after the film")
-
+    expect(not music.playing and music.stream == null, "No unauthorized overlapping ambience after film")
     await open(CAMP)
-    expect(cue() == WATCH, "Camp plays Last Watch at Mossgate")
-    held = music.get_stream_playback()
-    await open(ENCOUNTER)
-    expect(cue() == WATCH and music.get_stream_playback() == held, "Camp to a mission keeps the same playback")
-    await open(CAMP)
-    expect(cue() == WATCH and music.get_stream_playback() == held, "Mission back to Camp keeps the same playback")
-
-    # The opening film from Camp's New Game route: silence, then the opening cue starts afresh.
-    Cinematic.play(self, Cinematic.INTRO, CREATOR)
-    await skip_film(CREATOR)
-    expect(cue() == ROOTS and music.get_stream_playback() != held, "The creator cue starts again after a film")
+    expect(not music.playing and music.stream == null, "No unauthorized Camp ambience")
+    await open(OPENING)
+    expect(music.playing == approved, "Opening playback restored only if authorized media exists")
     finish()
 
 

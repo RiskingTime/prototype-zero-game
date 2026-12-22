@@ -728,15 +728,7 @@ func check_enemy_exhausting_move(scene, name: String) -> void:
     check(false, name + ": no exhausting enemy-move fixture found")
 
 
-# --- S29-13: interactive dice are never bypassed ----------------------------------------------
-
-func advance_dialog(scene) -> void:
-    var dialog = scene.roll_dialog()
-    for i in 400:
-        if dialog.is_ready():
-            return
-        dialog._process(0.25)
-
+# --- S29-13: resolved attacks are nonmodal at every playback speed ----------------------------
 
 func check_dice(scene, name: String) -> void:
     for mode in ["instant", "fast", "normal"]:
@@ -763,18 +755,17 @@ func check_dice(scene, name: String) -> void:
             scene.roll_dialog_enabled = true
             scene.set_playback_speed(StringName(mode))
             scene.select_action(action)
-            var focus_before = scene.get("focus")
+            var before: int = rules.last_resolution.get("serial", 0)
+            var logs: int = scene._resolution_history.size()
             check(scene.play_cell(target.cell), "%s %s: an attack is accepted" % [name, mode])
-            check(scene.is_roll_dialog_open(), "%s %s: the detailed roll dialog opens at every speed" % [name, mode])
-            check(not scene.roll_dialog().dismiss(), "%s %s: the dialog cannot be dismissed before its dice land" % [name, mode])
-            var turns: int = who.turn_count
+            check(not scene.is_roll_dialog_open() and scene.roll_dialog() == null, "%s %s: no mandatory resolution modal" % [name, mode])
+            var serial: int = rules.last_resolution.get("serial", 0)
+            check(serial == before + 1 and scene._resolution_history.size() == logs + 1,
+                "%s %s: resolution is committed once and logged" % [name, mode])
             for i in 60:
                 scene.movement_presenter.step(DT)
-            check(scene.is_roll_dialog_open() and who.turn_count == turns, "%s %s: time alone never confirms the dice" % [name, mode])
-            if focus_before != null:
-                check(scene.get("focus") == focus_before, "%s %s: the camera does not move while the dice are shown" % [name, mode])
-            advance_dialog(scene)
-            check(scene.roll_dialog().dismiss(), "%s %s: the player confirms the dice" % [name, mode])
+            check(not scene.is_roll_dialog_open() and rules.last_resolution.get("serial", 0) == serial
+                and scene._resolution_history.size() == logs + 1, "%s %s: presentation cannot replay the result" % [name, mode])
             scene.roll_dialog_enabled = false
             done = true
             break

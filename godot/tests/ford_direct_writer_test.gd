@@ -32,9 +32,15 @@ func normal(scenario: int) -> Dictionary:
             await hit("Choice_"+id)
     for id in ["next","next","next","c20","next","next","preview"]:
         await hit("Choice_"+id)
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit(c.back_to_camp_button())
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit("Choice_provisions")
     check(S.packing.carried_mass("camp.mara")==5700,"preview no writes")
     await hit("Choice_commit")
@@ -49,7 +55,12 @@ func normal(scenario: int) -> Dictionary:
     await hit("Stream_READY")
     await hit("Stream_NEXT")
     await hit("Stream_Ranger")
-    for i in 5:
+    for _line in 5:
+        if current_scene and current_scene.scene_file_path.ends_with("cinematic.tscn"):
+            check(current_scene.pack.duration==28.0,"Ford reveal duration")
+            await skip()
+            break
+        if current_scene and current_scene.scene_file_path.ends_with("ford_session.tscn"): break
         await hit("Stream_NEXT")
     await scene("ford_session")
     var start := deployment()
@@ -152,7 +163,7 @@ func run() -> void:
                     check(not current_scene.board._illustrated, "grid restored on restart")
         if scenario in [0,4]:
             Engine.time_scale = 12
-            for condition in (["dice","AI","complete"] if scenario == 0 else ["casualty"]):
+            for condition in (["feedback","AI","complete"] if scenario == 0 else ["casualty"]):
                 await advance(condition)
                 if condition in ["complete","casualty"]:
                     check(canonical(current_scene.snapshot().events, current_scene.board.battle.entry) == routes[scenario].trace, "same events")
@@ -232,17 +243,14 @@ func advance(condition: String) -> void:
     var f = current_scene
     var b = f.board
     var battle = b.battle
-    b.dice.time_scale = 0.01
+    b.reduced_motion = true
     for frame in 3000:
         await process_frame
-        if (condition == "dice" and b.dice.is_open()) or (condition == "AI" and b._scheduled) \
+        if (condition == "feedback" and b._view.has_feedback()) or (condition == "AI" and b._scheduled) \
                 or (condition == "casualty" and not battle.survival.get("pending",[]).is_empty()) \
                 or (condition == "complete" and f.has_node("AfterCrossing")):
             check(not f.snapshot().stopped, condition)
             return
-        if b.dice.is_open():
-            if b.dice.is_ready(): b.dice.dismiss()
-            continue
         if battle.outcome!="":
             continue
         if battle.crossing_clear and not battle.survival.pending.is_empty():

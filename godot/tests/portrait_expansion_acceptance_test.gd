@@ -85,6 +85,8 @@ func joy(button: JoyButton) -> void:
 
 
 func base_label(ancestry: String, gender: String, slot: int) -> String:
+    if ancestry == "Human" and gender == "Male" and slot == 2:
+        return "Close crop and short beard"
     if ancestry == "Dwarf" and gender == "Male":
         return BASE_DWARF_MALE[slot - 1]
     return (BASE_MALE if gender == "Male" else BASE_FEMALE)[slot - 1]
@@ -160,8 +162,12 @@ func registry() -> void:
                 var path := str(item.get("file", ""))
                 var art := Portraits.texture(ancestry, gender, slot)
                 var label := Portraits.label(ancestry, gender, slot)
-                check(not path.is_empty() and ResourceLoader.exists(path) and art != null and art != placeholder
-                    and art.resource_path == path, "Own portrait file: " + where)
+                var bytes := FileAccess.get_file_as_bytes(path)
+                var decoded := Image.new()
+                var result := decoded.load_png_from_buffer(bytes) if not bytes.is_empty() and bytes[0] == 137 else decoded.load_webp_from_buffer(bytes)
+                if result == OK: decoded.generate_mipmaps()
+                check(path.begins_with("res://private/portraits/") and FileAccess.file_exists(path) and art != null and art != placeholder
+                    and result == OK and art.get_image().get_data() == decoded.get_data(), "Own approved raw portrait file: " + where)
                 check(not label.strip_edges().is_empty() and not labels.has(label), "Unique label in its group: " + where)
                 labels[label] = true
                 check(str(item.get("status", "")) in STATUSES, "Status is james_approved or working: " + where)
@@ -215,14 +221,14 @@ func every_slot() -> void:
                 keys.sort()
                 check(keys == RECORD_KEYS and record.get("ancestry") == ancestry and record.get("gender") == gender
                     and record.get("hair") == label and int(record.get("hair_slot", 0)) == slot
-                    and Portraits.for_record(record) == art, "Stored identity only: %s %s" % [where, record])
+                    and Portraits.texture(str(record.ancestry),str(record.gender),int(record.hair_slot)) == art, "Stored identity only: %s %s" % [where, record])
                 # Settings re-entry: a different draft never replaces the confirmed identity.
                 var confirmed: Dictionary = State.character.duplicate(true)
                 State.draft = {"ancestry": "Gnome" if ancestry != "Gnome" else "Elf",
                     "gender": "Female" if gender == "Male" else "Male", "hair_slot": 11 - slot}
                 var again: Dictionary = State.finish_draft()
                 check(confirmed == record and again == confirmed and State.character == confirmed
-                    and Portraits.for_record(State.character) == art, "Settings keeps confirmed identity: " + where)
+                    and Portraits.texture(str(State.character.ancestry),str(State.character.gender),int(State.character.hair_slot)) == art, "Settings keeps confirmed identity: " + where)
                 State.draft = draft
     await close(creator)
 
@@ -314,8 +320,8 @@ func fallbacks() -> void:
     check(Portraits.texture("Nowhere", "Female", 1) == placeholder and Portraits.texture("Human", "Female", 11) == placeholder
         and Portraits.texture("Human", "Female", 0) == placeholder and Portraits.texture("Human", "Nobody", 3) == placeholder,
         "Unregistered ancestry, gender or slot shows the neutral placeholder")
-    check(Portraits.for_record({}) == null and Portraits.for_record({"ancestry": "Human", "gender": "Female", "hair_slot": 11}) == placeholder,
-        "A record without an identity has no portrait; an unregistered slot has the placeholder")
+    check(Portraits.for_record({}) == placeholder and Portraits.for_record({"ancestry": "Human", "gender": "Female", "hair_slot": 11}) == placeholder,
+        "Neutral Camp identity surface does not borrow artwork; invalid slot is neutral")
     State.character = {"ancestry": "Gnome", "gender": "Male", "hair": "", "hair_slot": 11}
     var screen = await mount_dialogue()
     var picture := screen.find_child("Portrait_You", true, false) as TextureRect
@@ -357,7 +363,7 @@ func layout() -> void:
         var buttons := []
         for slot in range(1, 11):
             var i := slot - 1
-            var expected := Rect2(Vector2(680, 436) + Vector2(i % 5, floori(i / 5.0)) * Vector2(102, 106), Vector2(90, 90))
+            var expected := Rect2(Vector2(534, 348) + Vector2(i % 5, floori(i / 5.0)) * Vector2(136, 138), Vector2(124, 124))
             var box: Rect2 = creator.hair_button(slot).get_global_rect()
             check(box.position.distance_to(expected.position) <= 1.0 and box.size.distance_to(expected.size) <= 1.0,
                 "Slot %02d keeps its place at %s: %s" % [slot, where, box])
@@ -422,7 +428,10 @@ func route() -> void:
     var shown := false
     for node in current_scene.find_children("*", "TextureRect", true, false):
         shown = shown or ((node as TextureRect).texture == art and (node as TextureRect).is_visible_in_tree())
-    check(shown, "Route: Camp shows the chosen portrait")
+    check(not shown, "Camp identity strip remains neutral as approved")
+    check(current_scene.open_destination("Character Profile"), "Open approved shared profile")
+    var profile = current_scene.sheet.find_child("Portrait",true,false) as TextureRect
+    check(profile != null and profile.texture == art, "Shared GS02 profile shows selected portrait")
 
 
 func run() -> void:

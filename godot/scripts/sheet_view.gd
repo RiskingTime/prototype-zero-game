@@ -30,6 +30,9 @@ func _box(fill: Color, border: Color, radius := 4) -> StyleBoxFlat:
     style.content_margin_right = 5
     return style
 
+func v3c_frame() -> bool:
+    return false
+
 func _build_frame() -> void:
     theme = MenuTheme.build()
     for state in ["normal","pressed","hover","hover_pressed","disabled","focus"]:
@@ -53,13 +56,21 @@ func _build_frame() -> void:
     stage.size = GRID
     surround.add_child(stage)
     surround.resized.connect(_fit)
-    _panel(0,0,1280,800,Color("#0e1d20"),Color("#97794c"))
-    _panel(28,76,1224,2,EDGE,EDGE)
+    if v3c_frame():
+        var plate=preload("res://scripts/ornate.gd").private_plate("res://private/creator/forest.bin") if not get("ford_inspection") else null
+        if plate != null:
+            var backdrop=_picture("SheetForest",plate,0,0,1280,800,false,stage)
+            backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        _panel(28,16,1224,680,Color("#0c141f"),Color("#a38b63"))
+        _panel(32,20,1216,40,Color("#131f2c"),EDGE)
+    else:
+        _panel(0,0,1280,800,Color("#0e1d20"),Color("#97794c"))
+        _panel(28,76,1224,2,EDGE,EDGE)
     page = Control.new()
     page.size = GRID
     stage.add_child(page)
     page.mouse_filter = MOUSE_FILTER_IGNORE
-    hint = _label("",28,770,1030,24,13,MUTED,false,stage)
+    hint = _label("",486 if v3c_frame() else 28,770,565 if v3c_frame() else 1030,24,13,MUTED,false,stage)
     _tip = PanelContainer.new()
     _tip.z_index = 10
     _tip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -83,8 +94,9 @@ func _fit() -> void:
 func attach_back(back: Button) -> void:
     back.reparent(stage,false)
     back.custom_minimum_size = Vector2.ZERO
-    back.position = Vector2(1074,17)
-    back.size = Vector2(178,44)
+    back.position = Vector2(42,25) if v3c_frame() else Vector2(1074,17)
+    back.size = Vector2(82,28) if v3c_frame() else Vector2(178,44)
+    if v3c_frame(): back.text="Back"
 
 func _place(control: Control, x: float, y: float, w: float, h: float, parent = null) -> void:
     (page if parent == null else parent).add_child(control)

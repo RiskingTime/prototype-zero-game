@@ -287,7 +287,9 @@ func reply_for_terminal(b: Battle) -> Dictionary:
 func scene_case() -> void:
     var scene = Scene.instantiate()
     root.add_child(scene)
-    scene.dice.time_scale = 0.01
+    scene.reduced_motion = true
+    var sent: Array = []
+    scene.combat_event.connect(func(e): sent.append(e))
     scene.battle.queue_rolls([10,1,1,1,1,1,1,20,1,3])
     var f := fixture()
     check(scene.begin(f[0],f[1]),"scene entry")
@@ -296,14 +298,14 @@ func scene_case() -> void:
     var target = scene.battle.unit("ford.grey1")
     target.cell = Battle.cell_at("G12")
     scene.choose(target.cell)
-    check(scene.dice.is_open(),"roll modal")
+    check(not scene.battle.pending.is_empty() and scene._view.has_feedback(), "combat caption and authoritative pending receipt")
+    var pending = scene.battle.pending.duplicate(true)
+    var ap = scene.battle.active.ap
+    var before_count := sent.size()
     scene.choose(target.cell)
-    check(scene.battle.active.ap == 2,"modal blocks repeat input")
-    for i in 150:
-        if scene.dice.is_ready():
-            break
-        await process_frame
-    check(scene.dice.dismiss() and scene.acknowledge(reply(scene.battle)),"manual dismissal")
+    check(ap == 2 and scene.battle.active.ap == ap and scene.battle.pending == pending and sent.size()==before_count,"pending receipt blocks repeat input")
+    check(sent.size()==2 and sent[-1].seq==pending.seq,"automatic emission exactly once")
+    check(scene.acknowledge(reply(scene.battle)),"authoritative receipt accepted without modal dismissal")
     await process_frame
     scene.queue_free()
     await process_frame
@@ -311,7 +313,7 @@ func scene_case() -> void:
 func first_round() -> void:
     var scene = Scene.instantiate()
     root.add_child(scene)
-    scene.dice.time_scale = 0.01
+    scene.reduced_motion = true
     var f := fixture()
     var seen := {}
     var sent: Array = []
@@ -321,8 +323,6 @@ func first_round() -> void:
     var battle: Battle = scene.battle
     for i in 1200:
         await process_frame
-        if scene.dice.is_ready():
-            scene.dice.dismiss()
         if not sent.is_empty():
             var e = sent.pop_front()
             check(e.seq == battle.through+1,"scene sequence")

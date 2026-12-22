@@ -1,6 +1,7 @@
 extends Control
 
 const State = preload("res://scripts/game_state.gd")
+const ApprovedVoice = preload("res://scripts/dialogue/approved_voice.gd")
 const Journey = preload("res://scripts/oak_journey.gd")
 const Style = preload("res://scripts/ornate.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
@@ -14,13 +15,13 @@ var _details: Label
 var _choices := GridContainer.new()
 var _seen := ""
 var _portrait := TextureRect.new()
-const PORTRAITS := {
-    "Mara":"res://assets/dialogue/portraits/Mara-Archer.png",
-    "Tovan":"res://assets/dialogue/portraits/Tovan-Ranger.png",
-}
+var _dialogue_view: Control
+const PortraitBank = preload("res://scripts/portrait_registry.gd")
+
 
 
 func _ready() -> void:
+    add_child(preload("res://scripts/activity_menu.gd").new())
     _journey = State.questing_day.journey
     if _journey.snapshot().phase=="escort_review":
         _journey.search_changed.connect(_render)
@@ -29,12 +30,10 @@ func _ready() -> void:
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-    var pack := Pack.new()
-    if _journey.snapshot().phase=="stream" and pack.load_path(Journey.FILM):
-        background.texture = pack.frames.get("ridge.webp")
-    background.visible = _journey.snapshot().phase == "stream"
+    background.visible = false
     add_child(background)
     _voice.name = "StreamVoice"
+    _voice.process_mode = Node.PROCESS_MODE_PAUSABLE
     add_child(_voice)
     var frame := PanelContainer.new()
     add_child(frame)
@@ -67,6 +66,12 @@ func _ready() -> void:
     _choices.add_theme_constant_override("h_separation",12)
     _choices.add_theme_constant_override("v_separation",8)
     column.add_child(_choices)
+    frame.hide()
+    _dialogue_view=preload("res://scripts/dialogue/legacy_view.gd").new()
+    add_child(_dialogue_view)
+    var first_cue := str(_journey.preview().get("cue",""))
+    _dialogue_view.setup(["You","Bracken","Mara","Tovan"] if Journey.LINES.data.has(first_cue) else ["You","Mara","Tovan","Alden"])
+    _choices.reparent(_dialogue_view.responses(),false)
     _render()
 
 
@@ -89,8 +94,11 @@ func _render() -> void:
     _details.text = ""
     _portrait.hide()
     _render_cue(view)
+    _dialogue_view.set_context("stream" if Journey.LINES.data.has(str(view.get("cue",""))) else "")
     if _choices.get_child_count()==0:
         _button("Title","Return to title",func(): get_tree().change_scene_to_file("res://scenes/opening_screen.tscn"))
+    _dialogue_view.present("Narrator" if _speaker.text=="At the stream" else _speaker.text,_text.text+("\n\n"+_details.text if not _details.text.is_empty() else ""))
+    _dialogue_view.style_choices(_choices)
     _choices.get_child(0).grab_focus()
 
 
@@ -137,13 +145,14 @@ func _render_cue(view: Dictionary) -> void:
         var line: Dictionary = Journey.RETURN_LINES.data[view.cue] if view.cue.begins_with("F") else Journey.LINES.data[view.cue]
         _speaker.text = "At the stream" if line.speaker == "Narration" else line.speaker
         _text.text = line.text
-        if PORTRAITS.has(line.speaker):
-            _portrait.texture = load(PORTRAITS[line.speaker])
+        if line.speaker in ["Tovan","Mara","Alden"]:
+            _portrait.texture = PortraitBank.actor(line.speaker)
             _portrait.show()
         if view.cue != _seen:
             _voice.stop()
-            _voice.stream = load(line.voice)
-            _voice.play()
+            _voice.stream = ApprovedVoice.clip(line.voice)
+            if _voice.stream != null:
+                _voice.play()
             _seen = view.cue
         if view.cue == "S02":
             _details.text = "Dagger   ·   300 g   ·   Goes into your pack"
@@ -159,14 +168,23 @@ func _render_cue(view: Dictionary) -> void:
     _details.visible = _details.text != ""
 
 
+var handoff := Callable()
+
+
 func _answer(token: String, action: String) -> void:
     var next := _journey.resolve(token,action)
     if next.get("cue") == "CAMP":
         get_tree().change_scene_to_file("res://scenes/camp.tscn")
         return
+    if next.get("cue") == "S11" and _journey.try_ford_reveal(get_tree()):
+        _voice.stop()
+        return
     if next.get("cue") == "ENC-001" and not _journey.encounter_request().is_empty():
         _voice.stop()
-        get_tree().change_scene_to_file("res://scenes/ford_session.tscn")
+        var destination := "res://scenes/ford_session.tscn"
+        if handoff.is_valid() and handoff.call(destination):
+            return
+        get_tree().change_scene_to_file(destination)
         return
     if not next.is_empty() or _journey.preview().is_empty():
         _render()

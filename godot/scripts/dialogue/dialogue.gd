@@ -55,19 +55,19 @@ const FADE_IN := 0.4
 const FADE_OUT := 0.3
 
 # Layout (1280x800 canvas): stage 45%, responses and history 55%, split 40/60.
-const STAGE_SHARE := 0.45
+const STAGE_SHARE := 0.485
 const RESPONSE_SHARE := 0.4
-const FIGURE_WIDTH := 218.0
-const CAPTION_HEIGHT := 35.0
-const FIGURE_GAP := 17
-const STAGE_PADDING := 32
+const FIGURE_WIDTH := 184.0
+const CAPTION_HEIGHT := 33.0
+const FIGURE_GAP := 14
+const STAGE_PADDING := 28
 const BACKGROUND_FOCUS := Vector2(0.5, 0.57)
 
 const CHARCOAL := Color("#151416")
 const PANEL := Color("#1d1814")
 const BRASS := Color("#a17d48")
 const FRAME := Color("#b38c54")
-const FRAME_ON := Color("#ffd48a")
+const FRAME_ON := Color("#f4d585")
 const CAPTION := Color("#efd6a6")
 const CAPTION_ON := Color("#ffcf70")
 const TEXT := Color("#f6e9d1")
@@ -129,6 +129,8 @@ var _figure_of := {}
 
 var _stage: Control
 var _background: TextureRect
+var _card_size := FIGURE_WIDTH
+static var _preferred_pace := NORMAL_PACE
 var _pace: OptionButton
 var _responses: Control
 var _reading: VBoxContainer
@@ -220,7 +222,35 @@ func due() -> float:
 
 # --- Lifecycle -----------------------------------------------------------------------------
 
+# One pausable channel per dialogue instance. A scene without a pinned cue
+# stays text-only. Text speed never changes the recording's pitch or length.
+var speech := AudioStreamPlayer.new()
+var speech_id := ""
+var cue_map := {}
+
+func _silence() -> void:
+    speech.stop()
+    speech_id=""
+
+func _speak(entry: Dictionary) -> void:
+    var id := str(entry.get("line",""))
+    if not cue_map.has(id): return
+    var cue: Dictionary=cue_map[id]
+    var line: Dictionary=_doc.lines[id]
+    if line.speaker=="You" or cue.speaker!=line.speaker or cue.text!=line.text: return
+    var clip := AudioStreamMP3.new()
+    clip.data=FileAccess.get_file_as_bytes("res://private/voice/"+cue.sha+".bin")
+    if clip.get_length()<=0: return
+    clip.loop=false
+    speech.stream=clip
+    speech_id=id
+    speech.play()
+
 func _ready() -> void:
+    speech.name="Speech"
+    speech.process_mode=Node.PROCESS_MODE_PAUSABLE
+    add_child(speech)
+    add_child(preload("res://scripts/activity_menu.gd").new())
     _build()
     _warm_die()
     if not _configured:
@@ -285,6 +315,8 @@ func _start() -> void:
 
 
 func _process(delta: float) -> void:
+    if _history.visible and absf(Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y))>0.36:
+        _history.scroll_vertical+=roundi(delta*510.0*Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y))
     if not manual_clock:
         advance(delta * 1000.0)
 
@@ -295,6 +327,9 @@ func advance(ms: float) -> void:
     _clock += ms
     for i in 100000:
         if _due < 0.0 or _clock < _due:
+            break
+        if _action=="next" and speech.playing:
+            _due=_clock
             break
         var action := _action
         _base = _due
@@ -334,6 +369,9 @@ func _play_step(step: Dictionary, lead := []) -> void:
 
 func _play(entries: Array, stop: Dictionary) -> void:
     _set_mode("reading")
+    var manifest := "res://private/voice/"+str(_doc.get("scene",""))+".json"
+    if cue_map.is_empty() and FileAccess.file_exists(manifest):
+        cue_map=JSON.parse_string(FileAccess.get_file_as_string(manifest))
     _queue = entries
     _stop = stop
     _skip = false
@@ -348,6 +386,7 @@ func _delay() -> float:
 
 
 func _next(instant := false) -> void:
+    _silence()
     _cancel()
     _typing = {}
     while not _queue.is_empty():
@@ -359,6 +398,13 @@ func _next(instant := false) -> void:
         var at_once := speaker == "You" or entry.has("mechanic")
         if not at_once:
             _spoken += 1
+            if not instant:
+                _speak(entry)
+                if speech.playing and _delay()<=0:
+                    label.visible_characters=-1
+                    _typing={"label":label,"count":label.text.length(),"total":label.text.length(),"done":true}
+                    _schedule("next",SHOW_LINE_PAUSE)
+                    return
         if not instant and not at_once and _delay() > 0.0:
             _typing = {"label": label, "count": 0, "total": label.text.length(), "done": false}
             label.visible_characters = 0
@@ -391,6 +437,7 @@ func _show_line() -> void:
         return
     var label: Label = _typing.label
     label.visible_characters = -1
+    _silence()
     _typing.done = true
     _base = _clock
     _schedule("next", SHOW_LINE_PAUSE)
@@ -430,6 +477,19 @@ func _arrive() -> void:
     else:
         _fail(str(_stop.get("error", "The conversation stopped unexpectedly.")))
 
+
+func dialogue_settings(parent: Control) -> void:
+    var picker = OptionButton.new()
+    parent.add_child(picker)
+    picker.name="SettingsTextSpeed"
+    picker.position=Vector2(510,477)
+    picker.size=Vector2(260,46)
+    for pace in PACES:
+        picker.add_item("Settings  ·  "+str(pace[0]))
+    picker.select(_preferred_pace)
+    picker.item_selected.connect(func(index):
+        _preferred_pace=index
+        _pace.select(index))
 
 func _pace_selected(_index: int) -> void:
     if _mode != "reading" or _typing.is_empty():
@@ -491,6 +551,20 @@ func _rebuild_menu() -> void:
 func _choice_button(key: String, text: String, node: Dictionary) -> Button:
     var button := _option(text, _conv.leaves(key))
     button.name = "Choice_" + key
+    button.add_theme_color_override("font_focus_color",Color("#ffe39f"))
+    var marker=Label.new()
+    marker.text="♦"
+    marker.add_theme_font_override("font", Ornate.BODY_FONT)
+    marker.add_theme_font_size_override("font_size",12)
+    marker.add_theme_color_override("font_color",Color("#ffe39f"))
+    marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    marker.position=Vector2(5,17)
+    marker.hide()
+    button.add_child(marker)
+    button.focus_entered.connect(marker.show)
+    button.focus_exited.connect(marker.hide)
+    for state in ["normal","focus","hover","pressed","disabled","hover_pressed"]:
+        button.get_theme_stylebox(state).content_margin_left=20
     button.pressed.connect(_choose.bind(key, _menu_generation))
     _menu.add_child(button)
     if node.has("check"):
@@ -669,6 +743,7 @@ func _continue_pressed() -> void:
 func _exit() -> void:
     if _left or not _stop.has("exit"):
         return
+    _silence()
     _left = true
     _cancel()
     var key := str(_stop.exit)
@@ -691,6 +766,7 @@ func _exit() -> void:
 func _return_safely() -> void:
     if _left:
         return
+    _silence()
     _left = true
     _set_mode("closed")
     exit_requested.emit("camp")
@@ -726,6 +802,7 @@ func _fail(message: String) -> void:
         message = "%s: %s" % [scene_id, message]
     push_error("Dialogue unavailable: " + message)
     _cancel()
+    _silence()
     _queue.clear()
     _typing = {}
     _notice_text.text = message
@@ -738,6 +815,7 @@ func _fail(message: String) -> void:
 # --- Input ---------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and get_node("ActivityMenu").trigger.get_global_rect().has_point(event.position): return
     if _mode == "reading" and event is InputEventKey and event.pressed and event.keycode == KEY_SPACE \
             and get_viewport().gui_get_focus_owner() != _pace:
         get_viewport().set_input_as_handled()
@@ -799,7 +877,7 @@ func _set_mode(value: String) -> void:
         _result_layer.modulate.a = 1.0
         _result_layer.mouse_filter = Control.MOUSE_FILTER_STOP
     _notice.visible = value == "error"
-    _pace.visible = value != "error"
+    _pace.visible = false
     if value == "reading" and is_inside_tree():
         _show_line_button.grab_focus()
     elif value == "ending" and is_inside_tree():
@@ -821,7 +899,7 @@ func _highlight(speaker: String) -> void:
         figure.caption.text = ("♦  " if on else "") + str(figure.nameplate)
         figure.caption.add_theme_color_override("font_color", CAPTION_ON if on else CAPTION)
         var plate := figure.caption.get_parent() as PanelContainer
-        plate.add_theme_stylebox_override("panel", _box(Color("#382718") if on else Color("#191713"),
+        plate.add_theme_stylebox_override("panel", _box(Color("#101c2e") if on else Color("#0e1621"),
             Color.TRANSPARENT, 0, 0, Vector4.ZERO))
 
 
@@ -838,6 +916,7 @@ func _stage_cast() -> void:
         var rank := (0 if speaker == "You" else 1000000) + (place if place >= 0 else 999) * 1000 + index
         entries.append({"speaker": speaker, "key": key, "rank": rank})
     entries.sort_custom(func(a, b): return a.rank < b.rank)
+    _card_size = minf(FIGURE_WIDTH, floorf((1224.0-18.0*entries.size())/maxi(1,entries.size())))
     var row: HBoxContainer = _stage.get_node("Figures")
     for entry in entries:
         var info := Catalogue.portrait(entry.key)
@@ -845,13 +924,10 @@ func _stage_cast() -> void:
         var player: bool = entry.key == "selected_player"
         var art: Texture2D
         if player:
-            art = Portraits.for_record(GameState.character)
+            var hero := GameState.character
+            art = Portraits.texture(str(hero.get("ancestry","")),str(hero.get("gender","")),int(hero.get("hair_slot",0)))
         else:
-            var path := str(info.get("file", ""))
-            if not path.is_empty() and ResourceLoader.exists(path):
-                art = load(path)
-            else:
-                push_warning("Dialogue portrait %s is missing; showing the placeholder." % entry.key)
+            art = Portraits.actor(id)
         if art == null:
             art = Portraits.placeholder()
         var flip := not player and str(info.get("facing", "right")) == "right"
@@ -864,7 +940,11 @@ func _stage_cast() -> void:
             spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
             row.add_child(spacer)
     var path := Catalogue.background(str(_doc.background))
-    if not path.is_empty() and ResourceLoader.exists(path):
+    if _doc.get("scene","")=="MG01" and _doc.background=="camp_twilight":
+        _background.texture = Ornate.private_plate("res://private/dialogue/mg01.bin")
+        var fire=preload("res://scripts/dialogue/hearth.gd").new()
+        _background.add_child(fire)
+    elif not path.is_empty() and ResourceLoader.exists(path):
         _background.texture = load(path)
     else:
         push_warning("Dialogue background %s is missing; showing plain charcoal." % _doc.background)
@@ -875,7 +955,7 @@ func _stage_cast() -> void:
 func _add_figure(row: HBoxContainer, id: String, nameplate: String, art: Texture2D, flip: bool) -> void:
     var panel := PanelContainer.new()
     panel.name = "Figure_" + id
-    panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     row.add_child(panel)
     var column := VBoxContainer.new()
@@ -887,8 +967,8 @@ func _add_figure(row: HBoxContainer, id: String, nameplate: String, art: Texture
     picture.texture = art
     picture.flip_h = flip
     picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    picture.custom_minimum_size = Vector2(FIGURE_WIDTH, FIGURE_WIDTH)
+    picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    picture.custom_minimum_size = Vector2(_card_size, _card_size)
     picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(picture)
@@ -896,7 +976,11 @@ func _add_figure(row: HBoxContainer, id: String, nameplate: String, art: Texture
     plate.custom_minimum_size = Vector2(0, CAPTION_HEIGHT)
     plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(plate)
-    var caption := _text_label(plate, nameplate, Ornate.BODY_FONT, 20, CAPTION)
+    # Keep the approved display face; use the bundled body face for its missing diamond.
+    var caption_font := FontVariation.new()
+    caption_font.base_font = Ornate.DISPLAY_FONT
+    caption_font.fallbacks = [Ornate.BODY_FONT]
+    var caption := _text_label(plate, nameplate, caption_font, 22, CAPTION)
     caption.name = "Name_" + id
     caption.autowrap_mode = TextServer.AUTOWRAP_OFF
     caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -913,7 +997,7 @@ func _place_background() -> void:
         return
     var scale_by: float = max(area.x / art.x, area.y / art.y)
     _background.size = art * scale_by
-    _background.position = (area - _background.size) * BACKGROUND_FOCUS
+    _background.position = (area - _background.size) * (Vector2(0.5,0) if _doc.get("scene","")=="MG01" else BACKGROUND_FOCUS)
 
 
 func _add_row(entry: Dictionary) -> Label:
@@ -933,18 +1017,20 @@ func _add_row(entry: Dictionary) -> Label:
         row.name = style.capitalize() + number
         if style == "speech":
             var column := _column(row)
-            _text_label(column, str(_doc.cast[speaker].nameplate), Ornate.BODY_BOLD_FONT, 21, NAME).name = "Speaker"
-            text = _text_label(column, str(line.text), Ornate.BODY_FONT, 22, TEXT)
+            _text_label(column, str(_doc.cast[speaker].nameplate), Ornate.DISPLAY_FONT, 24, NAME).name = "Speaker"
+            text = _text_label(column, str(line.text), Ornate.BODY_FONT, 20, TEXT)
         else:
             var inset := PanelContainer.new()
             inset.add_theme_stylebox_override("panel", _box(Color.TRANSPARENT,
                 Color("#b39153") if style == "narration" else Color("#d9a85a"), 0, 0, Vector4(15, 4, 4, 4), 2))
             row.add_child(inset)
-            text = _text_label(inset, str(line.text), ITALIC_FONT, 21, NARRATION if style == "narration" else ACTION)
+            text = _text_label(inset, str(line.text), ITALIC_FONT, 18, NARRATION if style == "narration" else ACTION)
     text.name = "Text"
     text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
     # Newest first: each line goes above the earlier ones. The row is laid out at its full height
     # from the start, so typing it in never moves the rows beneath.
+    if _rows.get_child_count():
+        _rows.get_child(0).modulate = Color(0.85,0.89,0.94,0.79)
     _rows.add_child(row)
     _rows.move_child(row, 0)
     return text
@@ -1058,6 +1144,7 @@ func _build() -> void:
     ramp.width = 256
     ramp.height = 4
     shade.texture = ramp
+    shade.hide()
     shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     shade.stretch_mode = TextureRect.STRETCH_SCALE
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1071,14 +1158,14 @@ func _build() -> void:
     figures.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     figures.offset_left = STAGE_PADDING
     figures.offset_right = -STAGE_PADDING
-    figures.offset_top = 14
-    figures.offset_bottom = -6
+    figures.offset_top = 92
+    figures.offset_bottom = -75
 
     _pace = OptionButton.new()
     _pace.name = "Pace"
     for pace in PACES:
         _pace.add_item(pace[0])
-    _pace.select(NORMAL_PACE)
+    _pace.select(_preferred_pace)
     _pace.tooltip_text = "Text speed"
     Ornate.set_font(_pace, Ornate.BODY_FONT, 15)
     _style_button(_pace, Color("#191511", 0.96), Color("#937145"), Color("#eed5a7"), Color("#eed5a7"))
@@ -1099,7 +1186,7 @@ func _build() -> void:
     _responses.name = "Responses"
     _responses.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _responses.size_flags_stretch_ratio = RESPONSE_SHARE
-    _responses.add_theme_stylebox_override("panel", _edges(_box(Color("#211b16"), BRASS, 0, 0,
+    _responses.add_theme_stylebox_override("panel", _edges(_box(Color("#101927"), BRASS, 0, 0,
         Vector4(21, 16, 21, 16)), 2, 0, 0, 1))
     lower.add_child(_responses)
     var stack := Control.new()
@@ -1165,8 +1252,8 @@ func _build() -> void:
     aside.name = "Aside"
     aside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     aside.size_flags_stretch_ratio = 1.0 - RESPONSE_SHARE
-    aside.add_theme_stylebox_override("panel", _edges(_box(Color("#171515"), BRASS, 0, 0,
-        Vector4(28, 0, 10, 0)), 2, 0, 0, 0))
+    aside.add_theme_stylebox_override("panel", _edges(_box(Color("#111a25"), BRASS, 0, 0,
+        Vector4(31, 0, 10, 0)), 2, 0, 0, 0))
     lower.add_child(aside)
     var holder := Control.new()
     holder.name = "HistoryArea"
@@ -1178,7 +1265,7 @@ func _build() -> void:
     _history.focus_mode = Control.FOCUS_NONE
     holder.add_child(_history)
     _history.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    _history.offset_top = 6
+    _history.offset_top = 13
     _history.offset_bottom = -6
     _rows = VBoxContainer.new()
     _rows.name = "Rows"
@@ -1253,7 +1340,7 @@ func _build_result() -> void:
     _result_dc = _centred(column, "", Ornate.BODY_BOLD_FONT, 14, Color("#e5ceab"))
     _result_dc.name = "Difficulty"
     _d20 = D20View.new()
-    _d20.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    _d20.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
     column.add_child(_d20)
     _verdict = _centred(column, "", Ornate.BODY_BOLD_FONT, 28, SUCCESS)
     _verdict.name = "Verdict"
@@ -1293,7 +1380,7 @@ func _option(text: String, quiet: bool, strong := false) -> Button:
     if strong:
         _style_button(button, Color("#432e1b"), Color("#d4a55c"), Color("#ffdc99"), Color("#fff1d6"))
     else:
-        _style_button(button, Color(1, 1, 1, 0.025), Color("#826744"), QUIET_TEXT if quiet else OPTION_TEXT,
+        _style_button(button, Color(1, 1, 1, 0.025), Color("#374354"), QUIET_TEXT if quiet else OPTION_TEXT,
             OPTION_HOVER_TEXT)
     return button
 
@@ -1306,12 +1393,12 @@ func _small_button(text: String, strong: bool) -> Button:
     if strong:
         _style_button(button, Color("#ecbe73"), Color("#ecbe73"), Color("#211610"), Color("#211610"))
     else:
-        _style_button(button, Color("#191511", 0.93), Color("#826744"), Color("#eed5a7"), Color("#fff1d6"))
+        _style_button(button, Color("#191511", 0.93), Color("#374354"), Color("#eed5a7"), Color("#fff1d6"))
     return button
 
 
 func _style_button(button: Button, fill: Color, border: Color, text: Color, lit_text: Color) -> void:
-    var lit := fill.lerp(Color("#49301b"), 0.6) if fill.a < 0.5 else fill.lightened(0.12)
+    var lit := fill.lerp(Color("#314563"), 0.6) if fill.a < 0.5 else fill.lightened(0.12)
     var padding := Vector4(14, 8, 14, 8)
     Ornate.set_styles(button, {
         "normal": _box(fill, border, 1, 3, padding),
@@ -1329,7 +1416,7 @@ func _style_button(button: Button, fill: Color, border: Color, text: Color, lit_
 
 
 func _focus_ring() -> StyleBoxFlat:
-    var ring := _box(Color.TRANSPARENT, Color("#ffce7f"), 2, 4, Vector4.ZERO)
+    var ring := _box(Color.TRANSPARENT, Color("#f9da8f"), 2, 4, Vector4.ZERO)
     ring.draw_center = false
     ring.set_expand_margin_all(2)
     return ring
@@ -1363,7 +1450,7 @@ func _rule_below() -> StyleBoxFlat:
 
 
 func _frame_style(on: bool) -> StyleBoxFlat:
-    var box := _box(Color("#382718") if on else Color("#191713"), FRAME_ON if on else FRAME, 2, 0, Vector4.ZERO)
+    var box := _box(Color("#101c2e") if on else Color("#0e1621"), FRAME_ON if on else FRAME, 2, 0, Vector4.ZERO)
     box.shadow_color = Color("#ffb34095") if on else Color(0, 0, 0, 0.6)
     box.shadow_size = 12 if on else 8
     return box

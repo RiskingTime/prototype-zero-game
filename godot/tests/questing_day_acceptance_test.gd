@@ -330,7 +330,28 @@ func open_campfire(c: Node, pad := false) -> void:
 
 func body(c: Node) -> String:
 	var label = c.get("_destination_body")
-	return str(label.text) if label is Label else ""
+	var text := str(label.text) if label is Label else ""
+	var readiness := c.find_child("PartyReadiness", true, false)
+	if readiness != null:
+		for row in readiness.find_children("*", "Label", true, false):
+			if row.is_visible_in_tree():
+				text += "\n" + row.text
+	return text
+
+
+# The authorized conditional departure exchange precedes the GS-03 logistics panel.
+# It must not commit, roll or change the preview token.
+func review_departure(req: String, pad := false) -> void:
+	await choose("preview", req, pad)
+	var v: Dictionary = D().preview()
+	var token: String = v.get("token", "")
+	var count := 0
+	while control("departure_line") != null and count < 3:
+		check(not D().committed() and D().preview().get("token") == token, req, "departure dialogue preserves the preview")
+		await choose("departure_line", req, pad)
+		count += 1
+	check(count == (3 if v.get("route") == "oak" and v.get("check_in", false) else 0), req, "conditional departure exchange occurs exactly once")
+	check(control("departure_line") == null, req, "readiness follows the exchange")
 
 
 # Play C01..C05 through the UI.
@@ -404,7 +425,7 @@ func success_route() -> void:
 # --- Q3 departure and the checkpoint -------------------------------------------------------------
 
 func departure_and_checkpoint(c: Node, route: String) -> void:
-	await choose("preview", "Q3")
+	await review_departure("Q3")
 	var v: Dictionary = D().preview()
 	check(v.get("cue") == "DEPARTURE" and v.get("party") == PATROL and v.get("actions") == ["COMMIT"], "Q3",
 		"the preview lists the patrol and offers one commitment: %s" % [v.get("party")])
@@ -421,7 +442,7 @@ func departure_and_checkpoint(c: Node, route: String) -> void:
 		"the cancelled preview cannot commit and changed nothing")
 	await open_campfire(c)
 	check(cue() == "READY", "Q3", "reopening Campfire returns to the ready state")
-	await choose("preview", "Q3")
+	await review_departure("Q3")
 	var token := str(D().preview().get("token"))
 	var commit := control("commit")
 	await choose("commit", "Q3")
@@ -499,7 +520,7 @@ func failure_route() -> void:
 	for line in BRIEFING:
 		await choose("c20" if line == "C20" else "next", "Q4", true)
 	check(cue() == "READY", "Q4", "the relief route reaches the same preview")
-	await choose("preview", "Q4", true)
+	await review_departure("Q4", true)
 	check(body(c).contains("You owe Orra one night on watch."), "Q4", "the preview shows the debt to Orra")
 	await choose("commit", "Q4", true)
 	check(D().committed() and snap().active.get("agreement") == "relief" and snap().watch_due, "Q4",
@@ -704,7 +725,7 @@ func departure_guards() -> void:
 	if c == null:
 		return
 	await open_campfire(c)
-	await choose("preview", "Q9")
+	await review_departure("Q9")
 	var p: Dictionary = D().preview()
 	check(p.get("blocked") == [LEAD] and p.get("actions") == [] and control("commit") == null, "Q9", "an overloaded carrier blocks departure")
 	check(body(c).contains("Departure blocked"), "Q9", "the preview says departure is blocked")
@@ -712,7 +733,7 @@ func departure_guards() -> void:
 	store(LEAD).bags.erase(heavy)
 	P().invalidate()
 	await open_campfire(c)
-	await choose("preview", "Q9")
+	await review_departure("Q9")
 	var token := str(D().preview().get("token"))
 	check(control("commit") != null, "Q9", "after repacking the departure is offered")
 	# A change after the preview voids it.
@@ -727,7 +748,7 @@ func departure_guards() -> void:
 	store(LEAD).bags["test.unknown_mass"] = 1
 	P().invalidate()
 	await open_campfire(c)
-	await choose("preview", "Q9")
+	await review_departure("Q9")
 	check(D().preview().get("blocked") == [LEAD] and control("commit") == null and body(c).contains("Departure blocked"), "Q9",
 		"an item of unknown mass blocks departure")
 	await key(KEY_ESCAPE)
@@ -736,7 +757,7 @@ func departure_guards() -> void:
 	# Bracken unable to travel blocks without a substitute.
 	State.roster._people[BRACKEN].available = false
 	await open_campfire(c)
-	await choose("preview", "Q9")
+	await review_departure("Q9")
 	check(D().preview().get("blocked") == [BRACKEN] and control("commit") == null, "Q9", "Bracken unavailable blocks the patrol")
 	await key(KEY_ESCAPE)
 	State.roster._people[BRACKEN].available = true
@@ -792,8 +813,10 @@ func dagger_continuity() -> void:
 	if c == null:
 		return
 	await open_campfire(c)
-	await choose("preview", "Q11")
-	check(body(c).contains("Dagger packed") and body(c).contains("1.100"), "Q11", "the preview shows the packed dagger and 1.100 kg")
+	await review_departure("Q11")
+	check(body(c).contains("1.100") and c.find_child("PrepInventory", true, false) != null
+		and D().preview().roster.members[LEAD].bags.get("dagger", 0) == 1,
+		"Q11", "readiness shows 1.100 kg and offers inspection of the actual packed dagger")
 	await choose("commit", "Q11")
 	check(D().committed() and store(LEAD).bags.get("dagger", 0) == 1 and JSON.stringify(G().snapshot()) == gift_before, "Q11",
 		"departure keeps the one gift and its history")
@@ -841,13 +864,30 @@ func voice_ok(c: Node, route: String, at: String, voices: Dictionary) -> bool:
 	var want: String = voices.get(route + "." + at, "")
 	if want == "":
 		return not player.playing
-	return player.playing and player.stream != null and player.stream.resource_path == want
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://private/voice/questing_day.json")) if FileAccess.file_exists("res://private/voice/questing_day.json") else null
+	if not manifest is Dictionary:
+		return not player.playing and player.stream == null
+	var digest: String = manifest.get(want, "")
+	var path := "res://private/voice/" + digest + ".bin"
+	if digest.length() != 64 or not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != digest:
+		return false
+	var expected := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(path))
+	return player.playing and player.stream is AudioStreamOggVorbis and expected != null \
+		and player.stream.packet_sequence.packet_data == expected.packet_sequence.packet_data
 
 
 func voices() -> void:
 	var voices: Dictionary = load("res://data/camp_voices.json").data
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://private/voice/questing_day.json")) if FileAccess.file_exists("res://private/voice/questing_day.json") else {}
 	for k in voices:
-		check(load(voices[k]) is AudioStream, "Q13", "voice %s loads: %s" % [k, voices[k]])
+		var path: String = voices[k]
+		var digest: String = manifest.get(path, "")
+		if FileAccess.file_exists("res://private/voice/questing_day.json"):
+			var payload := "res://private/voice/" + digest + ".bin"
+			check(digest.length() == 64 and FileAccess.file_exists(payload) and FileAccess.get_sha256(payload) == digest
+				and AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(payload)) != null, "Q13", "approved voice digest and decoding: " + k)
+		else:
+			check(not FileAccess.file_exists(path), "Q13", "neutral profile excludes obsolete source voice: " + k)
 	for route in ["success", "failure"]:
 		fresh(3 if route == "success" else 2)
 		var c := await open_camp()

@@ -252,6 +252,10 @@ func slot_buttons(sheet) -> Array:
 
 
 func slot_title(b) -> String:
+    if " · " in b.tooltip_text:
+        var candidate:String=b.tooltip_text.get_slice(" · ",0)
+        if candidate in ["Helm","Amulet","Cloak","Torso","Gloves","Belt","Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"]:
+            return candidate
     for name in LEFT + RIGHT:
         if b.text.strip_edges() == name:
             return name
@@ -367,7 +371,11 @@ func heading_and_tabs(sheet, back_caption: String, where: String) -> void:
     var heading := "Character Inventory" if inventory else "Character Profile"
     var other := "Character Profile" if inventory else "Character Inventory"
     var shown_texts := texts(page)
-    check(heading in shown_texts and not other in shown_texts, "%s: heading reads %s" % [where, heading])
+    if sheet.v3c_frame():
+        check("Forest Camp" in shown_texts and sheet.inventory_page==inventory, "%s: current tab in Forest Camp" % where)
+        back_caption="Back"
+    else:
+        check(heading in shown_texts and not other in shown_texts, "%s: heading reads %s" % [where, heading])
     check(count_named(page, "Profile") == 1 and count_named(page, "Inventory") == 1, where + ": one Profile tab and one Inventory tab")
     var profile_tab = first(page, "Profile")
     var inventory_tab = first(page, "Inventory")
@@ -380,7 +388,7 @@ func heading_and_tabs(sheet, back_caption: String, where: String) -> void:
         if n is Button and shown(n) and n.text.strip_edges() == back_caption:
             back_count += 1
     check(back_count == 1, "%s: exactly one %s button (%d)" % [where, back_caption, back_count])
-    check(count_named(page, "Slot_mainHand") == (1 if inventory else 0) and count_named(page, "MemberName") <= 1,
+    check(count_named(page, "Slot_mainHand") == (1 if inventory or sheet.v3c_frame() else 0) and count_named(page, "MemberName") <= 1,
         where + ": no duplicated controls")
     build_footer(sheet, where)
 
@@ -427,7 +435,11 @@ func switching(sheet, back_caption: String, where: String) -> void:
 func profile_excludes_inventory(sheet, where: String) -> void:
     var page = page_of(sheet)
     var leaked := []
-    for pattern in ["Slot_*", "Preview", "RotateLeft", "RotateRight", "Facing", "Preference_*", "Item_*", "ApplyItem", "Sort", "Filter*"]:
+    if sheet.v3c_frame():
+        check(slot_buttons(sheet).all(func(b): return b.disabled), where + ": Profile equipment cannot be changed")
+    var patterns := ["Preview", "RotateLeft", "RotateRight", "Facing", "Item_*", "ApplyItem", "Sort", "Filter*"]
+    if not sheet.v3c_frame(): patterns.append_array(["Slot_*","Preference_*"])
+    for pattern in patterns:
         for n in all_nodes(page, pattern):
             if shown(n):
                 leaked.append(str(n.name))
@@ -449,8 +461,8 @@ func slot_layout(sheet, where: String) -> void:
     var right := slots.filter(func(b): return area(b).position.x >= middle)
     left.sort_custom(func(a, b): return area(a).position.y < area(b).position.y)
     right.sort_custom(func(a, b): return area(a).position.y < area(b).position.y)
-    check(left.map(slot_title) == LEFT, "%s: left column %s" % [where, str(left.map(slot_title))])
-    check(right.map(slot_title) == RIGHT, "%s: right column %s" % [where, str(right.map(slot_title))])
+    check(left.map(slot_title) == (["Helm","Amulet","Cloak","Torso","Gloves","Belt"] if sheet.v3c_frame() else LEFT), "%s: left column %s" % [where, str(left.map(slot_title))])
+    check(right.map(slot_title) == (["Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"] if sheet.v3c_frame() else RIGHT), "%s: right column %s" % [where, str(right.map(slot_title))])
     var keys: Array = Gear.SLOTS.keys()
     check(keys.size() == 12, "Gear.SLOTS lists twelve slot IDs")
 
@@ -477,7 +489,7 @@ func camp_pages() -> void:
     State.draft = {"ancestry": "Human", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var record := State.character.duplicate(true)
-    var portrait = Art.Portraits.for_record(State.character)
+    var portrait = Art.Portraits.texture("Human","Female",1)
     var camp = load(CAMP).instantiate()
     root.add_child(camp)
     await frames(5)
@@ -502,7 +514,7 @@ func camp_pages() -> void:
             await protagonist_inventory(sheet, portrait)
         var before := snapshot()
         var back = camp.back_to_camp_button()
-        check(shown(back) and back.text.strip_edges() == "Back to Camp", where + ": Back to Camp is shown")
+        check(shown(back) and back.text.strip_edges() == "Back", where + ": Back to Camp is shown")
         await press(back, where + " Back to Camp")
         check(camp.open_destination_name() == "", where + ": Back returns to Camp")
         check(root.gui_get_focus_owner() == origin, where + ": focus returns to " + origin.text)
@@ -553,13 +565,13 @@ func protagonist_inventory(sheet, portrait) -> void:
     slot_layout(sheet, "Camp Inventory")
     # Stage 30B (James): one equipped Simple Robe; the protagonist is still unarmed.
     check(State.inventory.equipment["created"] == {"clothing": "simpleRobe"}
-        and subtree_text(slot_named(sheet, "Main Hand")).contains("Empty"),
+        and slot_named(sheet, "Main Hand").tooltip_text.contains("Empty"),
         "Camp keeps the protagonist unarmed even when supplies are available")
     for title in ["Belt", "Cloak", "Legwear"]:
         var b = slot_named(sheet, title)
-        check(b != null and b.disabled and subtree_text(b).contains("Empty"), "Camp: new %s slot starts empty" % title)
-    var robe = slot_named(sheet, "Clothing")
-    check(robe != null and subtree_text(robe).contains("Simple Robe") and robe.disabled,
+        check(b != null and b.disabled and b.tooltip_text.contains("Empty"), "Camp: new %s slot starts empty" % title)
+    var robe = slot_named(sheet, "Torso")
+    check(robe != null and robe.tooltip_text.contains("Simple Robe") and robe.disabled,
         "Camp: Clothing shows the Simple Robe, which cannot be removed without a replacement")
     for id in ["RotateLeft", "RotateRight"]:
         var b = first(page, id)
@@ -568,13 +580,15 @@ func protagonist_inventory(sheet, portrait) -> void:
     check(preview == null or not shown(preview) or preview.texture == null, "Camp: an explicit unavailable preview, no borrowed sprite")
     var facing = first(page, "Facing")
     check(facing == null or not FACINGS.has(facing.text.to_lower().replace(" ", "-")), "Camp: no facing label without a preview")
+    await press_named(sheet,"Profile")
     check(option_text(sheet, "Preference_body") == "Show Clothing" and option_text(sheet, "Preference_helmet") == "Always"
         and option_text(sheet, "Preference_portrait") == "Match equipment", "Camp: default appearance preferences")
+    await press_named(sheet,"Inventory")
     no_demo_items(sheet, "Camp Inventory")
     var before := snapshot()
     await press_named(sheet, "FilterConsumables")
     await press_named(sheet, "Item_healingPotion")
-    check(not visible_reason(sheet).is_empty(), "Camp: potion use is refused with a visible reason")
+    check("Cannot equip with current role or loadout." in joined(page_of(sheet)), "Camp: potion use is refused with a visible reason")
     var apply = first(page_of(sheet), "ApplyItem")
     if live(apply):
         apply.pressed.emit()
@@ -637,7 +651,7 @@ func hero_identity(sheet, unit, id: String) -> void:
     var path := ""
     if picture is TextureRect and picture.texture != null:
         path = picture.texture.atlas.resource_path if picture.texture is AtlasTexture else picture.texture.resource_path
-    check(path.contains(str(Units.UNIT_ART[id].slug)), "%s portrait comes from its own art (%s)" % [id, path])
+    check(picture==null and path.is_empty(), "%s withdrawn portrait is not restored" % id)
     for speaker in SPEAKERS:
         check(not path.to_lower().contains(speaker), "%s portrait borrows no named speaker (%s)" % [id, speaker])
     var slots := all_nodes(page, "Spell*").filter(func(n): return shown(n) and n is BaseButton)
@@ -1070,21 +1084,15 @@ func preview_and_appearance() -> void:
     var facing_before = board.unit_facing("K")
     var sprite_before = board.unit_sprite("K").texture
     var before := snapshot(board)
-    var seen := []
-    for i in 9:
-        var label = first(page_of(sheet), "Facing")
-        var preview = first(page_of(sheet), "Preview")
-        var face: String = label.text.strip_edges().to_lower().replace(" ", "-") if label is Label else ""
-        seen.append(face)
-        var path: String = preview.texture.resource_path if preview is TextureRect and preview.texture != null else ""
-        check(path.contains(str(Units.UNIT_ART["K"].slug)) and path.get_file().get_basename() == face,
-            "Preview %d shows the Knight facing %s (%s)" % [i, face, path])
-        if i < 8:
-            await press_named(sheet, "RotateRight")
-    check(seen.slice(0, 8) == FACINGS and seen[8] == FACINGS[0], "Next turns through all eight facings and wraps: " + str(seen))
-    await press_named(sheet, "RotateLeft")
-    var back = first(page_of(sheet), "Facing")
-    check(back is Label and back.text.strip_edges().to_lower().replace(" ", "-") == FACINGS[7], "Previous wraps from South to South-west")
+    # No approved generic legacy actor textures in this profile. Preserve the
+    # no-borrowing/disabled controls invariant and no tactical effect.
+    for i in 8:
+        check(load(LOOK).base("K",i)==null, "Withdrawn facing is absent %d" % i)
+    check(not shown(first(page_of(sheet),"Preview")), "No borrowed preview")
+    check(not live(first(page_of(sheet),"RotateRight")) and not live(first(page_of(sheet),"RotateLeft")), "Rotation disabled with no art")
+    sheet.rotate_preview(1)
+    sheet.rotate_preview(-1)
+    check(sheet.direction==0, "No rotation through unavailable images")
     check(board.unit_facing("K") == facing_before and board.unit_sprite("K").texture == sprite_before,
         "Rotating the preview leaves the battlefield facing alone")
     check(snapshot(board) == before, "Rotating the preview changes no combat state")

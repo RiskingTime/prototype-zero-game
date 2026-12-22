@@ -3,6 +3,7 @@ extends SceneTree
 const State = preload("res://scripts/game_state.gd")
 const Options = preload("res://scripts/character_options.gd")
 const Dialogue = preload("res://scripts/dialogue/dialogue.gd")
+const ApprovedVoice = preload("res://scripts/dialogue/approved_voice.gd")
 const Journey = preload("res://scripts/oak_journey.gd")
 var checks := 0
 var failures := 0
@@ -62,8 +63,13 @@ func play(journey: Journey, skip: bool) -> void:
     journey.travel(self)
     await scene_changed
     check(current_scene.film_path == Journey.FILM and current_scene.failure == "","real MG09 opens")
-    check(current_scene.pack.shots.size()==1 and current_scene.pack.audio != null,"approved ridge and mix")
-    check(current_scene.pack.shots[0].effects[0].variant=="MG09","distant smoke")
+    var private_film := FileAccess.file_exists("res://private/film/MG09.json")
+    check(is_equal_approx(current_scene.pack.duration,55.5),"MG09 duration")
+    if private_film:
+        check(current_scene.pack.shots.size()==1 and current_scene.pack.audio != null,"approved ridge and mix")
+        check(current_scene.pack.shots[0].effects[0].variant=="MG09","distant smoke")
+    else:
+        check(current_scene.notice.visible and current_scene.pack.shots.is_empty() and current_scene.pack.audio==null,"neutral film, no unauthorized media")
     if skip:
         current_scene.skip()
         current_scene._on_finished()
@@ -74,26 +80,26 @@ func play(journey: Journey, skip: bool) -> void:
     check(current_scene.scene_file_path==Journey.STREAM,"stream destination")
     check(journey.preview().cue=="S01" and not journey.arrive(id),"one arrival")
     check(State.questing_day.snapshot().active.expedition_id==id,"same expedition")
-    check(current_scene.get_node("StreamVoice").playing,"stream narration plays")
+    check(current_scene.get_node("StreamVoice").playing==FileAccess.file_exists("res://private/voice/questing_day.json"),"narration in approved private profile; ordinary silence")
 
 
 func run() -> void:
     for line in Journey.LINES.data.values():
         if line.speaker != "You":
-            check(load(line.voice) is AudioStreamOggVorbis,"stream voice "+line.speaker)
+            check(line.voice.begins_with("res://voice/pz/") and (ApprovedVoice.clip(line.voice)!=null)==FileAccess.file_exists("res://private/voice/questing_day.json"),"stream voice mapping "+line.speaker)
     var journey := prepare()
     var identity := State.character.duplicate(true)
     await play(journey,true)
     await press("NEXT")
     var stale: String = journey.preview().token
     check(journey.preview().cue=="S02","offer")
-    var panel = current_scene.get_node("StreamPanel")
-    var portrait = current_scene.find_child("SpeakerPortrait",true,false)
-    check(panel.size.x==current_scene.size.x and is_equal_approx(panel.get_theme_stylebox("panel").bg_color.a,0.7),"full width translucent backing")
-    check(portrait.visible and portrait.texture != null and portrait.size==Vector2(112,112) and portrait.modulate.a==1.0,"Tovan portrait")
+    var panel = current_scene.get_node("GS04Dialogue")
+    var portrait = panel.find_child("Portrait_Tovan",true,false)
+    check(panel.is_visible_in_tree() and panel._stage.size.y==388.0,"GS04 approved stage")
+    check(portrait.is_visible_in_tree() and portrait.texture != null and panel._figures["Tovan"].caption.text.begins_with("♦"),"Tovan active portrait")
     await press("S03")
     check(journey.preview().cue=="S04" and State.gift.holds("created"),"receipt")
-    check(not portrait.visible and State.gift.snapshot().choices.count("oak.S03")==1,"silent choice recorded once, narrator without portrait")
+    check(not panel._figures["Tovan"].caption.text.begins_with("♦") and State.gift.snapshot().choices.count("oak.S03")==1,"silent choice recorded once, narrator without active portrait")
     check(State.gift.snapshot().receipt.route=="oak" and State.packing.carried_mass("created")==1100,"real packed gift")
     check(journey.resolve(stale,"S03").is_empty() and State.inventory.bags.dagger==1,"no replay")
     await press("READY")

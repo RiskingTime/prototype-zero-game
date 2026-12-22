@@ -5,7 +5,6 @@ extends "res://scripts/battlefield.gd"
 
 const EncounterRules = preload("res://scripts/encounter_rules.gd")
 const CombatFeedback = preload("res://scripts/combat_feedback.gd")
-const RollDialog = preload("res://scripts/roll_dialog.gd")
 const DEFAULT_CAMERA_SIZE := VIEWPORT_HEIGHT_PX / PIXELS_PER_UNIT
 const ENEMY_STEP_SECONDS := 0.55
 const UNIT_COLOURS := {
@@ -60,6 +59,8 @@ var _active_label: Label
 var _action_bar: HBoxContainer
 var _preview_label: Label
 var _log_label: Label
+var _full_log: RichTextLabel
+var _resolution_history := PackedStringArray()
 var _camp_button: Button
 var _end_button: Button
 var _action_bar_key := ""
@@ -110,9 +111,6 @@ func _ready() -> void:
     # After the panels, so damage and Miss draw above them. The character sheet is added
     # to the HUD later and the roll dialog has its own higher layer, so both still cover it.
     $HUD.add_child(_feedback)
-    _roll_dialog = RollDialog.new()
-    _roll_dialog.name = "RollDialog"
-    add_child(_roll_dialog)
     new_battle()
 
 
@@ -193,7 +191,7 @@ func roll_dialog() -> CanvasLayer:
 
 
 func is_roll_dialog_open() -> bool:
-    return _roll_dialog != null and _roll_dialog.is_open()
+    return false
 
 
 func reachable_overlay() -> Dictionary:
@@ -259,6 +257,8 @@ func _start(battle_seed: int) -> void:
     for caption in _feedback.get_children():
         _feedback.remove_child(caption)
         caption.queue_free()
+    _resolution_history.clear()
+    if is_instance_valid(_full_log): _full_log.clear()
     battle.start(battle_seed, State.inventory)
     _hint = ""
     _turn_changed()
@@ -326,22 +326,19 @@ func _resolution_serial() -> int:
     return int(battle.last_resolution.get("serial", 0))
 
 
-# Only the detailed roll view defers the combat continuation.
-func _present_resolution(serial_before: int, continuation: Callable) -> bool:
+# Battle rules already committed the result. Playback never requires confirmation.
+func _present_resolution(serial_before: int, _continuation: Callable) -> bool:
     if _resolution_serial() == serial_before or battle.last_resolution.is_empty():
         return false
-    if not roll_dialog_enabled:
-        var head: Node3D = _hp_labels[battle.last_resolution["target"]]
-        for previous in _feedback.get_children():
-            if previous.anchor == head:
-                previous.stack_offset += 28.0
-        var caption := CombatFeedback.new()
-        _feedback.add_child(caption)
-        caption.show_result(battle.last_resolution, head)
-        return false
-    _route_border.hide()
-    _roll_dialog.open(battle.last_resolution, continuation)
-    return true
+    var head: Node3D = _hp_labels[battle.last_resolution["target"]]
+    for previous in _feedback.get_children():
+        if previous.anchor == head: previous.stack_offset += 28.0
+    var caption := CombatFeedback.new()
+    _feedback.add_child(caption)
+    caption.show_result(battle.last_resolution, head)
+    _resolution_history.append(CombatFeedback.detail(battle.last_resolution))
+    if is_instance_valid(_full_log): _full_log.text="\n\n".join(_resolution_history)
+    return false
 
 
 # --- Input -----------------------------------------------------------------------------
@@ -667,6 +664,20 @@ func _build_encounter_hud() -> void:
     _log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _log_label.clip_text = true
     _log_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    _full_log=RichTextLabel.new()
+    _full_log.name="CombatLogHistory"
+    var log_skin:=StyleBoxFlat.new()
+    log_skin.bg_color=Color("#101823f5")
+    log_skin.set_content_margin_all(8)
+    _full_log.add_theme_stylebox_override("normal",log_skin)
+    hud.add_child(_full_log)
+    _full_log.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+    _full_log.offset_left=-400
+    _full_log.offset_top=120
+    _full_log.offset_right=-12
+    _full_log.offset_bottom=-115
+    _full_log.hide()
+    _button(controls,"Combat Log",func(): _full_log.visible=not _full_log.visible)
 
 
 func _return_to_camp() -> void:

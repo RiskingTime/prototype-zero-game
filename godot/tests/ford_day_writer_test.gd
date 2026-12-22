@@ -93,9 +93,15 @@ func play_day(scenario: int):
             await hit("Choice_"+id)
     for id in ["next","next","next","c20","next","next","preview"]:
         await hit("Choice_"+id)
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit(c.back_to_camp_button())
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
+    for _line in 4:
+        if not current_scene.find_child("Choice_departure_line",true,false): break
+        await hit("Choice_departure_line")
     await hit("Choice_provisions")
     check(S.packing.carried_mass("camp.mara")==5700,"preview no writes")
     await hit("Choice_commit")
@@ -111,21 +117,23 @@ func play_day(scenario: int):
     await hit("Stream_READY")
     await hit("Stream_NEXT")
     await hit("Stream_Ranger")
-    for i in 5:
+    for _line in 5:
+        if current_scene and current_scene.scene_file_path.ends_with("cinematic.tscn"):
+            check(current_scene.pack.duration==28.0,"Ford reveal duration")
+            await skip()
+            break
+        if current_scene and current_scene.scene_file_path.ends_with("ford_session.tscn"): break
         await hit("Stream_NEXT")
     await scene("ford_session")
     var f=current_scene
     var b=f.board
     var battle=b.battle
-    b.dice.time_scale=0.01
+    b.reduced_motion = true
     for frame in 7000:
         await process_frame
         if f.snapshot().stopped:
             print("stopped ",battle.pending);quit(1);return
         if f.find_child("AfterCrossing",true,false):break
-        if b.dice.is_open():
-            if b.dice.is_ready(): b.dice.dismiss()
-            continue
         if battle.outcome!="":
             break
         if battle.crossing_clear and not battle.survival.pending.is_empty():

@@ -29,6 +29,7 @@ const PX_PER_VERTICAL_UNIT := 0.8660254037844386 * 90.50966799187809
 var _failures := 0
 var _checks := 0
 var scene
+var _synthetic: Array[Texture2D] = []
 
 
 func _initialize() -> void:
@@ -66,7 +67,7 @@ func _run() -> void:
     near_unit_clicks()
     death_and_restart()
     if _failures == 0:
-        print("ENCOUNTER UNITS TEST PASSED: %d checks — 64 sprite files and import settings, all eight units dressed with feet on their cells, facing at spawn, after moves and toward attack, heal and Force Push targets including enemy turns, ground, near-unit and overlap clicks, death, restart and the depth-tested diamond." % _checks)
+        print("ENCOUNTER UNITS TEST PASSED: %d checks — 64 excluded source art paths and synthetic texture fixtures, all eight units dressed with feet on their cells, facing at spawn, after moves and toward attack, heal and Force Push targets including enemy turns, ground, near-unit and overlap clicks, death, restart and the depth-tested diamond." % _checks)
     quit(0 if _failures == 0 else 1)
 
 
@@ -164,15 +165,15 @@ func art_files() -> void:
         check(Units.UNIT_ART.has(id) and Units.UNIT_ART[id]["slug"] == SLUGS[id], "Art slug for " + id)
         for facing in FACINGS:
             var path := Units.art_path(SLUGS[id], facing)
-            var texture = load(path)
-            check(texture is Texture2D and texture.get_width() == 128 and texture.get_height() == 128,
-                "128 x 128 texture: " + path)
-            var config := ConfigFile.new()
-            check(config.load(path + ".import") == OK, "Import file: " + path)
-            check(int(config.get_value("params", "compress/mode", -1)) == 0, "Lossless import: " + path)
-            check(config.get_value("params", "mipmaps/generate", true) == false, "No mipmaps: " + path)
-            check(int(config.get_value("params", "detect_3d/compress_to", -1)) == 0,
-                "No VRAM compression when used in 3D: " + path)
+            # Source/import assertions for the withdrawn art are superseded by isolation.
+            check(not FileAccess.file_exists(path), "No retired art in isolated test: " + path)
+            var image := Image.create(128,128,false,Image.FORMAT_RGBA8)
+            image.fill(Color(0.35,0.35,0.35,1))
+            var texture := ImageTexture.create_from_image(image)
+            texture.take_over_path(path)
+            _synthetic.append(texture)
+            check(texture.get_size() == Vector2(128,128) and not texture.get_image().has_mipmaps(),
+                "128 x 128 synthetic texture: " + path)
     check(Units.UNIT_ART["S"]["scale"] == 1.25, "Ogre drawn at 1.25")
     for id in IDS:
         if id != "S":

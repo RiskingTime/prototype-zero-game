@@ -4,6 +4,7 @@ const State = preload("res://scripts/game_state.gd")
 const Day = preload("res://scripts/questing_day.gd")
 const Gear = preload("res://scripts/party_inventory.gd")
 const Die = preload("res://scripts/dialogue/d20_view.gd")
+const ApprovedVoice = preload("res://scripts/dialogue/approved_voice.gd")
 const VOICES = preload("res://data/camp_voices.json")
 const LABELS = {"NEXT":"Continue","ASK_ORRA":"Ask Orra about covering east watch",
     "GIVE_NOTE":"Give Orra’s note to Mara","PREVIEW":"Review the patrol",
@@ -12,24 +13,27 @@ var _camp
 var _voice := AudioStreamPlayer.new()
 var _day: Day
 var _die: Die
+var _departure_spoken:=false
 
 
 func _init(camp) -> void:
     _camp = camp
     _day = State.questing_day
     _voice.name = "CampVoice"
+    _voice.process_mode = Node.PROCESS_MODE_PAUSABLE
     _camp.add_child(_voice)
 
 
 func speak(route: String, cue: String) -> void:
     _voice.stop()
     var path: String = VOICES.data.get(route+"."+cue,"")
-    if path != "":
-        _voice.stream = load(path)
+    _voice.stream = ApprovedVoice.clip(path)
+    if _voice.stream != null:
         _voice.play()
 
 
 func clear() -> void:
+    _departure_spoken=false
     _voice.stop()
     _voice.stream = null
     _clear_die()
@@ -80,6 +84,7 @@ func _pick(token: String, action: String) -> void:
 
 
 func _reset_panel() -> void:
+    _camp.clear_preparation()
     _camp._clear_answers()
     _camp._answers.show()
     _camp._destination_body.show()
@@ -112,6 +117,7 @@ func render(view: Dictionary) -> void:
         "C20": body.text = "Ask about the journey back."
         "READY": body.text = "Mara and Tovan have agreed to guide you to the oak with Bracken."
         "DEPARTURE":
+            _camp.hide_conversation()
             _departure(view)
             return
         _:
@@ -123,12 +129,13 @@ func render(view: Dictionary) -> void:
                 _die = Die.new()
                 _die.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
                 _camp._destination_panel.add_child(_die)
-                _camp._destination_panel.move_child(_die,_camp._answers.get_index())
+                _camp._destination_panel.move_child(_die,0)
                 _die.prepare(result.roll,State.dice_seed)
                 _die.create_tween().tween_method(_die.set_progress,0.0,1.0,0.65)
     for action in view.actions:
         var label: String = LABELS.get(action,Day.OAK.data.get(action,{}).get("text",""))
         _button(action,label,_pick.bind(view.token,action))
+    _camp.show_conversation("oak", title.text, body.text, ["You","Mara","Tovan","Orra","Brother Alden"])
     if view.actions.is_empty():
         _camp._back_to_camp.grab_focus()
     else:
@@ -137,41 +144,44 @@ func render(view: Dictionary) -> void:
 
 func _departure(view: Dictionary) -> void:
     var oak: bool = view.route == "oak"
-    _camp._destination_title.text = "Return to the Oak" if oak else "The Bridge Toll"
+    if oak and view.check_in and not _departure_spoken:
+        _departure_spoken=true
+        _departure_exchange(view,0)
+        return
+    _camp.prepare_location(view)
     var lines := PackedStringArray()
     lines.append("Day %d   ·   One quest per day. Departure commits this day." % view.day)
     lines.append("Ford crossing   ·   Rain, rising water and fading light" if oak else "North road to Mossgate   ·   Hold-ups at the crossing")
     var food := 0
+    var carriers := PackedStringArray()
     for id in view.party:
         var who: Dictionary = view.roster.members[id]
         if id == "camp.bracken":
-            lines.append("Bracken   ·   Hound" + ("   ·   Unavailable" if id in view.blocked else ""))
             continue
         var kit := PackedStringArray()
         for item in who.equipment.values():
             if item != null and item != "":
                 kit.append(Gear.ITEMS.data.get(item,{}).get("name",str(item)))
         var name: String = State.packing.display_name(id)
-        lines.append("%s   ·   %s" % [name,State.packing.load_text(id)])
         var worn := ", ".join(kit) if not kit.is_empty() else "No equipment"
         if not who.equipment.get("mainHand"):
             worn += "   ·   Unarmed"
         if who.bags.get("dagger",0) > 0:
             worn += "   ·   Dagger packed"
-        lines.append("   " + worn)
+        var carried := 0
         for batch in who.provisions:
             if batch is Dictionary and batch.get("count") is int:
                 food += batch.count
-        if id in view.blocked:
-            lines.append("   Check availability and individual capacity.")
+                carried += batch.count
+        if carried>0: carriers.append("%s: %d" % [name,carried])
     if oak and view.check_in:
-        lines.append("Alden: Which way are you taking them?   Mara: The ford. We’ll be back before the light goes.")
-        lines.append("Alden: If you’re late, that’s where we’ll look.   ·   Alden stays at Camp. Senn gets the route on departure.")
+        lines.append("Check-in arranged · Alden stays at Camp. Senn gets the route on departure.")
     elif not oak:
         lines.append("Mara, Tovan, Bracken and Alden stay behind." if _day.alden_available else "Mara, Tovan and Bracken stay behind.")
     lines.append("No provisions packed." if food == 0 else "Packed portions: %d" % food)
+    if not carriers.is_empty(): lines.append("Carriers · "+", ".join(carriers))
     if oak:
-        lines.append("Temporary patrol   ·   Hunter equipment remains read-only.")
+        lines.append("Temporary patrol · Hunter equipment remains read-only.")
     if _day.snapshot().watch_due:
         lines.append("You owe Orra one night on watch.")
     if not view.blocked.is_empty():
@@ -182,9 +192,10 @@ func _departure(view: Dictionary) -> void:
     _camp._destination_body.text = "\n".join(lines)
     _camp._back_to_camp.text = "Keep preparing"
     if oak and view.day==1:
+        _camp._destination_body.text += "\nControlled test fixture; ordinary provisions acquisition is not implemented."
         if view.trial:
             _camp._destination_body.text += "\nTrial food   ·   Mara +0.500 kg   ·   Tovan +0.750 kg   ·   10 portions"
-        _button("provisions","Remove trial provisions" if view.trial else "Pack trial provisions   ·   1.250 kg",_trial.bind(view.token))
+        _button("provisions","Remove trial provisions" if view.trial else "Pack trial provisions (test only) · 1.250 kg",_trial.bind(view.token))
     if "COMMIT" in view.actions:
         _button("commit","Leave for the oak" if oak else "I’ll take the north road to Mossgate.",_pick.bind(view.token,"COMMIT"))
     _camp._back_to_camp.grab_focus()
@@ -198,6 +209,7 @@ func _trial(token: String) -> void:
 
 func checkpoint() -> void:
     _voice.stop()
+    _camp.hide_conversation()
     _reset_panel()
     var active: Dictionary = _day.snapshot().active
     var day: Dictionary = _day.journey.snapshot()
@@ -219,3 +231,29 @@ func checkpoint() -> void:
 func _return_to_title() -> void:
     if _day.committed():
         _camp.get_tree().change_scene_to_file("res://scenes/opening_screen.tscn")
+
+# Presentation only; the same authoritative preview token is retained.
+func _departure_exchange(view: Dictionary, index: int) -> void:
+    if _day != State.questing_day or _day.preview().get("token")!=view.token:
+        _camp.close_destination()
+        return
+    _reset_panel()
+    var speakers := ["Brother Alden","Mara","Brother Alden"]
+    var lines := ["Which way are you taking them?","The ford. We’ll be back before the light goes.","If you’re late, that’s where we’ll look."]
+    pickup("QD_departure_0"+str(index+1))
+    _camp._destination_title.text=speakers[index]
+    _camp._destination_body.text=lines[index]
+    _button("departure_line","Continue",func():
+        _voice.stop()
+        if index+1<lines.size(): _departure_exchange(view,index+1)
+        else:
+            _camp.hide_conversation()
+            _reset_panel()
+            _departure(view))
+    _camp.show_conversation("departure",speakers[index],lines[index],["You","Mara","Brother Alden"])
+    _camp._answers.get_child(0).grab_focus()
+
+func pickup(cue: String) -> void:
+    _voice.stop()
+    _voice.stream=ApprovedVoice.pickup(cue)
+    if _voice.stream!=null: _voice.play()
