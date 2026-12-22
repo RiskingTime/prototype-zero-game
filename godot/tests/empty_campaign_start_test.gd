@@ -38,9 +38,9 @@ func run() -> void:
             for slot in Gear.SLOTS:
                 var button = sheet.page.get_node_or_null("Slot_" + slot)
                 if slot == "clothing":
-                    check(button != null and button.disabled and button.tooltip_text.begins_with("Simple Robe")
-                        and button.find_children("*","Label",true,false).any(
-                        func(label): return label.text == "Simple Robe"), "Simple Robe worn and locked")
+                    check(button != null and button.disabled and button.tooltip_text.ends_with("Simple Robe"), "Simple Robe worn and locked")
+                elif slot == "armor":
+                    check(button == null and not inv.equipment.created.has("armor"), "single Torso UI with no armor equipped")
                 else:
                     check(button != null and button.disabled and button.tooltip_text.ends_with("Empty"), "empty " + slot)
             for category in sheet.FILTERS:
@@ -71,8 +71,7 @@ func run() -> void:
         root.add_child(camp)
         camp.open_destination("Character Inventory")
         var hand = camp.sheet.page.get_node("Slot_mainHand")
-        check(not hand.disabled and hand.find_children("*","Label",true,false).any(
-            func(label): return label.text == "Dagger"), "earned dagger shown in Main Hand")
+        check(not hand.disabled and hand.tooltip_text.ends_with("Dagger"), "earned dagger shown in Main Hand")
         camp.queue_free()
         await process_frame
         inv.stow("created","mainHand")

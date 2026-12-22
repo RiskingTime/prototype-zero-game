@@ -678,22 +678,22 @@ func recovery() -> void:
     State.draft = {"ancestry": "Gnome", "gender": "Female", "hair_slot": 1}
     State.finish_draft()
     var art: Dictionary = Catalogue.catalogue().portraits["Mara-Archer"]
-    var real: String = art.file
-    art.file = "res://assets/dialogue/portraits/Missing.png"
+    var real: String = art.id
+    art.id = "MissingFixture"
     var doc := mg.duplicate(true)
     doc.background = "nowhere"
     var facts := store(doc)
     await mount(doc, facts)
-    var mara := node("Portrait_Mara") as TextureRect
+    var mara := node("Portrait_MissingFixture") as TextureRect
     var alden := node("Portrait_Alden") as TextureRect
-    check(mara != null and mara.texture == Portraits.placeholder() and alden.texture != Portraits.placeholder(),
+    check(mara != null and mara.texture == Portraits.placeholder() and alden != null and alden.texture == Portraits.actor("Alden"),
         "A missing portrait shows the neutral placeholder, never another character")
     check((node("Background") as TextureRect).texture == null and (node("Charcoal") as ColorRect).is_visible_in_tree(),
         "A missing background leaves plain charcoal")
     await press("FinishExchange")
     check(screen.mode() == "menu", "The conversation still plays")
     await unmount()
-    art.file = real
+    art.id = real
     State.character = {}
     await mount(mg, store(mg))
     check((node("Portrait_You") as TextureRect).texture == Portraits.placeholder(), "No identity: the placeholder")
@@ -748,6 +748,8 @@ func recovery() -> void:
     await frames(5)
 
 
+# Synthetic manual-clock fixture: neutral profile only. Real voiced playback is covered
+# by the approved-media MG01/questing-day playback checks, not synthetic clock durations.
 func run() -> void:
     mg = read(MG)
     solo = read(FIX + "solo.json")

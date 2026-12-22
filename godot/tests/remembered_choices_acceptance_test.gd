@@ -493,26 +493,16 @@ func session() -> void:
     if not await arrive(CAMP):
         return
     check(recorded(State.story) == kept, "Choices survive Camp")
-    for mission in ["Mossgate", "Causeway"]:
-        current_scene.open_destination("Town Square")
+    for destination in ["Town Square", "Mossgate", "Causeway", "The Bent Wren"]:
+        check(not current_scene.open_destination(destination), "Deprecated selector route is inaccessible: " + destination)
+        check(scene_path() == CAMP and recorded(State.story) == kept, "Rejected route preserves recorded decisions")
+    for destination in ["Character Inventory", "Blacksmith"]:
+        check(current_scene.open_destination(destination), "Current Camp activity " + destination)
         await frames()
-        var pick := current_scene.find_child(mission, true, false) as BaseButton
-        check(pick != null, "Mission " + mission)
-        if pick == null:
-            continue
-        pick.pressed.emit()
+        check(recorded(State.story) == kept, "Choices survive " + destination)
+        current_scene.close_destination()
         await frames()
-        var start := current_scene.find_child("StartMission", true, false) as BaseButton
-        start.pressed.emit()
-        var limit := Time.get_ticks_msec() + 8000
-        while Time.get_ticks_msec() < limit and scene_path() == CAMP:
-            await process_frame
-        await frames(6)
-        check(scene_path() != CAMP and recorded(State.story) == kept, "Choices survive the %s mission (%s)" % [mission, scene_path()])
-        change_scene_to_file(CAMP)
-        if not await arrive(CAMP):
-            return
-        check(recorded(State.story) == kept, "Choices survive the return from " + mission)
+        check(recorded(State.story) == kept, "Choices survive returning to Camp")
     change_scene_to_file(TITLE)
     if not await arrive(TITLE):
         return
@@ -554,5 +544,5 @@ func run() -> void:
         print("remembered_choices_acceptance_test PASSED: %d checks - choice keys and manifests, record on selection, "
             % checks + "Roll writes choice and check in one apply, nothing from previews, Back, locks, lines or outcomes, remember false stays local, "
             + "completion at exit, mark mode, T5 paths, requiresChoice gating with local requires, validator "
-            + "rejections, startup diagnostics, teardown/Camp/missions/Settings lifetime, New Game reset, no disk save")
+            + "rejections, startup diagnostics, teardown/Camp/retired route rejection/Settings lifetime, New Game reset, no disk save")
     quit(0 if errors == 0 else 1)
