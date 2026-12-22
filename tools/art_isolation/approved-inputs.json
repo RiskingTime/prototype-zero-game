@@ -197,7 +197,7 @@
   "godot/tests/opening_identity_test.gd": "fa8ec10e9f07e6cce38e5465b44d34094c9097068056448d935f83b0286beca0",
   "godot/tests/packing_writer_test.gd": "a80619ddcdc2bb2e763c263e7416a673cc6e00023197dfe0cbe89964141bbe56",
   "godot/tests/payment_writer_test.gd": "8f9014958594d61ff000f7232ade545990c98dac7b422656bd7104c797c42fbd",
-  "godot/tests/portrait_expansion_acceptance_test.gd": "1618d40eb29ed64439df298bf3a5ee643455fccd37fda4b52730259e50175639",
+  "godot/tests/portrait_expansion_acceptance_test.gd": "c8263ddb584e0758c1a3cca75c54b579c36c41ca8a0b040abd9a280b6d58b7c5",
   "godot/tests/profile_inventory_acceptance_test.gd": "26d9b59ca694e706986a427ad6b77c9bae8967a415a3520761499332f1f94ffc",
   "godot/tests/profile_inventory_visual.gd": "a32f37e20bd3c339a4ecf755dc9e47ef41e83b445f970f1c96681281b98429fc",
   "godot/tests/questing_day_acceptance_test.gd": "644291cefee1a1fdbe8f6bc5870b4cc2d7004333c6c619dbaf40ab7b898a185b",
