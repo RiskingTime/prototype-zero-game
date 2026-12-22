@@ -571,17 +571,13 @@ func hit_point(point: Vector2) -> void:
 func play(session, max_events: int, max_frames: int) -> Array:
     var board = session.board
     var battle = board.battle
-    board.dice.time_scale = 0.01
+    board.reduced_motion = true
     for _frame in max_frames:
         await process_frame
         if not is_instance_valid(session) or session.snapshot().stopped:
             break
         if session.snapshot().events.size() >= max_events or session.find_child("AfterCrossing", true, false):
             break
-        if board.dice.is_open():
-            if board.dice.is_ready():
-                board.dice.dismiss()
-            continue
         if battle.outcome != "":
             break
         if battle.crossing_clear and not battle.survival.pending.is_empty():

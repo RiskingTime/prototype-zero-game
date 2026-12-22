@@ -177,7 +177,7 @@
   "godot/tests/ford_illustrated_acceptance_test.gd": "28eb3ae7ae459951db2de5eb8503f649ea6424c9eb4b764ae864effd56b4cda6",
   "godot/tests/ford_illustrated_writer_test.gd": "754f1d43b5056e42fdd959714192a2d6475b1e99698fde484c89be200de0f650",
   "godot/tests/ford_presentation_writer_test.gd": "fc0e1fbfa5d8203a50b7c9ce3d3458507a84cce226fe395259183fa0b57d9785",
-  "godot/tests/ford_preview_acceptance_test.gd": "0cac43a9a6ba9e49944f0fbcf4f3a276cfe28a715e9c9e42ff24279d77a1989f",
+  "godot/tests/ford_preview_acceptance_test.gd": "0284f995933de8618d45f924c3cf9df02566dc1769bf2b677c1875588c1efc0d",
   "godot/tests/ford_preview_writer_test.gd": "96695aada3563c35254912a4c3612716102703bf23e31e23fb45f0d002715c2e",
   "godot/tests/ford_targeting_acceptance_test.gd": "9466a97410cdb92998e6870b64193dfb91612d0007e70a65f25bea8664514f30",
   "godot/tests/identity_continuity_acceptance_test.gd": "1bd0386c87f96390efb9b3f7ef1a899280833e4a33bc5ae4ec87e0e81e467b7a",
