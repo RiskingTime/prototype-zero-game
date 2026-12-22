@@ -575,8 +575,8 @@ func ui_flow() -> void:
     # Stocked scenario: the Greatsword alone is 40 gold short.
     var before := holdings()
     await press(named(screen, "Buy_greatsword"), "Buy_greatsword")
-    var confirm = button_with_text(screen, "Confirm trade")
-    check(confirm is Button and confirm.disabled and label_with(screen, "40") != null, "A 40-gold shortfall disables Confirm")
+    var confirm = button_with_text(screen, "Confirm trade (refused)")
+    check(confirm is Button and confirm.disabled and label_with(screen, "40") != null, "A 40-gold shortfall explicitly refuses and disables Confirm")
     if confirm is Button:
         confirm.pressed.emit()
         await frames()

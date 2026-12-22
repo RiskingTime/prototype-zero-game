@@ -46,15 +46,17 @@ func route(disclosed: bool) -> void:
     await action("FinishExchange")
     check(await wait_for_scene(CAMP), "Return to Camp")
     verify_memory(disclosed, "Camp")
-    for dest in DESTINATIONS:
+    for dest in ["Blacksmith", "Supplies", "Potions", "Campfire", "Character Profile", "Character Inventory"]:
         await click(current_scene.destination_button(dest))
         await key(KEY_ESCAPE)
         verify_memory(disclosed, dest)
+    check(current_scene.destination_button("Town Square") == null and current_scene.destination_button("The Bent Wren") == null
+        and not current_scene.open_destination("Town Square") and not current_scene.open_destination("The Bent Wren"),
+        "Deprecated missions remain inaccessible from Camp")
     for mission in ["Mossgate", "Causeway"]:
-        await click(current_scene.destination_button("Town Square"))
-        await action(mission)
-        await action("StartMission")
         var scene := "encounter" if mission == "Mossgate" else "causeway"
+        # Direct historical fixtures preserve memory checks without restoring retired navigation.
+        change_scene_to_file("res://scenes/%s.tscn" % scene)
         check(await wait_for_scene("res://scenes/%s.tscn" % scene), mission)
         verify_memory(disclosed, mission)
         var fight = current_scene
@@ -88,5 +90,5 @@ func _run() -> void:
     change_scene_to_file(OPENING)
     await settle()
     print("Choice routes writer test ", "PASSED" if failures == 0 else "FAILED",
-        ": private and disclosed, both missions, Settings and New Game")
+        ": private and disclosed, historical battle fixtures, Settings and New Game")
     quit(int(failures > 0))

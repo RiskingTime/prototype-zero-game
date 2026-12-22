@@ -17,7 +17,7 @@ done
 runner="$repo/.github/scripts/run-godot-test.sh"
 (
   cd "$root/campaign-tests"
-  for t in atmosphere_acceptance cinematic_assets_acceptance dialogue_writer empty_campaign_start opening_identity remembered_choices_acceptance starting_scores questing_day_writer oak_journey_writer ford_targeting_acceptance ford_preview_acceptance ford_day_writer ford_direct_writer ford_preview_writer ford_presentation_writer ford_camera_writer ford_contract_writer ford_enc001_writer ford_extraction_writer ford_deployment_writer survival_ford_writer ford_illustrated_writer ford_illustrated_acceptance; do
+  for t in camp_landmarks_acceptance choice_routes_writer battle_rules_golden_trace combat_feedback encounter_backdrop encounter_units movement_presentation_acceptance questing_day_acceptance trading_acceptance atmosphere_acceptance cinematic_assets_acceptance dialogue_writer empty_campaign_start opening_identity remembered_choices_acceptance starting_scores questing_day_writer oak_journey_writer ford_targeting_acceptance ford_preview_acceptance ford_day_writer ford_direct_writer ford_preview_writer ford_presentation_writer ford_camera_writer ford_contract_writer ford_enc001_writer ford_extraction_writer ford_deployment_writer survival_ford_writer ford_illustrated_writer ford_illustrated_acceptance; do
     bash "$runner" "${t}_test.gd"
   done
   for t in clock skip scr01; do

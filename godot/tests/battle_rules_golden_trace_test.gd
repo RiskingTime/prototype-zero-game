@@ -53,15 +53,15 @@ func _run() -> void:
     root.size = Vector2i(1280, 800)
     var summary := []
     for name in ["road", "causeway"]:
-        var scene = load(MAPS[name]).instantiate()
-        scene.auto_enemy = false
-        root.add_child(scene)
-        await process_frame
+        # The historical golden trace is rules-only. Avoid creating retired art/board nodes.
+        var map = load("res://scripts/battle_map.gd").new(Vector2i.ZERO, true) if name == "causeway" else load("res://scripts/battle_map.gd").new()
+        var rules = load("res://scripts/encounter_rules.gd").new(map.size, map)
+        var inventory = load("res://scripts/legacy_battle_state.gd").inventory
         var digests := []
         var stats := {"commands": 0, "moves": 0, "actions": 0, "victories": 0, "defeats": 0, "unfinished": 0}
         for battle_seed in range(1, SEEDS + 1):
-            scene.new_battle(battle_seed)
-            digests.append(play(scene.battle, battle_seed, stats).substr(0, 8))
+            rules.start(battle_seed, inventory)
+            digests.append(play(rules, battle_seed, stats).substr(0, 8))
         var joined := "".join(digests)
         var total := "%s/%d/%d/%d/%d/%d/%d" % [joined.sha256_text().substr(0, 16), stats.commands, stats.moves,
             stats.actions, stats.victories, stats.defeats, stats.unfinished]
@@ -80,7 +80,6 @@ func _run() -> void:
             if stats.moves < SEEDS or stats.actions < SEEDS or stats.victories == 0 or stats.defeats == 0:
                 fail("%s: the trace does not exercise moves, actions and both outcomes: %s" % [name, stats])
         summary.append("%s %s" % [name, stats])
-        scene.queue_free()
         await process_frame
     if capture:
         quit(0)
