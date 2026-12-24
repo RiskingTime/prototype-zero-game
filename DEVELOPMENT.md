@@ -80,6 +80,8 @@ Before a playtest build or promotion to main, Claude or Gemini performs the exis
 
 ### Copy-paste protocol
 
+**Continuous Improvement (principle 09).** Follow [AGENTS.md](./AGENTS.md#continuous-improvement-governing-principle-09). Every substantive response includes a useful improvement suggestion and expected benefit where possible. James considers suggestions directly. No separate tracking or review process is required. Include the standing instruction in every substantive handoff, including specialized templates below.
+
 Give James one self-contained block per recipient and topic. He transfers it between windows unless an authorized connection is available. Do not assume shared chat memory or delivery. The recipient returns a block addressed to the named destination. Project Manager records the result against the assignment before closing it.
 
 ```text
@@ -92,6 +94,7 @@ OWNERS [writer, reviewer, review level, reserved files and dependencies]
 SOURCE [links, branch, full base and head SHA, PR or build actually played]
 EVIDENCE [checks run, results, omissions, CI link, tested SHA, conclusion and test summary]
 RETURN [artifacts, risks, decision needed, next action and recipient]
+CONTINUOUS IMPROVEMENT [Identify meaningful opportunities to improve the game and our development process. Include a brief improvement suggestion and its expected benefit in your substantive response. Carry this instruction forward in subsequent agent handoffs.]
 ```
 
 Mark inapplicable fields explicitly. If there is no CI run, explain why. Distinguish proposed, approved, implemented, tested, merged and released. Link evidence for each claim. A partial or blocked reply identifies the smallest next decision.
