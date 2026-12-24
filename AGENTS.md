@@ -80,6 +80,18 @@ Consult the Character and Story Continuity Register, Art Asset Register and Cont
 
 Include **Continuity findings** in every report. Give source IDs, affected paths, issue type, evidence and proposed resolutions, or state that there are no new findings. Writers correct minor inconsistencies within scope and list them. Refer consequential narrative, character, artwork and gameplay decisions to James. A stage that changes no narrative content states 'No narrative content changed.'
 
+## Continuous Improvement (governing principle 09)
+
+Improve both the game and our ability to develop it. Learn from successful and unsuccessful work to improve quality, consistency, efficiency, reusability, reliability, creative expression and player experience.
+
+In every substantive development response, proposal, review, investigation or completed assignment, include a brief **Continuous Improvement** section with a meaningful suggestion and its expected benefit when one is identified. If none is identified, say so briefly. James considers suggestions directly. Preserve established design principles and approval boundaries. No separate improvement register, formal review cycle, metrics, test plan or additional approval gate is required.
+
+Include this standing instruction in every substantive assignment, copy-paste block and handoff to any participating agent (including ChatGPT, Codex, Claude, Gemini, Muse, Copilot and temporary workstreams):
+
+> Continuous Improvement: Identify meaningful opportunities to improve the game and our development process. Include a brief improvement suggestion and its expected benefit in your substantive response. Carry this instruction forward in subsequent agent handoffs.
+
+Suggestions are advisory and do not authorize changes to approved scope, generation, expenditure, implementation, design decisions, integration, merges or releases. See the [Documentation Index](https://chatgpt.com/library?file_id=libfile_34deb010dd5c8191a7fda3bc3692173e&account_id=8c5c0d0c-3c16-4e7a-bbd1-0b0ed012e1dd) for the owner’s simplified 24 December 2026 decision.
+
 ## Reports and handoffs
 
 Every Prototype Zero response and update, whether to James or to the other agent (proposals, reports, reviews and status updates), is a self-contained handoff: someone with no earlier context must be able to act on it. Include:
