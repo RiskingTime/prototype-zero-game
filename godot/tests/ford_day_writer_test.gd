@@ -2,6 +2,7 @@ extends SceneTree
 const S=preload("res://scripts/game_state.gd")
 var checks=0
 var failed=false
+var trial_provision=false
 func _initialize():
     run.call_deferred()
 
@@ -32,8 +33,9 @@ func hit(which):
         return
     if b.name=="Choice_rest":
         await create_timer(0.32).timeout
-    var point=b.get_global_rect().get_center()
-    check(root.get_visible_rect().has_point(point),"off-screen "+str(b.name))
+    var point=await preload("res://tests/visible_click_point.gd").for_control(self,b)
+    check(root.get_visible_rect().has_point(point),"off-screen or clipped "+str(b.name))
+    if not root.get_visible_rect().has_point(point): return
     var motion=InputEventMouseMotion.new()
     motion.position=point
     motion.global_position=point
@@ -56,8 +58,13 @@ func skip():
     await hit("Skip")
 
 func run():
-    for scenario in [0,4,5,6]:
-        await play_day(scenario)
+    var args=OS.get_cmdline_user_args()
+    var cases: Array = [[0,true],[15,false],[15,true],[18,false],[18,true],[26,false],[26,true],[16,false],[25,false]]
+    if args.size() == 2:
+        cases = [[int(args[0]),args[1]=="trial"]]
+    for entry in cases:
+        trial_provision=entry[1]
+        await play_day(entry[0])
         if failed:
             return
     if not failed:
@@ -66,7 +73,7 @@ func run():
 
 
 func play_day(scenario: int):
-    var assisted := scenario == 4
+    var assisted := scenario in [15,18,26]
     root.gui_embed_subwindows=true
     change_scene_to_file("res://scenes/opening_screen.tscn")
     await scene("opening_screen")
@@ -93,19 +100,29 @@ func play_day(scenario: int):
             await hit("Choice_"+id)
     for id in ["next","next","next","c20","next","next","preview"]:
         await hit("Choice_"+id)
-    for _line in 4:
-        if not current_scene.find_child("Choice_departure_line",true,false): break
-        await hit("Choice_departure_line")
+    # Departure flow: cancel the still-pending authored exchange, not the removed logistics panel.
+    var cancelled_token: String = S.questing_day.preview().get("token","")
+    check(not cancelled_token.is_empty() and not S.questing_day.committed(),"pending direct departure")
     await hit(c.back_to_camp_button())
+    check(S.questing_day.confirm(cancelled_token).is_empty() and not S.questing_day.committed(),"cancelled departure token refused")
     await hit(c.destination_button("Campfire"))
     await hit("Choice_preview")
-    for _line in 4:
-        if not current_scene.find_child("Choice_departure_line",true,false): break
-        await hit("Choice_departure_line")
-    await hit("Choice_provisions")
+    if trial_provision:
+        var trial_old_token: String=S.questing_day.preview().get("token","")
+        var trial_view: Dictionary=S.questing_day.toggle_trial(trial_old_token)
+        check(trial_view.get("trial",false) and trial_view.get("blocked",[]).is_empty() and not S.questing_day.committed(),"trial fixture staged")
+        check(trial_old_token != trial_view.get("token","") and S.questing_day.confirm(trial_old_token).is_empty(),"stale trial token refused")
+        c._expedition._departure_exchange(trial_view,0)
+    else:
+        check(not S.questing_day.preview().get("trial",false),"no trial fixture")
+        check(S.questing_day.preview().get("blocked",[]).is_empty(),"ordinary departure eligible")
+    check(c.find_child("Choice_provisions",true,false)==null and c.find_child("Choice_commit",true,false)==null,"removed preparation controls absent")
     check(S.packing.carried_mass("camp.mara")==5700,"preview no writes")
-    await hit("Choice_commit")
-    check(S.packing.carried_mass("camp.mara")==6200 and S.packing.carried_mass("camp.tovan")==9150,"trial supply")
+    for _line in 3:
+        await hit("Choice_departure_line")
+    check(S.questing_day.committed(),"final exchange directly committed")
+    if trial_provision: check(S.packing.carried_mass("camp.mara")==6200 and S.packing.carried_mass("camp.tovan")==9150,"trial supply")
+    else: check(S.packing.carried_mass("camp.mara")==5700,"no provision grant")
     check(S.questing_day.snapshot().active.party.size()==4,"depart")
     await scene("cinematic")
     check(current_scene.pack.duration==55.5,"MG09")
@@ -172,12 +189,10 @@ func play_day(scenario: int):
         if not current_scene.find_child("Stream_NEXT",true,false):break
         await hit("Stream_NEXT")
     var action="ASSIST" if assisted else "F11"
-    if scenario in [5,6]:
-        # 5 would require ASSIST and 6 would ordinarily offer F11.
-        var patients=["created","camp.tovan"] if scenario==5 else ["camp.mara","camp.tovan"]
-        var helper="camp.mara" if scenario==5 else "created"
-        check(battle.survival.actors[helper].state=="up","sole escort "+helper)
-        for patient in patients:
+    print("SEED ",scenario," trial=",trial_provision," survival=",battle.survival.actors," route=",battle.survival.route)
+    if scenario in [16,25]:
+        check(battle.survival.actors["camp.mara"].state=="up","sole escort Mara")
+        for patient in ["created","camp.tovan"]:
             check(battle.survival.actors[patient].state=="stable" and battle.unit(patient).hp==0,"stable "+patient)
         check(battle.survival.route=="escort_review" and not battle.survival.return_allowed,"insufficient escorts")
         var pending=S.questing_day.journey
@@ -217,25 +232,24 @@ func play_day(scenario: int):
         await hit("Bedroll")
         var a=current_scene._night_panel._view.duplicate(true)
         check(a.result.first_fire_applied and a.result.morning.created.calories==2000,"opening meal")
-        if not a.servings.has_all(["camp.mara","camp.tovan","camp.bracken"]):
-            check(false,"expected four survivors for meal allocation, losses: "+str(battle.survival.losses))
-            return
-        check(a.servings["camp.mara"]==4 and a.servings["camp.tovan"]==4 and a.servings["camp.bracken"]==2,"fair")
-        await hit("Less_1")
-        check(night.confirm(a.token).is_empty(),"old token")
+        if trial_provision:
+            check(a.servings.has_all(["camp.mara","camp.tovan","camp.bracken"]),"four survivors for meal allocation")
+            check(a.servings["camp.mara"]==4 and a.servings["camp.tovan"]==4 and a.servings["camp.bracken"]==2,"fair")
+            await hit("Less_1")
+            check(night.confirm(a.token).is_empty(),"old token")
         await hit("NightBack")
-        check(S.questing_day.snapshot().day==1 and S.packing.carried_mass("camp.mara")==6200,"cancel")
+        check(S.questing_day.snapshot().day==1 and S.packing.carried_mass("camp.mara")== (6200 if trial_provision else 5700),"cancel no day advancement or writes")
         await hit("Bedroll")
-        await hit("Less_1")
+        if trial_provision: await hit("Less_1")
         var v=current_scene._night_panel._view.duplicate(true)
-        check(v.servings["camp.mara"]==3,"allocation")
+        if trial_provision: check(v.servings["camp.mara"]==3,"allocation")
         await hit("NightSleep")
         var day=S.questing_day.snapshot()
         if assisted:
             var dawn=S.roster.member("created")
             check(dawn.hp==3 and dawn.effective_max_hp==9 and dawn.serious_injury and dawn.available,"injury retained at dawn")
         check(day.day==2 and day.journey.phase=="morning","morning")
-        check(S.packing.carried_mass("camp.mara")==5700 and S.packing.carried_mass("camp.tovan")==8525,"remaining 125g")
+        if trial_provision: check(S.packing.carried_mass("camp.mara")==5700 and S.packing.carried_mass("camp.tovan")==8525,"remaining 125g")
         check(night.confirm(v.token)==v.result and S.questing_day.snapshot().day==2,"settled once")
         check(not S.packing.permitted("camp.mara") and S.character["class"]=="Ranger" and S.gift.holds("created"),"continuity")
         await hit("NightBack")
@@ -243,7 +257,7 @@ func play_day(scenario: int):
         check(not current_scene.find_child("NightSleep",true,false),"morning reentry")
         for id in v.result.projected_hp:
             check(S.roster.member(id).hp==v.result.projected_hp[id],"projected HP "+id)
-        print("Ford seed ",scenario," reached Day 2 via ",action," with ",now.arrival.support)
+        print("C4 SEED ",scenario," trial=",trial_provision," reached Day 2 via ",action)
         check(day.journey.expedition_id==patrol.expedition_id,"one expedition")
     else:
         check(false,action+" unavailable")

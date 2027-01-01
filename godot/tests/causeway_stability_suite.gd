@@ -79,6 +79,10 @@ func battlefield(path: String) -> void:
         if path == CAUSEWAY:
             scene.restart_same_seed()
             washout(scene, rules.unit("K"), name, battle_seed, rank, counts)
+        # Let queued scene resources release between bounded groups of cases.
+        # Auto-enemy is off and each completed seed has already been asserted.
+        if battle_seed % 20 == 0:
+            await process_frame
         if failures > 40:
             break
     for rank in range(1, 9):

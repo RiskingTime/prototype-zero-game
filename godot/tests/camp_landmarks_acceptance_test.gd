@@ -214,7 +214,7 @@ func structure() -> bool:
         check(plaque == c.landmark(name) and plaque.mouse_filter != Control.MOUSE_FILTER_IGNORE,
             "Live unified mouse and focus control " + name)
     var backdrop := c.find_child("Backdrop", true, false) as TextureRect
-    var source := "res://private/camp/forest.bin"
+    var source := ""
     check(backdrop != null and backdrop.is_visible_in_tree() and (backdrop.texture != null) == FileAccess.file_exists(source),
         "Approved Forest Camp or neutral profile")
     if FileAccess.file_exists(source):
@@ -263,7 +263,8 @@ func placement() -> void:
             for other in areas:
                 if other != name:
                     check(not areas[other].has_point(areas[name].get_center()), "%s centre clears %s at %s" % [name, other, where])
-        for control in [c.profile_button, c.destination_button("Character Inventory")]:
+        check(not c.destination_button("Character Inventory").is_visible_in_tree(), "Redundant standalone Inventory is hidden at " + where)
+        for control in [c.profile_button]:
             var box: Rect2 = control.get_global_rect()
             check(control.is_visible_in_tree() and art.encloses(box), "HUD control visible at " + where)
             for name in areas:
@@ -321,8 +322,9 @@ func focus_model() -> void:
         else: await key(KEY_ESCAPE)
         check(not c.activity_menu.active and not paused and focus() == campfire,
             "Menu shortcut restores Camp focus")
-    for name in NAMES + [ROAD, "Character Profile", "Character Inventory"]:
+    for name in NAMES + [ROAD, "Character Profile"]:
         check(c.destination_button(name) in stops, "Reachable focus stop: " + name)
+    check(c.destination_button("Character Inventory") not in stops, "Removed redundant Inventory focus stop")
     for stop in stops:
         check(not str(stop.get("text") if "text" in stop else "").contains("Settings"), "No Camp Settings stop: " + str(stop.name))
     var graph := {}
@@ -387,7 +389,8 @@ func destinations() -> void:
     for name in NAMES:
         var box: Rect2 = (c.landmark(name) as Control).get_global_rect()
         await hover(box.get_center())
-        check(c.hint.text.contains({"Blacksmith":"Forge","Supplies":"Supplies","Potions":"Potions","Campfire":"Campfire"}[name]), "Hover identifies " + name)
+        await create_timer(0.34).timeout
+        check(c.context_tip.is_visible_in_tree() and " ".join(c.context_tip.rendered_lines).contains({"Blacksmith":"Forge","Supplies":"Supplies","Potions":"Potions","Campfire":"Campfire"}[name]), "Delayed hover identifies " + name)
         for how in ["plaque_click", "landmark_click", "enter", "pad"]:
             var facts := [State.story.read(DONE), State.story.read(MEMORY)]
             await open_by(c, name, how)
@@ -448,17 +451,25 @@ func hud_routes() -> void:
     if not await open_camp():
         return
     var c := camp()
-    for route in ["Character Inventory", "Profile"]:
-        var button: Button = c.profile_button if route == "Profile" else c.destination_button(route)
-        button.grab_focus()
-        await frames(1)
+    var button: Button = c.profile_button
+    button.grab_focus()
+    await frames(1)
+    await key(KEY_ENTER)
+    check(c.sheet != null and not c.sheet.inventory_page, "Portrait opens the actual Profile")
+    if c.sheet != null:
+        var inventory: Button=c.sheet.page.get_node("Inventory")
+        inventory.grab_focus()
         await key(KEY_ENTER)
-        var opened: String = c.open_destination_name()
-        check(opened == ("Character Inventory" if route == "Profile" else route), "%s opens (%s)" % [route, opened])
+        check(c.sheet.inventory_page, "Inventory reached through actual tab")
         await key(KEY_ESCAPE)
         if c.open_destination_name() != "":
             await click(c.back_to_camp_button())
-        check(c.open_destination_name() == "" and focus() == button, "Back from %s restores its focus" % route)
+        check(c.open_destination_name() == "" and focus() == button, "Back restores sole portrait focus")
+    check(c.open_destination("Character Inventory"), "Legacy direct Inventory API remains available")
+    if c.sheet != null:
+        check(c.sheet.inventory_page, "Direct API opens Inventory")
+        c.close_destination()
+        check(focus()==button,"Direct API returns to actual visible portrait")
     var music := root.get_node_or_null("Atmosphere") as AudioStreamPlayer
     var before := music.playing if music else false
     var playback = music.get_stream_playback() if music and music.playing else null

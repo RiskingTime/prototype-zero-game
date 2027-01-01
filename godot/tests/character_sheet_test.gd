@@ -44,7 +44,7 @@ func run() -> void:
                 camp.sheet.switch_page()
         camp.back_to_camp_button().pressed.emit()
         check(camp.open_destination_name() == "", "Back to Camp from either page")
-        check(root.gui_get_focus_owner() == origin, "Back restores focus to " + origin.text)
+        check(root.gui_get_focus_owner() == camp.profile_button, "Back restores focus to sole permanent portrait")
     camp.profile_button.pressed.emit()
     check(camp.sheet.page.get_node("Portrait").texture == State.Portraits.texture("Human","Female",3), "Camp portrait identity")
     check(camp.sheet.page.find_children("Slot_*","Button",true,false).all(func(b): return b.disabled), "Profile shows read-only equipment slots")
@@ -53,11 +53,11 @@ func run() -> void:
         "Camp role line explains the unassigned class without showing a hairstyle")
     check("Constitution" in labels and "Health and physical defense" not in labels,
         "Constitution has its own live attribute row")
-    check(camp.sheet.page.get_children().any(func(c): return c.tooltip_text == "Physical defense and initiative"),
+    check(camp.sheet.page.get_children().any(func(c): return str(c.get_meta("context_explanation",c.tooltip_text)) == "Physical defense and initiative"),
         "Constitution explanation matches actual defense and initiative")
     camp.sheet.switch_page()
     check(not camp.sheet.page.has_node("RotateRight") and not camp.sheet.page.has_node("Preview"), "No borrowed hero or unapproved modular rotation")
-    check(not camp.sheet.page.has_node("ApplyItem"), "Camp starts unselected")
+    check(camp.sheet.selected=="" and camp.sheet.page.has_node("ApplyItem") and camp.sheet.page.get_node("ApplyItem").disabled, "Camp starts unselected and the explicit Equip control remains disabled")
     camp.sheet.choose("healingPotion")
     check(camp.sheet.page.get_node("ApplyItem").disabled, "No healing at Camp")
     camp.close_destination()
@@ -67,7 +67,7 @@ func run() -> void:
     var current = camp.sheet
     check(current.page.get_node("Portrait").size.x > 0 and current.size.x <= root.get_visible_rect().size.x, "Long identity stays within sheet")
     var long_name = current.page.get_node("MemberName")
-    check(long_name.clip_text and long_name.tooltip_text == State.character.name and long_name.size.x <= 402, "Long name stays inside the current layout and is fully readable on hover")
+    check(long_name.clip_text and str(long_name.get_meta("context_explanation",long_name.tooltip_text)) == State.character.name and long_name.size.x <= 402, "Long name stays inside the current layout and is fully readable on hover")
     current.page.get_node("Inventory").grab_focus()
     await pad(JOY_BUTTON_A)
     check(current.inventory_page, "Pad A opens Inventory")

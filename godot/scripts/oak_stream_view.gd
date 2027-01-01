@@ -21,7 +21,9 @@ const PortraitBank = preload("res://scripts/portrait_registry.gd")
 
 
 func _ready() -> void:
-    add_child(preload("res://scripts/activity_menu.gd").new())
+    var menu=preload("res://scripts/activity_menu.gd").new()
+    menu.presentation_state="GS-04"
+    add_child(menu)
     _journey = State.questing_day.journey
     if _journey.snapshot().phase=="escort_review":
         _journey.search_changed.connect(_render)
@@ -71,6 +73,7 @@ func _ready() -> void:
     add_child(_dialogue_view)
     var first_cue := str(_journey.preview().get("cue",""))
     _dialogue_view.setup(["You","Bracken","Mara","Tovan"] if Journey.LINES.data.has(first_cue) else ["You","Mara","Tovan","Alden"])
+    _dialogue_view.mount_navigation(menu,"On expedition")
     _choices.reparent(_dialogue_view.responses(),false)
     _render()
 

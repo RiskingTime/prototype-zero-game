@@ -1,6 +1,7 @@
 extends Control
 
 const GameState = preload("res://scripts/game_state.gd")
+const StateUI = preload("res://scripts/state_ui.gd")
 const TradeScreen = preload("res://scripts/trade_screen.gd")
 const Market = preload("res://scripts/trade.gd")
 const Options = preload("res://scripts/character_options.gd")
@@ -31,6 +32,7 @@ const Expedition = preload("res://scripts/camp_expedition.gd")
 var _expedition: Expedition
 var _bedroll: Button
 var activity_menu
+var _status_rail: Dictionary
 var _prep_rows: VBoxContainer
 var _night_panel
 var _dialogue_view: Control
@@ -64,7 +66,22 @@ func _ready() -> void:
     _expedition = Expedition.new(self)
     _build_layout()
     activity_menu=preload("res://scripts/activity_menu.gd").new()
+    activity_menu.presentation_state=StateUI.GS03
     add_child(activity_menu)
+    StateUI.chrome_button(activity_menu.trigger)
+    var menu_font := activity_menu.trigger.get_theme_font("font") as Font
+    StateUI.status_rail_font(_status_rail,menu_font)
+    profile_button.set_meta("actor_tip_font",menu_font)
+    for button in [action_rest,action_depart]:
+        button.add_theme_font_override("font",menu_font)
+    context_tip.bind_target(activity_menu.trigger,func(): return ["Menu","Open settings and pause",""])
+    activity_menu.trigger.mouse_entered.connect(_notice_target_changed.bind("Menu"))
+    activity_menu.trigger.focus_entered.connect(_notice_target_changed.bind("Menu"))
+    activity_menu.cover.visibility_changed.connect(func():
+        if activity_menu.cover.visible:
+            context_tip.cancel()
+            _clear_notice())
+    _build_motion_settings()
     resized.connect(_fit_art)
     _fit_art()
     _show_character()
@@ -78,6 +95,9 @@ func _ready() -> void:
         _expedition.checkpoint()
     else:
         close_destination()
+        var initial := get_viewport().gui_get_focus_owner()
+        if initial!=null and initial in _destination_buttons.values():
+            initial.grab_focus(true) # pinned Godot hides ring until keyboard navigation
 
 
 # --- Public API ----------------------------------------------------------------------------
@@ -156,6 +176,8 @@ func open_destination(destination: String) -> bool:
     var missions := false
     _destination_title.get_node("CampSpeaker").hide()
     _destination_title.text = destination
+    context_tip.cancel()
+    _clear_notice()
     _choose.hide()
     var character_page := destination in ["Character Profile", "Character Inventory"]
     _destination_panel.get_node("Spacer").visible = not character_page
@@ -178,11 +200,15 @@ func open_destination(destination: String) -> bool:
         sheet.page_changed.connect(func(inventory: bool):
             _destination_title.get_node("CampSpeaker").hide()
             _destination_title.text = "Character Inventory" if inventory else "Character Profile")
-        var owner := GameState.packing.selected_owner
+        # The portrait opens the permanent protagonist. Existing explicitly
+        # selected preparation carriers are available inside Inventory, not
+        # interpreted as membership. Preserve the direct Inventory API.
+        var owner := "created" if destination == "Character Profile" else GameState.packing.selected_owner
         if not GameState.packing.present(owner):
             owner = "created"
         sheet.activity_menu=activity_menu
         activity_menu.external_trigger=true
+        activity_menu.presentation_state=StateUI.GS02
         sheet.configure(destination == "Character Inventory", null, null, GameState.roster.inventory_for(owner), owner)
         sheet.attach_back(_back_to_camp)
     profile_button.disabled = true
@@ -222,7 +248,7 @@ func _render_bridge(view: Dictionary) -> void:
     _destination_title.get_node("CampSpeaker").hide()
     _destination_title.text = "North road"
     if view.cue == "CONFIRM":
-        _destination_body.text = "You’re still at Camp. No journey has begun."
+        _destination_body.text = "North road to Mossgate · Hold-ups at the crossing. Departure commits this day."
         if GameState.gift.holds("created"):
             _destination_body.text += "\nTovan’s dagger is with you."
     else:
@@ -298,12 +324,15 @@ func _start_trade() -> void:
         _back_to_camp.grab_focus()
         return
     hide_conversation()
+    # Trade is a GS-04 presentation, even while the dialogue view is hidden.
+    activity_menu.presentation_state=StateUI.GS04
     _surface.hide()
     get_node("BuildLabel").hide()
     _trade = TradeScreen.new()
     add_child(_trade)
     _trade.finished.connect(_end_trade)
     _trade.configure(id, GameState.packing.selected_owner)
+    _trade.mount_navigation(activity_menu,"Forest Camp")
 
 
 func _end_trade() -> void:
@@ -343,6 +372,7 @@ func close_destination() -> void:
         return
     if is_instance_valid(sheet):
         activity_menu.external_trigger=false
+        activity_menu.presentation_state=StateUI.GS03
         _back_to_camp.reparent(_destination_panel, false)
         _back_to_camp.custom_minimum_size = Vector2(200, 48)
         get_node("BuildLabel").show()
@@ -354,20 +384,33 @@ func close_destination() -> void:
     _origin = ""
     _open = ""
     _surface.hide()
+    context_tip.cancel()
+    _clear_notice()
     _choose.show()
     _refresh_camp()
+    _fit_art()
     if _returned():
         _bedroll.text = "Day 2   ·   Morning" if GameState.questing_day.snapshot().day==2 else "Bedroll   ·   Evening"
-        _bedroll.grab_focus()
+        if previous in ["Character Profile","Character Inventory"]:
+            StateUI.focus_if_available(profile_button)
+        else:
+            _bedroll.grab_focus()
     else:
         var dest=_destination_buttons[previous if previous != "" else "Campfire"]
-        if dest.is_visible_in_tree():
-            dest.grab_focus()
-        else:
-            mode_button.grab_focus()
+        if not StateUI.focus_if_available(dest):
+            StateUI.focus_if_available(profile_button)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and is_instance_valid(tile_inspector) and _choose.is_visible_in_tree():
+        if event.keycode==KEY_T:
+            toggle_tiles()
+            get_viewport().set_input_as_handled()
+            return
+        if event.keycode==KEY_C and tile_inspector.enabled:
+            tile_inspector.copy_reference()
+            get_viewport().set_input_as_handled()
+            return
     if _choose.visible and event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
         activity_menu.open()
@@ -385,6 +428,11 @@ func _fit_art() -> void:
     _artwork.position = (size - fitted) / 2
     _choose.position = _artwork.position
     _choose.scale = fitted / _choose.size
+    if is_instance_valid(activity_menu) and _open=="":
+        # Keep the actual CanvasLayer Menu (including F2/Start behavior) aligned
+        # with the fitted Camp composition at each supported window aspect.
+        activity_menu.trigger.position=_choose.get_global_transform()*Vector2(1188,7)
+        activity_menu.trigger.size=Vector2(76,29)*_choose.scale
 
 
 
@@ -403,7 +451,7 @@ func _build_layout() -> void:
     _card.hide()
     _build_panel()
     _forest_setup()
-    
+
 func _highlight(destination: String) -> void:
     if _open == "":
         destination_button(destination).grab_focus()
@@ -569,6 +617,13 @@ func _build_bedroll() -> void:
         if id not in ["Character Inventory","Character Profile"]:
             destination_button(id).disabled = true
             destination_button(id).focus_mode = Control.FOCUS_NONE
+    for merchant in ["Daro","Iven"]:
+        if points.has(merchant):
+            points[merchant].disabled=true
+            points[merchant].focus_mode=Control.FOCUS_NONE
+            # Recovery must not leave an invisible disabled input surface over a station.
+            points[merchant].mouse_filter=Control.MOUSE_FILTER_IGNORE
+            points[merchant].hide()
     _bedroll = Button.new()
     _bedroll.name = "Bedroll"
     _bedroll.position = Vector2(973,657)
@@ -596,13 +651,63 @@ func _open_bedroll() -> void:
     _night_panel.open(close_destination)
 
 var forest
+const Tiles = preload("res://scripts/grid_inspection.gd")
+var tile_inspector:Control
+var tile_toggle:Button
+
+func camp_tile_facts(cell:Vector2i) -> Dictionary:
+    var rect:=Rect2(Vector2(cell)*80.0,Vector2.ONE*80.0)
+    var tags:=PackedStringArray()
+    var occupied:=PackedStringArray()
+    var roles:Dictionary={"Mara":18,"Tovan":20,"Bera":1,"Bracken":11,"Daro":forest.DARO_SLOT,"Iven":forest.IVEN_SLOT}
+    for tag in forest.zones:
+        if rect.intersects(forest.zones[tag]):
+            tags.append(tag)
+            if roles.has(tag) and forest.present.get(roles[tag],false): occupied.append(tag)
+    var activity:Dictionary=forest.routine.assignment_snapshot()
+    var patrol:="Not configured"
+    if activity.assets_ready:
+        var bounds:Rect2=forest.routine._bounds
+        patrol="Outside authored Bracken activity bounds"
+        if bounds.has_point(rect.get_center()):
+            var blocked:bool=forest.routine._blocked(rect.get_center(),rect.get_center(),forest.routine._fixed,forest.routine._radius)
+            patrol="Bracken point blocked by activity footprint" if blocked else "Bracken point inside bounds; no swept collision"
+    return {"Grid":"DIAGNOSTIC | 80x80 scene pixels; not combat tiles",
+        "Terrain":"Not configured per tile","Movement":"Not configured (diagnostic grid)","Bracken activity footprint":patrol,
+        "Movement cost":"Not configured","Line-of-sight obstruction":"Not configured","Ranged attack obstruction":"Not configured",
+        "Cover classification":"Not configured","Directional cover":"Not configured",
+        "Occupancy":"Hotspot overlap: "+(", ".join(occupied) if not occupied.is_empty() else "None known"),
+        "Tags":", ".join(tags) if not tags.is_empty() else "None configured"}
+
+func toggle_tiles() -> void:
+    if not is_instance_valid(tile_inspector) or not _choose.is_visible_in_tree(): return
+    tile_inspector.toggle()
+    tile_inspector.mouse_filter=Control.MOUSE_FILTER_STOP if tile_inspector.enabled else Control.MOUSE_FILTER_IGNORE
+    tile_toggle.text="Tiles (T) · On" if tile_inspector.enabled else "Tiles (T)"
 var info_bar
+var location_bar
+var time_bar
+var resource_bar
+var rest_reason
+var depart_reason
+var context_tip: StateUI.ContextTooltip
 var hint
+var notice_target := ""
+var notice_serial := 0
 var faces
 var mode_button
+var _bracken_trial_panel: Panel
+var _bracken_trial_toggle: Button
+var _bracken_trial_status: Label
+var _bracken_trial_controls: Dictionary={}
+var _bracken_trial_enabled := false
+var _bera_trial_panel: Panel
+var _bera_trial_toggle: Button
+var _bera_trial_status: Label
+var _bera_trial_controls: Dictionary={}
+var _bera_trial_enabled := false
 var points={}
 var party_ids=[]
-var last_hover=""
 var live_buttons=[]
 var action_rest
 var action_depart
@@ -629,7 +734,10 @@ func _field_button(parent,caption,r,callback,hidden_face=false):
         var fill=Color("#172333ee") if style!="pressed" else Color("#453524")
         if hidden_face:
             fill=Color(0,0,0,0)
-            edge=Color(0,0,0,0) if style not in ["hover","focus"] else Color(1,0.84,0.55,0.42)
+            edge=Color(0,0,0,0)
+            if style=="hover": edge=Color("#e3bf78")
+            # Visible keyboard focus is distinct from the gold pointer outline.
+            if style=="focus": edge=Color("#9dacb7")
         b.add_theme_stylebox_override(style,Ornate.chamfer(fill,edge,1,6))
     parent.add_child(b)
     if callback.is_valid(): b.pressed.connect(callback)
@@ -646,19 +754,29 @@ func _strip(parent,r):
 
 func _forest_setup():
     get_node("BuildLabel").hide()
-    var plate=Ornate.private_plate("res://private/camp/forest.bin")
+    var plate=Ornate.private_plate("")
     _artwork.texture=plate
     _artwork.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     forest=preload("res://scripts/forest.gd").new()
     _choose.add_child(forest)
-    forest.setup(plate,{1:true,11:true,18:true,20:true})
-    var bar=_strip(_choose,Rect2(12,9,1256,51))
-    info_bar=_label_at(bar,"",Rect2(15,0,948,51),18)
-    mode_button=_field_button(_choose,"Living",Rect2(976,15,157,39),_cycle_motion)
+    forest.setup(plate,{1:true,11:true,18:true,20:true,forest.DARO_SLOT:true,forest.IVEN_SLOT:true})
+    _status_rail=StateUI.status_rail(_choose,"CampHeader",["CampDay","CampLocation","CampTime","CampResources"],ThemeDB.get_default_theme().get_font("font","Button"))
+    var bar: Panel=_status_rail.panel
+    info_bar=_status_rail.day
+    location_bar=_status_rail.location
+    time_bar=_status_rail.time
+    resource_bar=_status_rail.resources
+    context_tip=StateUI.ContextTooltip.new()
+    _choose.add_child(context_tip)
+    # Motion remains at its existing default and is controlled in Menu.
     var map={"Herbalist":"Potions","North path":"North road","Forge":"Blacksmith"}
     for id in forest.zones:
-        var role_id={"Mara":18,"Tovan":20,"Bera":1,"Bracken":11}.get(id,0)
+        var role_id={"Mara":18,"Tovan":20,"Bera":1,"Bracken":11,"Daro":forest.DARO_SLOT,"Iven":forest.IVEN_SLOT}.get(id,0)
         var neutral: bool=plate==null or (role_id!=0 and not forest.actors.has(role_id))
+        # Merchants are private static art hot spots, not a second text landmark.
+        # Keep the real Supplies/Herbalist stations as the fallback.
+        if id in ["Daro","Iven"] and neutral:
+            continue
         var b=_field_button(_choose,str(id) if neutral else "",forest.zones[id],Callable(),not neutral)
         b.name="Point"+id.replace(" ","")
         points[id]=b
@@ -669,151 +787,359 @@ func _forest_setup():
             _register(dest,b)
         else:
             b.pressed.connect(_visit.bind(id))
-        b.mouse_entered.connect(_describe.bind(id))
-        b.focus_entered.connect(_describe.bind(id))
-        b.mouse_exited.connect(_clear_hint.bind(id))
-    forest.dog_moved.connect(_sync_bracken)
-    var label_box=_strip(_choose,Rect2(345,63,590,37))
-    hint=_label_at(label_box,"",Rect2(0,0,590,37),16)
+        b.accessibility_name=str(id)
+        b.accessibility_description=" · ".join(PackedStringArray(_context_lines(id)))
+        context_tip.bind_target(b,_context_lines.bind(id),true)
+        b.mouse_entered.connect(_notice_target_changed.bind(id))
+        b.focus_entered.connect(_notice_target_changed.bind(id))
+    forest.actor_zone_changed.connect(_sync_actor_zone)
+    # Critical blocked-action feedback keeps its distinct status location.
+    # Routine acknowledgements use compact target-adjacent placement.
+    var label_box=_strip(_choose,Rect2(470,56,320,56))
+    label_box.name="CampNotice"
+    hint=_label_at(label_box,"",Rect2(10,0,300,56),14)
     hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    label_box.hide()
     faces=HBoxContainer.new()
+    faces.name="PermanentParty"
     _choose.add_child(faces)
-    faces.position=Vector2(16,696)
+    faces.position=Vector2(20,696)
     faces.add_theme_constant_override("separation",7)
-    for j in 2:
-        var id=["Character Profile","Character Inventory"][j]
-        var button=destination_button(id)
-        button.reparent(_choose,false)
-        button.position=Vector2(672+j*145,678)
-        button.size=Vector2(136,37)
-        button.text=["Character","Inventory"][j]
-        button.add_theme_font_size_override("font_size",16)
-    profile_button.position=Vector2(665,737)
-    profile_button.size=Vector2(142,49)
-    destination_button("Character Inventory").position=Vector2(665,690)
-    _field_button(_choose,"Journal",Rect2(814,737,142,49),_journal)
-    action_rest=_field_button(_choose,"Rest",Rect2(963,737,142,49),_visit.bind("Bedroll"))
-    action_depart=_field_button(_choose,"Depart",Rect2(1112,737,142,49),open_destination.bind("Campfire"))
-    action_depart.tooltip_text="Review expedition preparation at the campfire"
+    # Reuse the real Profile destination and its action. The compatibility
+    # Inventory API stays in the hidden card, not an additional HUD control.
+    profile_button.reparent(faces,false)
+    profile_button.name="PartyPortrait_created"
+    StateUI.party_portrait(profile_button,"created",GameState.character,true)
+    destination_button("Character Inventory").hide()
+    destination_button("Character Inventory").focus_mode=Control.FOCUS_NONE
+    StateUI.bind_actor_tip(context_tip,profile_button,func(): return StateUI.roster_actor_lines(GameState.roster,"created",GameState.character),profile_button.get_theme_font("font"))
+    var actions=_strip(_choose,Rect2(997,745,267,42))
+    actions.name="CampActions"
+    actions.add_theme_stylebox_override("panel",StateUI.chrome_box(StateUI.SHELL,StateUI.GOLD,4))
+    action_rest=_field_button(actions,"Rest",Rect2(8,7,120,28),_visit.bind("Bedroll"))
+    action_depart=_field_button(actions,"Depart",Rect2(137,7,120,28),open_destination.bind("Campfire"))
+    StateUI.chrome_button(action_rest)
+    StateUI.chrome_button(action_depart)
+    # The earlier ornate button theme can raise its minimum before the
+    # shared compact theme is applied; reapply the reserved geometry.
+    action_rest.size=Vector2(120,28)
+    action_depart.size=Vector2(120,28)
+    rest_reason=_label_at(actions,"",Rect2(8,36,120,14),10)
+    depart_reason=_label_at(actions,"",Rect2(137,36,120,14),10)
+    for label in [rest_reason,depart_reason]:
+        label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        label.add_theme_color_override("font_color",StateUI.SECONDARY)
+        label.hide() # Retain the existing explanation for hover/focus only.
+    context_tip.bind_target(action_rest,func(): return [action_rest.text,"Review recovery" if not action_rest.disabled else "",rest_reason.text])
+    context_tip.bind_target(action_depart,func(): return [action_depart.text,"Speak at the fire to depart" if not action_depart.disabled else "",depart_reason.text])
+    context_tip.protected_controls.assign([faces,actions,bar,label_box])
+    for entry in [[profile_button,"Profile"],[action_rest,"Bedroll"],[action_depart,"Depart"]]:
+        entry[0].mouse_entered.connect(_notice_target_changed.bind(entry[1]))
+        entry[0].focus_entered.connect(_notice_target_changed.bind(entry[1]))
     _refresh_camp()
+    _setup_tile_inspector()
 
-func _describe(id):
-    last_hover=id
-    var captions={"Campfire":"Campfire   ·   Return to the Oak","Herbalist":"Herbalist   ·   Potions","Bedroll":"Bedroll   ·   Rest after returning","North path":"Northern track   ·   North road conversation","Forge":"Forge   ·   Blacksmith","Bera":"Bera   ·   Blacksmith","Mara":"Mara   ·   Campfire conversation","Tovan":"Tovan   ·   North road conversation","Bracken":"Bracken   ·   Inspect","Supplies":"Left tent   ·   Supplies"}
-    hint.text=captions[id]
-    if id=="Bedroll" and _returned(): hint.text="Bedroll   ·   Recovery"
-    if _returned() and id!="Bedroll": hint.text=id+"   ·   Unavailable during recovery"
+func _setup_tile_inspector():
+    tile_inspector=Tiles.new()
+    _choose.add_child(tile_inspector)
+    tile_inspector.setup("FOREST-CAMP",func():return Vector2i(16,10),func(cell):return Tiles.rectangle(Rect2(Vector2(cell)*80.0,Vector2.ONE*80.0)),func(p):return Vector2i((p/80.0).floor()),camp_tile_facts)
+    tile_toggle=Button.new()
+    tile_toggle.text="Tiles (T)"
+    tile_toggle.position=Vector2(12,104)
+    tile_toggle.z_index=5
+    tile_toggle.focus_mode=Control.FOCUS_NONE
+    tile_toggle.pressed.connect(toggle_tiles)
+    _choose.add_child(tile_toggle)
 
-func _clear_hint(id):
-    if last_hover==id:
-        hint.text="Forest Camp"
-        for key in points:
-            if points[key].has_focus(): _describe(key)
+func _context_lines(id) -> Array:
+    var names={"Herbalist":"Herbalist","North path":"Northern track","Supplies":"Left tent"}
+    var captions={"Campfire":"Return to the Oak","Herbalist":"Potions","Bedroll":"Rest after returning","North path":"North road conversation","Forge":"Blacksmith","Bera":"Blacksmith","Mara":"Campfire conversation","Tovan":"North road conversation","Bracken":"Inspect","Supplies":"Supplies","Daro":"Supplies","Iven":"Potions"}
+    if id=="Bedroll" and _returned():
+        return ["Bedroll","Recovery",""]
+    if _returned():
+        return [str(id),"","Unavailable during recovery"]
+    return [str(names.get(id,id)),str(captions.get(id,"Inspect")),""]
+
+func _build_motion_settings():
+    var cover=activity_menu.cover
+    # Only Camp's Menu gets this existing scene setting. No GS04 route or
+    # global configuration write is added.
+    var settings=_field_button(cover,"Settings",Rect2(510,465,260,45),Callable())
+    settings.name="CampSettings"
+    var panel=_strip(cover,Rect2(390,522,500,126))
+    panel.name="DisplayAccessibility"
+    panel.hide()
+    _label_at(panel,"Display / Accessibility",Rect2(16,5,466,32),18)
+    mode_button=_field_button(panel,"",Rect2(16,46,466,54),_cycle_motion)
+    mode_button.name="AmbientMotion"
+    mode_button.tooltip_text="Cycle Off, Subtle, Living. Presentation only."
+    mode_button.text="Ambient motion · "+["Off","Subtle","Living"][forest.mode]
+    settings.pressed.connect(func():
+        panel.visible=not panel.visible
+        if panel.visible: mode_button.grab_focus()
+        else: settings.grab_focus())
+    cover.visibility_changed.connect(func():
+        if not cover.visible: panel.hide())
+    _build_mara_trial(panel,cover)
+    # Owner-private, opt-in controls only when the verified one-shots exist.
+    var eligible: Array=forest.bracken_trial_clips()
+    _build_bera_trial(panel,cover,not eligible.is_empty())
+    if eligible.is_empty(): return
+    panel.size.y=maxf(panel.size.y,174)
+    _bracken_trial_toggle=_field_button(panel,"",Rect2(16,110,466,46),_toggle_bracken_trial)
+    _bracken_trial_toggle.name="BrackenTrialToggle"
+    _bracken_trial_toggle.tooltip_text="Requires Ambient motion Off. Deliberate private animation trial only."
+    # Reserved gap below Supplies (ends y478), above party/card; clears Centre row.
+    _bracken_trial_panel=_strip(_choose,Rect2(18,482,282,144))
+    _bracken_trial_panel.name="BrackenTrialControls"
+    _bracken_trial_panel.hide()
+    _bracken_trial_status=_label_at(_bracken_trial_panel,"Bracken · private trial",Rect2(9,1,262,23),14)
+    var choices=[["Stretch E","Bracken/camp_stretch/E"],["Stretch W","Bracken/camp_stretch/W"],
+        ["Shake E","Bracken/camp_shake/E"],["Shake W","Bracken/camp_shake/W"],
+        ["Air scent E","Bracken/camp_air_scent/E"],["Air scent W","Bracken/camp_air_scent/W"]]
+    for i in choices.size():
+        var id: String=choices[i][1]
+        if not eligible.has(id): continue
+        var b=_field_button(_bracken_trial_panel,choices[i][0],Rect2(7+(i%2)*135,25+floori(i/2.0)*29,132,27),_play_bracken_trial.bind(id))
+        b.add_theme_font_size_override("font_size",14)
+        b.size=Vector2(132,27)
+        _bracken_trial_controls[id]=b
+    var cancel=_field_button(_bracken_trial_panel,"Cancel / hide",Rect2(7,113,267,25),_hide_bracken_trial)
+    cancel.add_theme_font_size_override("font_size",14)
+    cancel.size=Vector2(267,25)
+    forest.bracken_trial_changed.connect(_refresh_bracken_trial)
+    _choose.visibility_changed.connect(func():
+        if not _choose.is_visible_in_tree(): _hide_bracken_trial()
+        else: _refresh_bracken_trial())
+    cover.visibility_changed.connect(func():
+        if cover.visible: forest.cancel_bracken_trial()
+        _refresh_bracken_trial())
+    _refresh_bracken_trial()
+
+func _build_bera_trial(panel: Control, cover: Control, has_bracken: bool):
+    var eligible: Array=forest.bera_trial_clips()
+    if eligible.is_empty(): return
+    panel.size.y=228 if has_bracken else 174
+    _bera_trial_toggle=_field_button(panel,"",Rect2(16,161 if has_bracken else 110,466,46),_toggle_bera_trial)
+    _bera_trial_toggle.name="BeraTrialToggle"
+    _bera_trial_toggle.tooltip_text="Requires Ambient motion Off. Manual private stationary trials."
+    var has_b06: bool=eligible.has("Bera/camp_idle/E") or eligible.has("Bera/camp_prep/E")
+    _bera_trial_panel=_strip(_choose,Rect2(1060,53,202,120 if has_b06 else 91))
+    _bera_trial_panel.name="BeraTrialControls"
+    _bera_trial_panel.hide()
+    _bera_trial_status=_label_at(_bera_trial_panel,"Bera · private trial",Rect2(7,1,188,23),14)
+    var choices=[["Inspect E","Bera/camp_inspect/E"],["Inspect W","Bera/camp_inspect/W"],
+        ["Idle E","Bera/camp_idle/E"],["Prep E","Bera/camp_prep/E"]]
+    for i in choices.size():
+        var id: String=choices[i][1]
+        if not eligible.has(id): continue
+        var b=_field_button(_bera_trial_panel,choices[i][0],Rect2(7+(i%2)*94,26+29*floori(i/2.0),92,27),_play_bera_trial.bind(id))
+        b.add_theme_font_size_override("font_size",14)
+        b.size=Vector2(92,27)
+        _bera_trial_controls[id]=b
+    var cancel=_field_button(_bera_trial_panel,"Cancel / hide",Rect2(7,89 if has_b06 else 60,188,25),_hide_bera_trial)
+    cancel.add_theme_font_size_override("font_size",14)
+    cancel.size=Vector2(188,25)
+    forest.bera_trial_changed.connect(_refresh_bera_trial)
+    _choose.visibility_changed.connect(func():
+        if not _choose.is_visible_in_tree(): _hide_bera_trial()
+        else: _refresh_bera_trial())
+    cover.visibility_changed.connect(func():
+        if cover.visible: forest.cancel_bera_trial()
+        _refresh_bera_trial())
+    _refresh_bera_trial()
+
+func _refresh_bera_trial():
+    if _bera_trial_panel==null: return
+    var allowed: bool=forest.mode==0 and _choose.is_visible_in_tree() and not _returned() and not GameState.questing_day.committed() and forest.present.get(1,false) and forest.plate!=null and forest.actors.has(1)
+    if not allowed: _bera_trial_enabled=false
+    _bera_trial_toggle.disabled=not allowed
+    _bera_trial_toggle.text="Bera trial controls · "+("On" if _bera_trial_enabled else "Off")
+    _bera_trial_panel.visible=allowed and _bera_trial_enabled and not activity_menu.cover.visible
+    var active: String=forest._bera_trial_identity
+    _bera_trial_status.text="Bera · private trial" if active.is_empty() else "Playing · "+active.get_slice("/",1).trim_prefix("camp_")+" "+active.get_slice("/",2)
+    for id in _bera_trial_controls:
+        var needs_static: bool=not active.is_empty() and (id in forest.BERA_B06 or active in forest.BERA_B06)
+        _bera_trial_controls[id].disabled=needs_static or not forest.bera_trial_clips().has(id)
+
+func _play_bera_trial(id: String):
+    if not _bera_trial_enabled or not _bera_trial_panel.is_visible_in_tree() or _returned() or GameState.questing_day.committed(): return
+    if not forest.start_bera_trial(id):
+        _bera_trial_status.text="Unavailable"
+
+func _toggle_bera_trial():
+    if _bera_trial_toggle.disabled: return
+    _bera_trial_enabled=not _bera_trial_enabled
+    if not _bera_trial_enabled: forest.cancel_bera_trial()
+    _refresh_bera_trial()
+
+func _hide_bera_trial():
+    _bera_trial_enabled=false
+    forest.cancel_bera_trial()
+    _refresh_bera_trial()
+
+func _refresh_bracken_trial():
+    if _bracken_trial_panel==null: return
+    var allowed: bool=forest.mode==0 and _choose.is_visible_in_tree() and not _returned() and not GameState.questing_day.committed()
+    if not allowed: _bracken_trial_enabled=false
+    _bracken_trial_toggle.disabled=not allowed
+    _bracken_trial_toggle.text="Bracken trial controls · "+("On" if _bracken_trial_enabled else "Off")
+    _bracken_trial_panel.visible=allowed and _bracken_trial_enabled and not activity_menu.cover.visible
+    # In pause/resume cover visibility changes before the tree unpauses.
+    # Click-time readiness remains authoritative.
+    var active: String=forest._trial_identity
+    _bracken_trial_status.text="Bracken · private trial" if active.is_empty() else "Playing · "+active.get_slice("/",1).trim_prefix("camp_").replace("_"," ")+" "+active.get_slice("/",2)
+    for id in _bracken_trial_controls:
+        _bracken_trial_controls[id].disabled=not forest.bracken_trial_clips().has(id)
+
+func _play_bracken_trial(id: String):
+    if not _bracken_trial_enabled or not _bracken_trial_panel.is_visible_in_tree() or _returned() or GameState.questing_day.committed(): return
+    if not forest.start_bracken_trial(id):
+        _bracken_trial_status.text="Unavailable · select a neutral pause"
+
+func _toggle_bracken_trial():
+    if _bracken_trial_toggle.disabled: return
+    _bracken_trial_enabled=not _bracken_trial_enabled
+    if not _bracken_trial_enabled: forest.cancel_bracken_trial()
+    _refresh_bracken_trial()
+
+func _hide_bracken_trial():
+    _bracken_trial_enabled=false
+    forest.cancel_bracken_trial()
+    _refresh_bracken_trial()
 
 func _cycle_motion():
+    if forest.has_method("cancel_mara_trial"): forest.cancel_mara_trial()
     forest.mode=(forest.mode+1)%3
+    forest.cancel_bracken_trial()
+    forest.cancel_bera_trial()
+    _refresh_bracken_trial()
+    _refresh_bera_trial()
     forest.update_dog()
     forest.queue_redraw()
-    mode_button.text=["Motion · Off","Subtle","Living"][forest.mode]
+    mode_button.text="Ambient motion · "+["Off","Subtle","Living"][forest.mode]
 
-func _sync_bracken(at: Vector2) -> void:
-    points["Bracken"].position=at
+func _sync_actor_zone(actor_name: String, area: Rect2) -> void:
+    if points.has(actor_name):
+        points[actor_name].position=area.position
+        points[actor_name].size=area.size
 
 func _journal():
     if open_destination("Character Profile") and is_instance_valid(sheet):
         sheet.open_journal()
 
+func _clear_notice() -> void:
+    notice_serial+=1
+    notice_target=""
+    if is_instance_valid(hint): hint.get_parent().hide()
+
+func _notice_target_changed(id: String) -> void:
+    if not notice_target.is_empty() and notice_target!=id: _clear_notice()
+
+func _show_notice(id: String, message: String) -> void:
+    notice_serial+=1
+    var serial := notice_serial
+    notice_target=id
+    hint.text=message
+    var box: Control=hint.get_parent()
+    var routine := id=="Bracken"
+    var extent:=Vector2(204,32) if routine else Vector2(320,56)
+    var at:=Vector2(470,56) # critical blocked-action status
+    if routine:
+        var hard: Array[Rect2]=[]
+        var anchor:=Rect2(points[id].position,points[id].size)
+        for point in points.values():
+            if point.is_visible_in_tree(): hard.append(Rect2(point.position,point.size))
+        for n in [_choose.get_node("CampHeader"),_choose.get_node("CampActions"),faces]:
+            hard.append(Rect2(n.position,n.size))
+        var place:=StateUI.ContextTooltip.clear_placement(anchor,extent,_choose.size,hard,[],_choose.get_local_mouse_position())
+        # A compact notice must not obscure a hotspot; no top-centre fallback.
+        if place.x<0: _clear_notice(); return
+        at=place
+    box.position=at
+    box.size=extent
+    hint.position=Vector2(6,0)
+    hint.size=extent-Vector2(12,0)
+    hint.add_theme_font_size_override("font_size",12 if routine else 14)
+    box.show()
+    # Real presentation time, no in-game time or movement change. A stale
+    # timer cannot dismiss a newer action message.
+    get_tree().create_timer(1.6 if routine else 2.5,true).timeout.connect(func():
+        if notice_serial==serial: _clear_notice())
+
 func _visit(id):
     if id=="Bedroll":
         if _returned(): _open_bedroll()
-        else: hint.text="Rest becomes available after the expedition."
+        else: _show_notice(id,"Rest becomes available after the expedition.")
         return
     if id=="Bracken":
         var dog=GameState.roster.member("camp.bracken")
-        hint.text="Bracken   ·   "+("HP "+str(dog.hp) if dog.has("hp") else "At camp")
+        _show_notice(id,"Bracken   ·   "+("HP "+str(dog.hp) if dog.has("hp") else "At camp"))
         return
-    var dest={"Bera":"Blacksmith","Mara":"Campfire","Tovan":"North road"}[id]
-    if not open_destination(dest): hint.text=id+"   ·   No conversation available"
+    var dest={"Bera":"Blacksmith","Mara":"Campfire","Tovan":"North road","Daro":"Supplies","Iven":"Potions"}[id]
+    if not open_destination(dest):
+        _show_notice(id,id+"   ·   No conversation available")
+
+func ui_context() -> Dictionary:
+    return StateUI.camp_view(GameState.roster, GameState.packing, GameState.questing_day.snapshot(), "Forest Camp")
 
 func _refresh_camp():
     if not forest: return
     get_node("BuildLabel").hide()
     var snap=GameState.questing_day.snapshot()
-    var phase=str(snap.journey.phase)
-    var part="Evening" if phase=="evening" else ("Morning" if phase=="morning" else "—")
+    var view=StateUI.camp_view(GameState.roster, GameState.packing, snap, "Forest Camp")
+    var phase: String=view.phase
     forest.evening=phase=="evening"
     _artwork.self_modulate=forest.evening_tint() if forest.evening else Color.WHITE
-    var party=snap.active.get("party",[])
-    var coins=[0,0,0]
-    var food=0
-    for child in faces.get_children():
-        faces.remove_child(child)
-        child.queue_free()
-    party_ids.clear()
+    # Presence/animation and preparation carrier aggregation are independent
+    # of the permanent-party presentation. Keep current role authority.
+    party_ids.assign(view.permanent_party)
     for id in GameState.roster.IDS:
+        if id=="created": continue
         var person=GameState.roster.member(id)
         var who=id.split(".")[-1].capitalize()
-        var alive=person.get("alive",false) and person.get("location","")=="camp"
-        if id!="created":
-            var index={"Mara":18,"Bracken":11,"Tovan":20}.get(who,0)
-            # Escorted casualties remain on the strip but cannot walk or offer interactions.
-            var standing=alive and person.get("hp",1)>0
-            forest.present[index]=standing
-            points[who].visible=standing
-        if not alive or (id!="created" and not person.get("recruited",false) and id not in party and not GameState.packing.permitted(id)): continue
-        party_ids.append(id)
-        var pack=GameState.roster.inventory_for(id)
-        for j in 3: coins[j]+=pack.purse.get(["gold","silver","copper"][j],0)
-        for item in pack.provisions:
-            if item is Dictionary: food+=item.get("count",0)
-        var tile=_strip(faces,Rect2(0,0,74,94))
-        tile.custom_minimum_size=Vector2(74,94)
-        # GS-03 has no permission to reuse creator or speaker portraits.
-        if id=="created":
-            who="You"
-        if id=="camp.bracken":
-            var icon=TextureRect.new()
-            tile.add_child(icon)
-            icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-            icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            icon.position=Vector2(4,4)
-            icon.size=Vector2(66,66)
-            icon.texture=Art.Portraits.actor("Bracken")
-            icon.tooltip_text=who
-        else:
-            var identity=_label_at(tile,who,Rect2(0,4,74,64),17)
-            identity.name="CampIdentity"
-            identity.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            identity.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        var hp=who if id=="camp.bracken" else ""
-        if person.has("hp"): hp="%s/%s HP"%[person.hp,person.get("effective_max_hp",person.get("max_hp","—"))]
-        var label=_label_at(tile,hp,Rect2(0,69,74,23),13)
-        label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    info_bar.text="Day %s    ·    Forest Camp    ·    %s    ·    Weather —      |      %sg  %ss  %sc      |      Food  %s"%[snap.day,part,coins[0],coins[1],coins[2],food]
+        var index={"Mara":18,"Bracken":11,"Tovan":20}.get(who,0)
+        var standing=person.get("alive",false) and person.get("location","")=="camp" and person.get("hp",1)>0
+        forest.present[index]=standing
+        points[who].visible=standing
+    profile_button.visible=party_ids.has("created")
+    StateUI.party_portrait(profile_button,"created",GameState.character,true)
+    StateUI.update_status_rail(_status_rail,view)
     action_rest.text="Rest & Meal" if phase=="evening" else "Rest"
     action_depart.text="Depart (Dawn)" if phase=="evening" else "Depart"
-    if phase=="evening":
-        hint.text="Returned to Forest Camp · Review recovery before Day 2"
     action_rest.disabled=not _returned()
     action_depart.disabled=_returned() or snap.agreement==""
+    rest_reason.text="After return" if action_rest.disabled else "Review recovery"
+    depart_reason.text=("During recovery" if _returned() else "Speak at fire") if action_depart.disabled else "Ready to depart"
+    # Shared party portrait rebuilds its identity but not the tooltip connection.
+    profile_button.tooltip_text=""
     forest.update_dog()
+    if _returned() or GameState.questing_day.committed() or not forest.present.get(11,false): forest.cancel_bracken_trial()
+    if _returned() or GameState.questing_day.committed() or not forest.present.get(1,false): forest.cancel_bera_trial()
+    _refresh_bracken_trial()
+    _refresh_bera_trial()
     forest.queue_redraw()
+    _refresh_mara_trial()
 
 # Reparent the actual existing response controls; never copy their signals.
 func show_conversation(key:String,speaker:String,words:String,cast:Array,merchant:=false) -> void:
     if _dialogue_key!=key or not is_instance_valid(_dialogue_view):
         hide_conversation()
         _dialogue_key=key
+        activity_menu.presentation_state=StateUI.GS04
         _dialogue_view=preload("res://scripts/dialogue/legacy_view.gd").new()
         add_child(_dialogue_view)
         _dialogue_view.setup(cast)
+        _dialogue_view.mount_navigation(activity_menu,"Forest Camp")
         for control in [_answers,_back_to_camp,_trade_choice,_forge]:
             if control==_answers or control==_back_to_camp or merchant:
                 control.reparent(_dialogue_view.responses(),false)
+        _dialogue_view._navigation.mount_context_exit(_back_to_camp)
     _surface.hide()
     var dog: Dictionary = GameState.roster.member("camp.bracken")
     var hearth: bool = key in ["oak","departure","blanket"] and dog.get("alive",false) and dog.get("location","")=="camp" and dog.get("hp",1)>0
-    _dialogue_view.set_context("hearth" if hearth else "")
+    _dialogue_view.set_context("hearth" if hearth else "camp")
     _dialogue_view.present(speaker,words)
     _dialogue_view.style_choices(_answers)
     _dialogue_view.style_choices(_dialogue_view.responses())
@@ -830,6 +1156,7 @@ func hide_conversation() -> void:
     _dialogue_view.queue_free()
     _dialogue_view=null
     _dialogue_key=""
+    activity_menu.presentation_state=StateUI.GS03
     _surface.show()
 
 func _blanket_available() -> bool:
@@ -906,3 +1233,69 @@ func prepare_location(view: Dictionary) -> void:
     b.pressed.connect(func():
         close_destination()
         open_destination("Character Inventory"))
+
+
+# Private manual C only. Not a new Camp activity or interaction: the role,
+# facing, position, state, ambient clock and existing controls are unchanged.
+var _mara_trial_enabled: bool=false
+var _mara_toggle: Button
+var _mara_panel: Panel
+var _mara_play: Button
+
+func _build_mara_trial(settings_panel: Control, cover: Control):
+    if not forest.has_method("mara_trial_available") or not forest.mara_trial_available(): return
+    _mara_toggle=_field_button(cover,"Mara greeting controls · Off",Rect2(907,522,252,46),_toggle_mara_trial)
+    _mara_toggle.name="MaraGreetingToggle"
+    _mara_toggle.add_theme_font_size_override("font_size",14)
+    _mara_toggle.hide()
+    settings_panel.visibility_changed.connect(func(): _mara_toggle.visible=settings_panel.visible and cover.visible)
+    # Reserved gap: right of critical notice, below status rail, above Herbalist.
+    # Centre CanvasLayer button row must not cover the manual Cancel target.
+    _mara_panel=_strip(_choose,Rect2(850,43,202,56))
+    _mara_panel.name="MaraGreetingControls"
+    _mara_panel.hide()
+    _mara_play=_field_button(_mara_panel,"Greeting East",Rect2(7,2,188,27),_play_mara_trial)
+    _mara_play.name="MaraGreetingEast"
+    _mara_play.add_theme_font_size_override("font_size",14)
+    _mara_play.size=Vector2(188,27)
+    var cancel=_field_button(_mara_panel,"Cancel / hide",Rect2(7,30,188,25),_hide_mara_trial)
+    cancel.add_theme_font_size_override("font_size",14)
+    cancel.size=Vector2(188,25)
+    forest.mara_trial_changed.connect(_refresh_mara_trial)
+    _choose.visibility_changed.connect(func():
+        if not _choose.is_visible_in_tree(): _hide_mara_trial()
+        else: _refresh_mara_trial())
+    cover.visibility_changed.connect(func():
+        if cover.visible: forest.cancel_mara_trial()
+        _refresh_mara_trial())
+    _refresh_mara_trial()
+
+func _mara_context_allowed() -> bool:
+    return _choose.is_visible_in_tree() and not _returned() and not GameState.questing_day.committed() and not forest.locked and forest.mara_trial_available()
+
+func _refresh_mara_trial():
+    if _mara_panel==null: return
+    var allowed:=_mara_context_allowed()
+    if not allowed:
+        _mara_trial_enabled=false
+        if forest.has_method("cancel_mara_trial"): forest.cancel_mara_trial()
+    _mara_toggle.disabled=not allowed
+    _mara_toggle.text="Mara greeting controls · "+("On" if _mara_trial_enabled else "Off")
+    _mara_panel.visible=allowed and _mara_trial_enabled and not activity_menu.cover.visible
+    _mara_play.disabled=not forest.mara_trial_ready()
+    _mara_play.text="Playing · East" if forest._mara_elapsed>=0 else ("Greeting East" if not _mara_play.disabled else "Wait for East facing")
+    _mara_play.tooltip_text="Subtle/Living at normal speed; available only at the existing early East-facing phase."
+
+func _toggle_mara_trial():
+    if _mara_toggle.disabled: return
+    _mara_trial_enabled=not _mara_trial_enabled
+    if not _mara_trial_enabled: forest.cancel_mara_trial()
+    _refresh_mara_trial()
+
+func _play_mara_trial():
+    if _mara_trial_enabled and _mara_panel.is_visible_in_tree() and _mara_context_allowed(): forest.start_mara_trial()
+
+func _hide_mara_trial():
+    _mara_trial_enabled=false
+    if forest.has_method("cancel_mara_trial"): forest.cancel_mara_trial()
+    _refresh_mara_trial()

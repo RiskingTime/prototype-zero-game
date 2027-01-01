@@ -18,7 +18,7 @@ var _leaving := false
 
 
 func _ready() -> void:
-    $Background.texture = Ornate.private_plate("res://private/opening/gate.bin")
+    $Background.texture = Ornate.private_plate("")
     var fallback: bool = $Background.texture == null
     $Title.visible = fallback
     $Flourish.visible = fallback

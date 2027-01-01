@@ -88,7 +88,6 @@ func _depth_test_selection() -> void:
 # capsule to the figure and moves the HP label above the head.
 func _dress_unit(id: String, art: Dictionary) -> void:
     var node: MeshInstance3D = _unit_nodes[id]
-    node.layers = 0
     var size_scale: float = art["scale"]
     var figure_px: float = (art["anchor_y"] - art["head_y"]) * size_scale
     var height: float = figure_px / SCREEN_PX_PER_VERTICAL_UNIT
@@ -114,11 +113,14 @@ func _dress_unit(id: String, art: Dictionary) -> void:
     _sprites[id] = sprite
     var textures := {}
     for facing in FACINGS:
-        textures[facing] = load(art_path(art["slug"], facing))
+        var path := art_path(art["slug"], facing)
+        textures[facing] = load(path) if ResourceLoader.exists(path) else null
+    var has_art: bool = textures.values().all(func(texture): return texture != null)
+    if has_art: node.layers = 0
     _textures[id] = textures
 
     for child in node.get_children():
-        if child is Label3D and child != _hp_labels[id]:
+        if has_art and child is Label3D and child != _hp_labels[id]:
             child.hide()
     var label_height: float = (figure_px + LABEL_GAP_PX) / SCREEN_PX_PER_VERTICAL_UNIT
     node.set_meta("label_height", label_height)

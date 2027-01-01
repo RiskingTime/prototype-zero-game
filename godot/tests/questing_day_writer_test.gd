@@ -44,7 +44,7 @@ func press(action: String) -> void:
 func appeal() -> void:
     check(camp.open_destination("Campfire"),"enter")
     press("C01")
-    check(camp.get_node("CampVoice").playing==FileAccess.file_exists("res://private/voice/questing_day.json"),"Mara recording in approved private profile; ordinary silent")
+    check(camp.get_node("CampVoice").playing==FileAccess.file_exists(""),"Mara recording in approved private profile; ordinary silent")
     press("NEXT")
     press("C03")
     press("NEXT")
@@ -56,7 +56,7 @@ func run() -> void:
     start(3)
     var day = State.questing_day
     for path in preload("res://data/camp_voices.json").data.values():
-        check(path.begins_with("res://voice/pz/") and (ApprovedVoice.clip(path)!=null)==FileAccess.file_exists("res://private/voice/questing_day.json"),"approved voice mapping / ordinary silence "+path)
+        check(path.begins_with("res://voice/pz/") and (ApprovedVoice.clip(path)!=null)==FileAccess.file_exists(""),"approved voice mapping / ordinary silence "+path)
     State.roster._people["camp.mara"].available = false
     check(day.begin_oak().cue == "ABSENT","missing Mara")
     State.roster._people["camp.mara"].available = true
@@ -85,7 +85,6 @@ func run() -> void:
     check(day.snapshot().agreement=="early_watch","Settings retains agreement")
     camp.open_destination("Campfire")
     press("PREVIEW")
-    await departure_lines()
     var stale = day.preview()
     State.inventory.purse.gold = 1
     check(day.confirm(stale.token).is_empty() and not day.committed(),"stale load")
@@ -102,9 +101,8 @@ func run() -> void:
     State.roster._people["camp.bracken"].available = true
     camp.open_destination("Campfire")
     press("PREVIEW")
-    await departure_lines()
     var token: String = day.preview().token
-    press("COMMIT")
+    await departure_lines()
     var receipt = day.snapshot().active
     check(receipt.day_spent and receipt.route=="oak" and receipt.day==1,"commit")
     check(day.confirm(token)==receipt and day.confirm("other").is_empty(),"idempotent")
@@ -145,15 +143,14 @@ func run() -> void:
     for i in 7:
         press("NEXT")
     press("C09")
-    press("bridge_preview")
-    check(day.preview().party==["created"],"independent party")
+    check(not day.committed(),"north road choice still pending")
     camp.close_destination()
     check(State.gift.holds("created") and not day.committed(),"gift survives")
     camp.open_destination("North road")
     press("NEXT")
     press("NEXT")
     press("bridge_preview")
-    press("COMMIT")
+    check(day.snapshot().active.party==["created"],"independent party")
     check(day.snapshot().active.route=="bridge" and State.roster.member("camp.mara").expedition=="","north alone")
     camp.free()
     await process_frame
@@ -165,23 +162,21 @@ func run() -> void:
 func briefing() -> void:
     for action in ["NEXT","NEXT","C20","NEXT","NEXT","PREVIEW"]:
         press(action)
-    await departure_lines()
+    # The visible exchange is the only pending departure surface.
     for i in 4:
         await process_frame
-    check(camp._surface.get_global_rect().end.y <= 800,"preview fits")
-    var readiness = camp.find_child("PartyReadiness",true,false)
-    check(readiness!=null and readiness.is_visible_in_tree(),"GS03 party readiness")
-    if readiness:
-        var names=[]
-        for row in readiness.get_children():
-            if row is HBoxContainer: names.append(row.get_child(0).text)
-        check("Bracken" in names and "Mara" in names,"actual party")
+    var departure_button=camp.find_child("Choice_departure_line",true,false)
+    check(departure_button!=null and departure_button.is_visible_in_tree() and departure_button.get_global_rect().end.y <= 800,"visible departure choice fits")
+    var view: Dictionary=State.questing_day.preview()
+    check(view.get("party",[]).has("camp.bracken") and view.get("party",[]).has("camp.mara"),"actual party")
+    check(camp.find_child("PartyReadiness",true,false)==null and camp.find_child("Choice_commit",true,false)==null,"removed preparation controls absent")
 
 func departure_lines() -> void:
     var token: String=State.questing_day.preview().token
-    for i in 4:
+    for i in 3:
         var b=camp.find_child("Choice_departure_line",true,false)
+        check(b!=null and State.questing_day.preview().get("token","")==token and not State.questing_day.committed(),"departure conversation preserves token until last choice")
         if not b: break
         b.pressed.emit()
         await process_frame
-    check(State.questing_day.preview().token==token,"departure conversation preserves token")
+    check(State.questing_day.committed() and State.questing_day.snapshot().active.event_id==token,"final choice commits exact token")

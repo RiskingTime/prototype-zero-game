@@ -26,13 +26,14 @@ func run():
         e.pressed = true
         root.push_input(e,true)
         await process_frame
-        if (button==MOUSE_BUTTON_RIGHT and board.side!=original) or (button!=MOUSE_BUTTON_RIGHT and board.side<=original):
+        if (button==MOUSE_BUTTON_RIGHT and not is_equal_approx(board.side,maxf(1.0,board._min_zoom))) or (button!=MOUSE_BUTTON_RIGHT and board.side<=original):
             printerr("ZOOM FAILED")
             quit(1)
             return
         for x in 17:
             for y in 13:
                 var c = Vector2i(x,y)
+                if not preload("res://scripts/ford/presentation/ford_projection.gd").valid_cell(c): continue
                 if board._pick(board._view._center(c))!=c:
                     quit(1)
                     return
@@ -41,7 +42,7 @@ func run():
         quit(1)
         return
     var click = InputEventMouseButton.new()
-    click.position = point
+    click.position = board.cell_center(cell)
     click.button_index = MOUSE_BUTTON_LEFT
     click.pressed = true
     root.push_input(click,true)

@@ -335,7 +335,7 @@ func first_round() -> void:
             if not moved and not scene.costs.is_empty():
                 var dest: Vector2i = scene.costs.keys()[0]
                 var click := InputEventMouseButton.new()
-                click.position = scene.origin + (Vector2(dest)+Vector2(0.5,0.5))*scene.side
+                click.position = scene.cell_center(dest)
                 click.pressed = true
                 click.button_index = MOUSE_BUTTON_LEFT
                 scene._gui_input(click)

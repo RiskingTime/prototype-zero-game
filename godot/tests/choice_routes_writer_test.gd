@@ -46,9 +46,17 @@ func route(disclosed: bool) -> void:
     await action("FinishExchange")
     check(await wait_for_scene(CAMP), "Return to Camp")
     verify_memory(disclosed, "Camp")
-    for dest in ["Blacksmith", "Supplies", "Potions", "Campfire", "Character Profile", "Character Inventory"]:
+    for dest in ["Blacksmith", "Supplies", "Potions", "Campfire", "Character Profile"]:
         await click(current_scene.destination_button(dest))
+        if dest == "Character Profile":
+            check(not current_scene.sheet.inventory_page, "Portrait opens Profile")
+            verify_memory(disclosed, dest)
+            await click(current_scene.sheet.page.get_node("Inventory"))
+            check(current_scene.sheet.inventory_page, "Inventory opens through Profile tab")
+            verify_memory(disclosed, "Character Inventory")
         await key(KEY_ESCAPE)
+        if dest == "Character Profile":
+            check(focus() == current_scene.profile_button, "Back restores portrait focus")
         verify_memory(disclosed, dest)
     check(current_scene.destination_button("Town Square") == null and current_scene.destination_button("The Bent Wren") == null
         and not current_scene.open_destination("Town Square") and not current_scene.open_destination("The Bent Wren"),

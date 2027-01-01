@@ -17,7 +17,6 @@ on:
       - "[Rr][Ee][Ll][Ee][Aa][Ss][Ee][Ss]/**"
       - "godot/**"
       - "tools/cinematics/**"
-      - "tools/art_isolation/**"
       - ".github/workflows/godot-windows.yml"
       - ".github/scripts/*godot-test*.sh"
   workflow_dispatch:
@@ -77,143 +76,8 @@ jobs:
           fi
           bash .github/scripts/check-godot-test-runner-independent.sh
 
-      - name: Verify isolated campaign and developer profiles
-        shell: bash
-        run: bash tools/art_isolation/ci.sh
-
-  approved-media-reference:
-    # Historical verification only. Re-enabling requires a separate reviewed isolation change.
-    if: ${{ false }}
-    name: Test and export Windows and web
-    runs-on: ubuntu-24.04
-    container:
-      image: barichello/godot-ci:4.7.2
-    env:
-      GODOT_VERSION: "4.7.2"
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Verify frozen browser v0.13 against pinned main snapshot
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Reviewed main snapshot. Never trust the current tip as the reference.
-          frozen=0227a38e7a78fe2e3a103d3ca4c53742fe321d10
-          git -c safe.directory="$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$frozen"
-          # Compare committed trees, including file modes and Windows case aliases.
-          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code --name-status --no-renames "$frozen" HEAD -- \
-            ':(top,icase,literal)index.html' ':(top,icase,literal)history' ':(top,icase,literal)releases'
-
-      - name: Set up Godot and Windows export templates
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
-          cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/"
-          if [ -d /root/.config/godot ]; then cp -a /root/.config/godot "$HOME/.config/"; fi
-          godot --version
-
-      - name: Import and validate Godot project
-        shell: bash
-        run: |
-          set -euo pipefail
-          godot --headless --path godot --editor --import
-
-      - name: Verify cinematic manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! command -v python3 >/dev/null; then
-            apt-get update -qq
-            apt-get install -y --no-install-recommends python3
-          fi
-          python3 tools/cinematics/check.py
-
-      - name: Export Windows game and package ZIP
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/windows
-          EXPORT_PATH="$(pwd)/build/windows/PrototypeZero.exe"
-          godot --headless --path godot --export-release "Windows Desktop" "$EXPORT_PATH"
-          test -s build/windows/PrototypeZero.exe
-          test -s build/windows/PrototypeZero.pck
-          python3 tools/cinematics/check.py build/windows/PrototypeZero.pck
-          cp godot/README-PLAYTEST.md build/windows/README-PLAYTEST.md
-          printf 'Prototype Zero Godot Alpha 0.1\nGit commit: %s\nGodot version: %s\nEngineering build, not an official release.\n' "$GITHUB_SHA" "$GODOT_VERSION" > build/windows/BUILD.txt
-          (cd build/windows && zip -q -9 -r ../PrototypeZero-Godot-Alpha-0.1-Windows.zip .)
-          test -s build/PrototypeZero-Godot-Alpha-0.1-Windows.zip
-
-      # Engineering inspection only. A successful upload does not imply regression passed.
-      - name: Upload Windows build for inspection (regression pending)
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrototypeZero-Godot-Alpha-0.1-Windows
-          path: build/windows/
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Export the itch.io browser build
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/itch
-          godot --headless --path godot --export-release Web "$GITHUB_WORKSPACE/build/itch/index.html"
-          for file in index.html index.js index.wasm index.pck; do test -s "build/itch/$file"; done
-          python3 tools/cinematics/check.py build/itch/index.pck
-          cp build/windows/BUILD.txt build/itch/BUILD.txt
-          (cd build/itch && zip -q -9 -r ../itch.zip .)
-          du -sb build/windows build/itch build/*.zip
-          wc -c build/windows/PrototypeZero.pck build/itch/index.{html,js,wasm,pck}
-
-      - name: Check out the Stage 27 comparison base
-        if: github.ref_name == 'godot-stage-27-compact-cinematic-playback'
-        uses: actions/checkout@v4
-        with:
-          ref: 09a0771fe8534354f52c1697d207a39471d6a7e7
-          path: comparison
-          persist-credentials: false
-
-      - name: Compare matched exports without publishing the baseline
-        if: github.ref_name == 'godot-stage-27-compact-cinematic-playback'
-        shell: bash
-        run: |
-          set -euo pipefail
-          godot --headless --path comparison/godot --editor --import
-          mkdir -p comparison/build/{windows,itch}
-          godot --headless --path comparison/godot --export-release "Windows Desktop" "$PWD/comparison/build/windows/PrototypeZero.exe"
-          godot --headless --path comparison/godot --export-release Web "$PWD/comparison/build/itch/index.html"
-          cp comparison/godot/README-PLAYTEST.md comparison/build/windows/
-          sed "s/$GITHUB_SHA/09a0771fe8534354f52c1697d207a39471d6a7e7/" build/windows/BUILD.txt > comparison/build/windows/BUILD.txt
-          cp comparison/build/windows/BUILD.txt comparison/build/itch/
-          for target in windows itch; do
-            (cd comparison/build/$target && zip -q -9 -r "../$target.zip" .)
-          done
-          du -sb comparison/build/windows comparison/build/itch comparison/build/*.zip
-          wc -c comparison/build/windows/PrototypeZero.pck comparison/build/itch/index.{html,js,wasm,pck}
-          for dir in comparison/build build; do
-            for film in opening found; do
-              echo "Startup $dir $film"
-              timeout 15 godot --headless --main-pack "$PWD/$dir/itch/index.pck" --script "$PWD/tools/cinematics/measure.gd" -- "$film"
-            done
-          done
-
-      - name: Verify Godot test runner
-        shell: bash
-        run: bash .github/scripts/check-godot-test-runner.sh
-
-      - name: Verify Godot test runner independently
-        shell: bash
-        run: |
-          set -euo pipefail
-          if ! python3 -c 'import yaml' 2>/dev/null; then
-            apt-get update -qq
-            apt-get install -y --no-install-recommends python3-yaml
-            export PATH="/usr/bin:$PATH"
-          fi
-          bash .github/scripts/check-godot-test-runner-independent.sh
-
+      - name: Import ordinary source
+        run: godot --headless --path godot --editor --import
       - name: Run Godot tests
         shell: bash
         run: |
@@ -255,24 +119,10 @@ jobs:
             done
           done
 
-      - name: Upload itch.io-ready ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrototypeZero-ItchIO-${{ github.sha }}
-          path: build/itch/
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Stage isolated Windows Ford playtest
-        if: github.ref_name == 'godot-stage-35b-ford-preview' || github.ref_name == 'godot-stage-36a-ford-illustrated'
+      - name: Verify ordinary exports locally
         shell: bash
-        run: bash .github/scripts/package-private-playtest.sh
-
-      - name: Upload separate Ford developer build
-        if: github.ref_name == 'godot-stage-35b-ford-preview' || github.ref_name == 'godot-stage-36a-ford-illustrated'
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrototypeZero-Ford-Developer-${{ github.sha }}
-          path: build/ford-developer/
-          if-no-files-found: error
-          retention-days: 30
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows build/web
+          godot --headless --path godot --export-release "Windows Desktop" "$PWD/build/windows/PrototypeZero.exe"
+          godot --headless --path godot --export-release Web "$PWD/build/web/index.html"

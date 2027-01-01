@@ -47,46 +47,61 @@ static func placeholder() -> Texture2D:
 
 # The portrait for a slot, or the neutral placeholder if its file is missing.
 static func texture(ancestry: String, gender: String, slot: int) -> Texture2D:
-    var path := str(entry(ancestry, gender, slot).get("file", ""))
-    return image_at(path) if path.begins_with("res://private/portraits/") else placeholder()
+    return placeholder()
 
 static var cache := {}
-const CAST := {"Bera": "CAST-01", "Daro": "CAST-02", "Nella Wick": "P01", "Elna Fennel": "P08", "Bram Lark": "P10", "Kit Wick": "P04", "Bracken": "P12", "Grey wolf 1": "P13", "Grey wolf 2": "P14.r02", "Large wolf": "P15", "Mara": "CAST-11", "Tovan": "AP-08", "Senn Vale": "P02", "Orra Fen": "CAST-14", "Brother Alden": "CAST-15", "Vaelis Rook": "P05", "Nib Vetch": "P06", "Iven Reed": "P03", "Alden": "CAST-15", "Orra": "CAST-14"}
+const CAST := {"Bera": "CAST-01", "Daro": "CAST-02", "Nella Wick": "P01", "Elna Fennel": "P08", "Bram Lark": "P10", "Kit Wick": "P04", "Bracken": "P12", "Grey wolf 1": "P13", "Grey wolf 2": "P14.r02", "Large wolf": "P15", "Mara": "CAST-11", "Tovan": "AP-08", "Senn Vale": "P02", "Orra Fen": "CAST-14", "Brother Alden": "CAST-15", "Vaelis Rook": "P05", "Nib Vetch": "P06", "Iven Reed": "P03", "Iven": "P03", "Alden": "CAST-15", "Orra": "CAST-14"}
 # Private approved portrait identities, keyed by the authoritative combatant IDs.
-const FORD_WOLVES := {
-    "ford.grey1": ["P13","0d1301cb77ce741d6973a4949c915dbc1558777914cfb939b56bc9cff281ddcc"],
-    "ford.grey2": ["P14.r02","f8f46cfe2c70be9702cd275ec2c4d81c88948e2758c3b2b1beb35ebda8a276c5"],
-    "ford.large": ["P15","a3bd77e3504cada054cee9d701783b76ba5c1ccc03ede7ce950c81be2e945a69"]
-}
+const FORD_WOLVES := {"ford.grey1":true,"ford.grey2":true,"ford.large":true}
 static func ford_wolf(id: String) -> Texture2D:
-    if not FORD_WOLVES.has(id): return null
-    var record: Array = FORD_WOLVES[id]
-    var path := "res://private/portraits/"+str(record[0])+".bin"
-    if not cache.has(path):
-        if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=record[1]: return null
-    var image := image_at(path)
-    return image if image!=placeholder() else null
+    return null
+
+# Dialogue direction is a property of the exact packaged asset, not a
+# speaker hard-code. Right-facing source art is mirrored in GS04 only.
+# Left-facing art (Bram, Nib, wolves) and unknown/placeholder art stay unchanged.
+const DIALOGUE_SOURCE_RIGHT := ["CAST-01","CAST-02","P01","P08","P04","P12","CAST-11","AP-08","P02","CAST-14","CAST-15","P05","P03"]
+static func dialogue_flip(who: String) -> bool:
+    return str(CAST.get(who,"")) in DIALOGUE_SOURCE_RIGHT and actor(who) != placeholder()
 
 static func actor(who: String) -> Texture2D:
-    if who=="Grey wolf 2":
-        var approved := ford_wolf("ford.grey2")
-        return approved if approved!=null else placeholder()
-    if not CAST.has(who): return placeholder()
-    return image_at("res://private/portraits/"+str(CAST[who])+".bin")
+    return placeholder()
 
 static func image_at(path: String) -> Texture2D:
-    if cache.has(path): return cache[path]
-    if not FileAccess.file_exists(path): return placeholder()
-    var bytes := FileAccess.get_file_as_bytes(path)
-    if bytes.is_empty(): return placeholder()
-    var im := Image.new()
-    var err := im.load_png_from_buffer(bytes) if bytes[0]==137 else im.load_webp_from_buffer(bytes)
-    if err!=OK: return placeholder()
-    im.generate_mipmaps()
-    var tex := ImageTexture.create_from_image(im)
-    if cache.size()>=22: cache.erase(cache.keys()[0])
-    cache[path]=tex
-    return tex
+    return placeholder()
 
 static func for_record(_record: Dictionary) -> Texture2D:
     return placeholder()
+
+# Selected profile: use the deployed selected protagonist record, exact named approved
+# Camp cast and wolf portraits are exact identity-gated. Dec 30 owner
+# extends existing AP-08 only to GS02/05 and the contextual roster strips.
+# UI chrome, not identity artwork. Keep the existing generic placeholder for
+# other states; only the Ford surface receives this plain Camp-colour tile.
+static var _ford_neutral: Texture2D
+static func ford_placeholder() -> Texture2D:
+    if _ford_neutral == null:
+        var tile := Image.create(64,64,false,Image.FORMAT_RGBA8)
+        tile.fill(Color("#3d505c"))
+        tile.fill_rect(Rect2i(2,2,60,60),Color("#121c26"))
+        _ford_neutral=ImageTexture.create_from_image(tile)
+    return _ford_neutral
+
+static func ford_actor(id: String, hero: Dictionary) -> Texture2D:
+    return ford_placeholder()
+
+# The original bytes stay unchanged. The common face crop is a display-only
+# atlas; Portrait presentation retains the selected framing.
+static func approved_actor(id: String, digest: String) -> Texture2D:
+    return null
+
+static var _tovan_strip: AtlasTexture
+static func strip_actor(id: String, hero: Dictionary) -> Texture2D:
+    var art:=ford_actor(id,hero)
+    if id!="camp.tovan" or art==ford_placeholder(): return art
+    if art.get_size()!=Vector2(1254,1254): return ford_placeholder()
+    if _tovan_strip==null or _tovan_strip.atlas!=art:
+        _tovan_strip=AtlasTexture.new()
+        _tovan_strip.atlas=art
+        _tovan_strip.region=Rect2(225,0,950,950)
+        _tovan_strip.filter_clip=true
+    return _tovan_strip
