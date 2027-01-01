@@ -78,7 +78,7 @@ func finish() -> void:
 
 func frame(origin: Vector2, side: float, units: Array, illustrated := true) -> Dictionary:
 	var rows := []
-	for y in 13:
+	for y in Iso.grid_size().y:
 		rows.append("~".repeat(17))
 	return {"illustrated": illustrated, "origin": origin, "side": side, "viewport_size": Vector2(1600, 900),
 		"terrain": rows, "costs": {}, "units": units, "active_id": "", "rain": false}
@@ -136,7 +136,7 @@ func sweep(view: Control) -> void:
 								steals += int(got != ground)
 					for step in NEIGHBOURS:
 						var other: Vector2i = cell + step
-						if Iso.GRID.has_point(other):
+						if Iso.valid_cell(other):
 							covered += int(opaque(face, box, origin + Iso.center(other) * side))
 	check(opaque_points * stride * stride > 100000, "the sweep reaches opaque art: %d" % opaque_points)
 	check(misses == 0, "opaque Tovan pixels resolve to Tovan: %d misses" % misses)

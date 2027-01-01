@@ -20,6 +20,7 @@ const Conversation = preload("res://scripts/dialogue/conversation.gd")
 const Validator = preload("res://scripts/dialogue/dialogue_validator.gd")
 const Facts = preload("res://scripts/narrative/fact_store.gd")
 const GameState = preload("res://scripts/game_state.gd")
+const StateUI = preload("res://scripts/state_ui.gd")
 const Portraits = preload("res://scripts/portrait_registry.gd")
 const Ornate = preload("res://scripts/ornate.gd")
 const ITALIC_FONT = preload("res://assets/fonts/LiberationSerif-Italic.ttf")
@@ -233,25 +234,29 @@ func _silence() -> void:
     speech_id=""
 
 func _speak(entry: Dictionary) -> void:
-    var id := str(entry.get("line",""))
-    if not cue_map.has(id): return
-    var cue: Dictionary=cue_map[id]
-    var line: Dictionary=_doc.lines[id]
-    if line.speaker=="You" or cue.speaker!=line.speaker or cue.text!=line.text: return
-    var clip := AudioStreamMP3.new()
-    clip.data=FileAccess.get_file_as_bytes("res://private/voice/"+cue.sha+".bin")
-    if clip.get_length()<=0: return
-    clip.loop=false
-    speech.stream=clip
-    speech_id=id
-    speech.play()
+    return
+
+func ui_context() -> Dictionary:
+    return StateUI.dialogue_view(GameState.roster, _doc.get("cast", {}))
+
+var _navigation
+func mount_navigation(menu, location: String) -> void:
+    if is_instance_valid(_navigation): return
+    _navigation=preload("res://scripts/dialogue_navigation.gd").new()
+    add_child(_navigation)
+    _navigation.setup(menu,location)
+    get_node("Lower").offset_bottom=-_navigation.BOTTOM
+    _pace.position.y=44
 
 func _ready() -> void:
     speech.name="Speech"
     speech.process_mode=Node.PROCESS_MODE_PAUSABLE
     add_child(speech)
-    add_child(preload("res://scripts/activity_menu.gd").new())
+    var menu=preload("res://scripts/activity_menu.gd").new()
+    menu.presentation_state=StateUI.GS04
+    add_child(menu)
     _build()
+    mount_navigation(menu,"Forest Camp")
     _warm_die()
     if not _configured:
         _routed = true
@@ -369,9 +374,6 @@ func _play_step(step: Dictionary, lead := []) -> void:
 
 func _play(entries: Array, stop: Dictionary) -> void:
     _set_mode("reading")
-    var manifest := "res://private/voice/"+str(_doc.get("scene",""))+".json"
-    if cue_map.is_empty() and FileAccess.file_exists(manifest):
-        cue_map=JSON.parse_string(FileAccess.get_file_as_string(manifest))
     _queue = entries
     _stop = stop
     _skip = false
@@ -541,6 +543,15 @@ func _rebuild_menu() -> void:
             made = _choice_button(key, text, node)
         if first == null:
             first = made
+    # Explicit vertical neighbours let the keyboard traverse replies that are
+    # currently outside the clipped viewport. ScrollContainer follows focus.
+    var targets := _menu.find_children("*", "BaseButton", true, false)
+    for i in targets.size():
+        var target := targets[i] as Control
+        if i > 0:
+            target.focus_neighbor_top = target.get_path_to(targets[i - 1])
+        if i + 1 < targets.size():
+            target.focus_neighbor_bottom = target.get_path_to(targets[i + 1])
     var focus: Control = first
     if not _expanded.is_empty():
         focus = _menu.find_child("Roll", true, false)
@@ -815,6 +826,7 @@ func _fail(message: String) -> void:
 # --- Input ---------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+    if is_instance_valid(_navigation) and (event is InputEventMouseButton and _navigation.owns_pointer(event.position) or event.is_action_pressed("ui_accept") and _navigation.owns_focus()): return
     if event is InputEventMouseButton and get_node("ActivityMenu").trigger.get_global_rect().has_point(event.position): return
     if _mode == "reading" and event is InputEventKey and event.pressed and event.keycode == KEY_SPACE \
             and get_viewport().gui_get_focus_owner() != _pace:
@@ -930,7 +942,7 @@ func _stage_cast() -> void:
             art = Portraits.actor(id)
         if art == null:
             art = Portraits.placeholder()
-        var flip := not player and str(info.get("facing", "right")) == "right"
+        var flip := not player and Portraits.dialogue_flip(id)
         _add_figure(row, id, str(_doc.cast[entry.speaker].nameplate), art, flip)
         _figure_of[entry.speaker] = id
         if player:
@@ -941,7 +953,7 @@ func _stage_cast() -> void:
             row.add_child(spacer)
     var path := Catalogue.background(str(_doc.background))
     if _doc.get("scene","")=="MG01" and _doc.background=="camp_twilight":
-        _background.texture = Ornate.private_plate("res://private/dialogue/mg01.bin")
+        _background.texture = Ornate.private_plate("")
         var fire=preload("res://scripts/dialogue/hearth.gd").new()
         _background.add_child(fire)
     elif not path.is_empty() and ResourceLoader.exists(path):
@@ -1217,6 +1229,8 @@ func _build() -> void:
     _menu_scroll = ScrollContainer.new()
     _menu_scroll.name = "MenuScroll"
     _menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    # Keep the scroll affordance and reply width stable as content changes.
+    _menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
     _menu_scroll.follow_focus = true
     stack.add_child(_menu_scroll)
     _menu_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

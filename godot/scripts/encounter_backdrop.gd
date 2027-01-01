@@ -57,6 +57,9 @@ func _refresh_hud() -> void:
 # the turn-order header with a panel so it stays readable over the art. The art never takes
 # mouse input, so hover and clicks still reach the battlefield.
 func _apply_backdrop(texture_path: String) -> void:
+    if not ResourceLoader.exists(texture_path):
+        _add_header_backing()
+        return
     var environment := ($Environment as WorldEnvironment).environment
     environment.background_mode = Environment.BG_CANVAS
     environment.background_canvas_max_layer = BACKDROP_LAYER

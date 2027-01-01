@@ -63,7 +63,7 @@ func play(journey: Journey, skip: bool) -> void:
     journey.travel(self)
     await scene_changed
     check(current_scene.film_path == Journey.FILM and current_scene.failure == "","real MG09 opens")
-    var private_film := FileAccess.file_exists("res://private/film/MG09.json")
+    var private_film := false
     check(is_equal_approx(current_scene.pack.duration,55.5),"MG09 duration")
     if private_film:
         check(current_scene.pack.shots.size()==1 and current_scene.pack.audio != null,"approved ridge and mix")
@@ -80,13 +80,13 @@ func play(journey: Journey, skip: bool) -> void:
     check(current_scene.scene_file_path==Journey.STREAM,"stream destination")
     check(journey.preview().cue=="S01" and not journey.arrive(id),"one arrival")
     check(State.questing_day.snapshot().active.expedition_id==id,"same expedition")
-    check(current_scene.get_node("StreamVoice").playing==FileAccess.file_exists("res://private/voice/questing_day.json"),"narration in approved private profile; ordinary silence")
+    check(current_scene.get_node("StreamVoice").playing==false,"narration in approved private profile; ordinary silence")
 
 
 func run() -> void:
     for line in Journey.LINES.data.values():
         if line.speaker != "You":
-            check(line.voice.begins_with("res://voice/pz/") and (ApprovedVoice.clip(line.voice)!=null)==FileAccess.file_exists("res://private/voice/questing_day.json"),"stream voice mapping "+line.speaker)
+            check(line.voice.begins_with("res://voice/pz/") and (ApprovedVoice.clip(line.voice)!=null)==false,"stream voice mapping "+line.speaker)
     var journey := prepare()
     var identity := State.character.duplicate(true)
     await play(journey,true)

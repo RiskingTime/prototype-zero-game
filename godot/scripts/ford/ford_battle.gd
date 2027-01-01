@@ -19,7 +19,7 @@ var retreating := {}
 var trial: Dictionary = Config.data.trial.duplicate(true)
 
 func _init() -> void:
-    super(Vector2i(17,13))
+    super(Vector2i(int(Config.data.grid.width),int(Config.data.grid.height)))
     layout.rows = Config.data.grid.battle_map_rows
     layout.spawns = {}
 
@@ -257,8 +257,25 @@ func _check_outcome() -> void:
     crossing_clear = wolves.size() == 3 and not wolves.values().has("active")
 
 
+func valid_tile(c:Vector2i) -> bool:
+    return Rect2i(Vector2i.ZERO,layout.size).has_point(c) and Config.data.grid.rows[c.y][c.x] != " "
+
 func terrain(c: Vector2i) -> String:
-    return Config.data.grid.rows[c.y][c.x]
+    return Config.data.grid.rows[c.y][c.x] if valid_tile(c) else " "
+
+# Authoritative map defaults and explicit per-coordinate properties. Never alter navigation.
+func tile_obstructs(cell: Vector2i, property: String) -> bool:
+    if not valid_tile(cell):
+        return false
+    if property == "line_of_sight_obstruction" and Config.data.grid.has("line_of_sight_obstructing_tiles"):
+        return label_at(cell) in Config.data.grid.line_of_sight_obstructing_tiles
+    var default_value: bool = terrain(cell) == "#"
+    var overrides: Dictionary = Config.data.grid.get("tile_property_overrides", {})
+    var fields: Dictionary = overrides.get(label_at(cell), {})
+    return bool(fields.get(property, default_value))
+
+func path_obstructs(cell: Vector2i) -> bool:
+    return not valid_tile(cell) or tile_obstructs(cell, "line_of_sight_obstruction") or tile_obstructs(cell, "ranged_attack_obstruction")
 
 func _threats(who: Unit, cell: Vector2i) -> int:
     var n := 0
@@ -344,18 +361,29 @@ func _travel(routes: Dictionary, cell: Vector2i, fleeing: bool) -> bool:
         "cell":label_at(cell),"fleeing":fleeing},"exit" if fleeing and cell.y in [0,12] else "resume")
     return true
 
-func clear_line(a: Vector2i, b: Vector2i) -> bool:
+func line_trace(a: Vector2i, b: Vector2i) -> Dictionary:
+    var cells:Array[Vector2i]=[a]
+    var blockers:Array[Vector2i]=[]
+    if not valid_tile(a) or not valid_tile(b):
+        blockers.append(b if not valid_tile(b) else a)
+        return {"cells":cells,"blockers":blockers,"clear":false,"kind":"outside battlefield footprint"}
     var length := distance(a,b)
     var last := a
     for i in range(1,length+1):
         var c := Vector2i(Vector2(a).lerp(Vector2(b),float(i)/length).round())
-        if terrain(c) == "#":
-            return false
-        if c.x != last.x and c.y != last.y and terrain(Vector2i(last.x,c.y)) == "#" \
-            and terrain(Vector2i(c.x,last.y)) == "#":
-            return false
+        cells.append(c)
+        if path_obstructs(c):
+            blockers.append(c)
+            return {"cells":cells,"blockers":blockers,"clear":false,"kind":"outside battlefield footprint" if not valid_tile(c) else "opaque tile"}
+        if c.x != last.x and c.y != last.y and path_obstructs(Vector2i(last.x,c.y)) \
+            and path_obstructs(Vector2i(c.x,last.y)):
+            blockers.assign([Vector2i(last.x,c.y),Vector2i(c.x,last.y)])
+            return {"cells":cells,"blockers":blockers,"clear":false,"kind":"closed diagonal corner"}
         last = c
-    return true
+    return {"cells":cells,"blockers":blockers,"clear":true,"kind":"clear"}
+
+func clear_line(a: Vector2i, b: Vector2i) -> bool:
+    return line_trace(a,b).clear
 
 func target_reason(attacker: Unit, target: Unit, id: String) -> String:
     if not ready() or attacker != active or not can_act(target) or not units.has(target) or id != "basic":

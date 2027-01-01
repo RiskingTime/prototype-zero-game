@@ -76,14 +76,7 @@ static func label(parent: Node, text: String, font: Font, size: int, colour: Col
 
 
 static func private_plate(path: String) -> Texture2D:
-    if not FileAccess.file_exists(path):
-        return null
-    var image := Image.new()
-    if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK or image.get_size() != Vector2i(1280,800):
-        push_warning("Invalid private plate, using neutral scene")
-        return null
-    return ImageTexture.create_from_image(image)
-
+    return null
 
 # Explicit local review only. No file is captured during normal play.
 static func capture_review(screen: Control, label: String) -> void:

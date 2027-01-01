@@ -16,9 +16,11 @@ func set_context(kind: String) -> void:
         child.queue_free()
     _background.texture = null
     if kind == "hearth":
-        _background.texture = Ornate.private_plate("res://private/dialogue/mg01.bin")
+        _background.texture = Ornate.private_plate("")
+    elif kind == "camp":
+        _background.texture = Ornate.private_plate("")
     elif kind == "stream":
-        _background.texture = Ornate.private_plate("res://private/dialogue/stream.bin")
+        _background.texture = Ornate.private_plate("")
         var shader := Shader.new()
         shader.code = """
 shader_type canvas_item;
@@ -86,7 +88,7 @@ func setup(speakers: Array) -> void:
         else:
             art=Portraits.actor(actor)
         if art==null: art=Portraits.placeholder()
-        _add_figure(row,actor,speaker,art,actor in ["Alden","Tovan","Mara"])
+        _add_figure(row,actor,speaker,art,speaker != "You" and Portraits.dialogue_flip(actor))
         _figure_of[speaker]=actor
         cast[speaker]={"nameplate":speaker}
         if speaker=="You":

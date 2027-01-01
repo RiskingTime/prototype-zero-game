@@ -143,7 +143,7 @@ func record_and_camp_without_scores() -> void:
     check("No class yet" in shown and "Primary attributes" in shown, "Profile exposes unassigned class")
     var unassigned := 0
     for n in sheet.find_children("*", "Label", true, false):
-        if n.is_visible_in_tree() and n.text == "—" and n.tooltip_text in ["Melee attacks", "Ranged attacks and armor class", "Physical defense and initiative", "wizard spells", "Magic resistance and cleric spells"]:
+        if n.is_visible_in_tree() and n.text == "—    —" and str(n.get_meta("context_explanation",n.tooltip_text)) in ["Melee attacks", "Ranged attacks and armor class", "Physical defense and initiative", "wizard spells", "Magic resistance and cleric spells"]:
             unassigned += 1
     check(unassigned == 5, "All five primary attributes remain unassigned")
     current_scene.close_destination()
@@ -184,7 +184,7 @@ func skip_film(film: String) -> void:
     var picture := movie.find_child("Film", true, false) as TextureRect
     var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
     check(movie.film_path == "res://assets/cinematics/" + film and movie.failure.is_empty() and picture != null and audio != null, "Playing " + film)
-    if FileAccess.file_exists("res://private/film/" + film.get_basename() + ".json"):
+    if FileAccess.file_exists("" + film.get_basename() + ".json"):
         check(picture.texture != null and audio.stream is AudioStreamOggVorbis and audio.playing, "Approved picture and audio " + film)
     else:
         check(movie.notice.visible and movie.pack.shots.is_empty() and audio.stream == null and not audio.playing, "Neutral placeholder without media " + film)

@@ -49,6 +49,40 @@ var _enemy_timer: Timer
 var _seed_rng := RandomNumberGenerator.new()
 var _build_reference := ""
 var _hint := ""
+const Tiles = preload("res://scripts/grid_inspection.gd")
+var tile_inspector:Control
+var tile_toggle:Button
+
+func legacy_polygon(cell:Vector2i) -> PackedVector2Array:
+    var world:=cell_to_world(cell)
+    var points:=PackedVector2Array()
+    for offset in [Vector3(-0.5,0,-0.5),Vector3(0.5,0,-0.5),Vector3(0.5,0,0.5),Vector3(-0.5,0,0.5),Vector3(-0.5,0,-0.5)]:
+        points.append(get_camera().unproject_position(world+offset))
+    return points
+
+func legacy_tile_facts(cell:Vector2i) -> Dictionary:
+    var target=battle.unit_at(cell)
+    var walk:bool=layout.contains(cell)
+    var cost:="Not available (no active hero)"
+    if _hero_turn():
+        var ap:int=battle.movement_cost(battle.active,cell)
+        cost=str(ap)+" AP currently" if ap>0 else "No legal move this turn"
+    return {"Grid":"Authoritative legacy test layout","Terrain":"Walkable map cell" if walk else "Outside walkable layout",
+        "Movement":"Traversable" if walk else "Impassable","Movement cost":cost,
+        "Line-of-sight obstruction":"Not configured","Ranged attack obstruction":"Not configured",
+        "Cover classification":"Not configured","Directional cover":"Not configured","Occupancy":target.name if target else "None","Tags":"Not configured"}
+
+func legacy_ranged_preview(cell:Vector2i) -> Dictionary:
+    if not _hero_turn() or selected_action_id.is_empty(): return {}
+    var target=battle.unit_at(cell)
+    if target==null: return {}
+    var chosen:Dictionary=battle.action(battle.active,selected_action_id)
+    if chosen.is_empty() or int(chosen.get("range",0))<=1: return {}
+    var reason:String=battle.target_reason(battle.active,target,selected_action_id)
+    # Base rules specify range/AP/target, but no tile LOS/cover trace.
+    return {"cells":[battle.active.cell,cell],"blockers":[],"clear":true,
+        "reason":reason,"endpoint_only":true,"kind":"No LOS/cover rules configured"}
+
 
 var _theme: Theme
 var _round_label: Label
@@ -110,6 +144,17 @@ func _ready() -> void:
     _build_encounter_hud()
     # After the panels, so damage and Miss draw above them. The character sheet is added
     # to the HUD later and the roll dialog has its own higher layer, so both still cover it.
+    tile_inspector=Tiles.new()
+    $HUD.add_child(tile_inspector)
+    tile_inspector.setup("LEGACY-"+scene_file_path.get_file().get_basename(),func():return layout.size,legacy_polygon,screen_to_cell,legacy_tile_facts)
+    tile_toggle=Button.new()
+    tile_toggle.text="Tiles (T)"
+    tile_toggle.position=Vector2(16,152)
+    tile_toggle.focus_mode=Control.FOCUS_NONE
+    tile_toggle.z_index=5
+    tile_toggle.pressed.connect(func():tile_inspector.toggle())
+    $HUD.add_child(tile_toggle)
+    _feedback.z_index = 6
     $HUD.add_child(_feedback)
     new_battle()
 
@@ -347,6 +392,18 @@ func _unhandled_input(event: InputEvent) -> void:
     if is_instance_valid(sheet_panel):
         if event.is_action_pressed("ui_cancel"):
             close_character()
+        get_viewport().set_input_as_handled()
+        return
+    if event is InputEventKey and event.pressed and not event.echo and is_instance_valid(tile_inspector) and not is_roll_dialog_open():
+        if event.keycode==KEY_T:
+            tile_inspector.toggle()
+            get_viewport().set_input_as_handled()
+            return
+        if event.keycode==KEY_C and tile_inspector.enabled:
+            tile_inspector.copy_reference()
+            get_viewport().set_input_as_handled()
+            return
+    if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and is_instance_valid(tile_inspector) and tile_inspector.enabled:
         get_viewport().set_input_as_handled()
         return
     # The roll dialog is modal: it handles its own keys and its backdrop takes the mouse.
@@ -617,10 +674,13 @@ func _build_encounter_hud() -> void:
     bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
     bottom.offset_left = 12
     bottom.offset_right = -12
-    bottom.offset_top = -100
+    bottom.offset_top = -110
     bottom.offset_bottom = -8
+    var bottom_skin := _theme.get_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
+    bottom_skin.set_content_margin_all(4)
+    bottom.add_theme_stylebox_override("panel", bottom_skin)
     var rows := VBoxContainer.new()
-    rows.add_theme_constant_override("separation", 5)
+    rows.add_theme_constant_override("separation", 2)
     bottom.add_child(rows)
 
     var controls := HBoxContainer.new()
@@ -633,7 +693,7 @@ func _build_encounter_hud() -> void:
     _action_bar = HBoxContainer.new()
     _action_bar.name = "Actions"
     _action_bar.add_theme_constant_override("separation", 6)
-    controls.add_child(_action_bar)
+    rows.add_child(_action_bar)
     var spacer := Control.new()
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -805,6 +865,7 @@ func _refresh_preview() -> void:
         _preview_label.text = _hint
     elif on_board:
         _preview_label.text = preview_for(_hover_cell)
+        if not legacy_ranged_preview(_hover_cell).is_empty(): _preview_label.text+=" · No LOS rules"
         var ground := screen_to_cell(get_viewport().get_mouse_position())
         if ground != _hover_cell and layout.contains(ground):
             _preview_label.text += "  ·  Shift+click for tile (%d, %d)" % [ground.x, ground.y]
@@ -863,6 +924,7 @@ func open_character(who, inventory_first := false) -> void:
     sheet_panel = PanelContainer.new()
     _inspected_id = who.id
     sheet_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+    sheet_panel.z_index = 7
     $HUD.add_child(sheet_panel)
     sheet_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     var column := VBoxContainer.new()
@@ -919,6 +981,10 @@ func _recenter_visual(_pos: Vector3) -> void:
 
 func _process(_delta: float) -> void:
     _resume_camera()
+    if is_instance_valid(tile_inspector):
+        tile_inspector.set_suspended(is_roll_dialog_open() or is_instance_valid(sheet_panel) or is_presenting())
+        tile_toggle.visible=not tile_inspector.suspended
+        tile_inspector.path=legacy_ranged_preview(_hover_cell) if not tile_inspector.suspended else {}
 
 func set_playback_speed(mode: StringName) -> void:
     movement_presenter.set_speed(mode)

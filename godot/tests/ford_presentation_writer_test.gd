@@ -135,7 +135,7 @@ func _run() -> void:
     await process_frame
     var dest: Vector2i = board.costs.keys()[0]
     var click := InputEventMouseButton.new()
-    click.position = view._center(dest)
+    click.position = board.cell_center(dest)
     click.button_index = MOUSE_BUTTON_LEFT
     click.pressed = true
     root.push_input(click,true)

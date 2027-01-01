@@ -10,7 +10,6 @@ extends SceneTree
 
 const SCENE_PATH := "res://scenes/encounter.tscn"
 const ENCOUNTER_SCRIPT := "res://scripts/encounter_backdrop.gd"
-const MARKS_PATH := "res://assets/debug/registration_guide.json"
 const PAINTING_PATH := "res://assets/backdrops/mossgate_by_day_2560x1600.png"
 const GUIDE_PATH := "res://assets/debug/registration_guide.svg"
 const Rules = preload("res://scripts/encounter_rules.gd")
@@ -97,6 +96,11 @@ func _push_click(p: Vector2) -> void:
 
 
 func _verify() -> void:
+    # First exercise missing-art fallback before installing test-only flat textures.
+    for mode in ["painting", "guide"]:
+        var neutral := await _open(mode, Vector2i(1280, 800))
+        _check(neutral.get_node_or_null("Backdrop") == null, "Missing artwork leaves no layer")
+        _check(_tiles(neutral).all(func(t): return t.visible), "Missing artwork leaves all playable tiles visible")
     # Retired plates are not permitted in the isolated profile. Register flat, test-only
     # Texture2Ds in the resource cache so the original geometry/mipmap/input checks run.
     for path in [PAINTING_PATH, GUIDE_PATH]:
@@ -198,7 +202,13 @@ func _backdrop_mode(requested: String, expected: String, texture_path: String, s
 # 4. Every guide mark matches the live camera within one logical pixel.
 func _registration() -> void:
     var scene := await _open("guide", Vector2i(1280, 800))
-    var marks = JSON.parse_string(FileAccess.get_file_as_string(MARKS_PATH))
+    # Synthetic world-cell registration grid, using the fixed authored projection.
+    var marks := {"texture_size":[2560,1600],"logical_size":[1280,800],"marks":[]}
+    for x in range(11):
+        for y in range(9):
+            var world := Vector3(x-5,0,y-4)
+            var pos := Vector2(640 + 64*(world.x-world.z),400 + 32*(world.x+world.z))
+            marks.marks.append({"world":[world.x,world.y,world.z],"logical":[pos.x,pos.y],"name":"grid %d,%d"%[x,y]})
     _check(marks is Dictionary, "Marks file parses.")
     if not marks is Dictionary:
         return

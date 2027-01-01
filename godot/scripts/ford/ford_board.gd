@@ -6,13 +6,15 @@ signal disposition_ready(value: Dictionary)
 signal casualty_selected(id: String)
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
 # Staging selects a renderer. The encounter alone defines legal terrain.
-const V3 = "res://private/ford/v3.bin"
+const V3 = ""
 var deck
-var _illustrated: bool = FileAccess.file_exists(V3) or ProjectSettings.get_setting("application/config/ford_presentation", "grid") == "projected"
+var navigation_deck
+var _camera_initialized := false
+var _illustrated: bool = true
 var _plate: TextureRect
 # Optional private ENV-01 B, exact reviewed shader and plate only.
-const LIVING_SHADER := "res://private/ford/env-b.gdshader.bin"
-const LIVING_SHA := "7b8521d6df6d1f4c90aed88af223d6ec24884f32a7ed78bd7f694f4a2d54171f"
+const LIVING_SHADER := ""
+const LIVING_SHA := ""
 var _living_material: ShaderMaterial
 var _living_time := 0.0
 var _manual := false
@@ -53,6 +55,55 @@ var _scheduled := false
 var _motion_seq := -1
 var reduced_motion := false
 var _test_resolution
+const Tiles = preload("res://scripts/grid_inspection.gd")
+var tile_inspector:Control
+var tile_toggle:Button
+
+func tile_facts(cell:Vector2i) -> Dictionary:
+    if not battle.valid_tile(cell): return {}
+    var kind:String=battle.terrain(cell)
+    var u=battle.unit_at(cell)
+    var occ:String=(u.name+" ("+u.id+")") if u else "None"
+    var walk:bool=battle.layout.contains(cell)
+    var terrain_names: Dictionary = {"R":"Large rock","#":"Pine woodland","~":"Deep water","=":"Shallow water"," .":"Open ground",".":"Open ground","O":"Trail"}
+    var classification:String=terrain_names.get(kind,"Open ground (start marker)" if "PMTBWL".contains(kind) and not kind.is_empty() else "Not configured")
+    var los:bool=battle.tile_obstructs(cell,"line_of_sight_obstruction")
+    var ranged:bool=battle.tile_obstructs(cell,"ranged_attack_obstruction")
+    return {"Grid":"Authoritative ENC-001 | "+str(Battle.Config.data.grid.get("map_revision","terrain-base")),
+        "Terrain":classification,"Movement":"Traversable" if walk else "Impassable",
+        "Movement cost":str(2 if kind=="=" else 1)+" per step" if walk else "Not applicable",
+        "Line-of-sight obstruction":"Yes" if los else "No",
+        "Ranged attack obstruction":"Yes" if ranged else "No",
+        "Cover classification":"Not configured","Directional cover":"Not configured",
+        "Occupancy":occ,"Terrain tag":kind}
+
+func tile_polygon(cell:Vector2i) -> PackedVector2Array:
+    if _illustrated:
+        # Use the same projected center and half extents as authoritative picker.
+        var p:=cell_center(cell)
+        var w:=Vector2.RIGHT*Iso.STEP.x*side
+        var h:=Vector2.DOWN*Iso.STEP.y*side
+        return PackedVector2Array([p-h,p+w,p+h,p-w,p-h])
+    return Tiles.rectangle(Rect2(cell_center(cell)-Vector2.ONE*side*0.5,Vector2.ONE*side))
+
+func toggle_tiles() -> void:
+    if not is_instance_valid(tile_inspector) or _view._clean_view: return
+    if navigation_deck: navigation_deck.clear_intent()
+    tile_inspector.toggle()
+    tile_toggle.text="Tiles (T) · On" if tile_inspector.enabled else "Tiles (T)"
+
+func ranged_inspection(cell:Vector2i, action_id:String="basic") -> Dictionary:
+    if not _player() or not battle.valid_tile(cell): return {}
+    var chosen:Dictionary=battle.action(battle.active,action_id)
+    if chosen.is_empty() or int(chosen.get("range",0))<=1: return {}
+    var target=battle.unit_at(cell)
+    if not target or target==battle.active: return {}
+    var result:Dictionary=battle.line_trace(battle.active.cell,cell)
+    result["reason"]=battle.target_reason(battle.active,target,action_id)
+    result["target"]=target.id
+    result["range"]=chosen.range
+    result["distance"]=battle.distance(battle.active.cell,cell)
+    return result
 
 func _ready() -> void:
     _clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,7 +115,7 @@ func _ready() -> void:
         _plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         _plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
         _clip.add_child(_plate)
-        if FileAccess.file_exists(V3) and FileAccess.get_sha256(V3)=="a6ba65f239c725168e4813092470dda87b48955ee31f16f88dbe4d64d33091a5":
+        if FileAccess.file_exists(V3) and FileAccess.get_sha256(V3)=="":
             var plate := Image.new()
             if plate.load_png_from_buffer(FileAccess.get_file_as_bytes(V3))==OK and plate.get_size()==Vector2i(1280,800):
                 _plate.texture=ImageTexture.create_from_image(plate)
@@ -99,6 +150,7 @@ func _ready() -> void:
         deck=preload("res://scripts/ford/deck.gd").new()
         add_child(deck)
         deck.setup(self)
+        navigation_deck=deck
     if not deck:
         _grid_log_button=Button.new()
         _grid_log=RichTextLabel.new()
@@ -110,24 +162,29 @@ func _ready() -> void:
         _grid_log.add_theme_stylebox_override("normal",skin)
         add_child(_grid_log)
         _grid_log.hide()
-    # Optional developer adapter is present only in the explicitly prepared private packages.
-    var tool_path: String = "res://dev/test_resolution.gd"
-    if ResourceLoader.exists(tool_path):
-        var tool = load(tool_path).new()
-        if tool.install(self):
-            _test_resolution=tool
-            if deck:
-                deck.box(tool,Rect2(915,94,205,42))
-                tool.focus_mode=FOCUS_ALL
-            else:
-                add_child(tool)
-        else:
-            tool.free()
+        navigation_deck=preload("res://scripts/ford/deck.gd").new()
+        add_child(navigation_deck)
+        navigation_deck.setup(self,true)
+    tile_inspector=Tiles.new()
+    _clip.add_child(tile_inspector)
+    tile_inspector.setup("ENC-001 / Wolves at the Ford",func():return battle.layout.size,tile_polygon,cell_at,tile_facts,battle.valid_tile)
+    tile_toggle=Button.new()
+    tile_toggle.text="Tiles (T)"
+    tile_toggle.focus_mode=Control.FOCUS_NONE
+    tile_toggle.pressed.connect(toggle_tiles)
+    add_child(tile_toggle)
+    tile_toggle.position=Vector2(12,155)
     resized.connect(_fit)
     _fit()
 
 # Presentation clock is independent of action receipts and never mutates combat.
 func _process(delta: float) -> void:
+    if is_instance_valid(tile_inspector):
+        var muted:bool=_view._clean_view or _finished or confirm.visible or (navigation_deck and is_instance_valid(navigation_deck.inspection)) or (navigation_deck and navigation_deck._menu.cover.visible)
+        tile_inspector.set_suspended(muted)
+        tile_toggle.visible=not muted
+        if not muted and navigation_deck:
+            tile_inspector.path=ranged_inspection(navigation_deck.hovered) if navigation_deck.input_ready() else {}
     if _living_material==null: return
     var enabled := not battle.entry.is_empty() and not reduced_motion and is_visible_in_tree()
     _living_material.set_shader_parameter("intensity",0.76 if enabled else 0.0)
@@ -139,14 +196,14 @@ func _fit() -> void:
     var previous := _clip.size
     var focus := (previous*0.5-origin)/maxf(side,0.01)
     var old_zoom := side
-    side = floorf(minf((size.x-320)/17.0,(size.y-76)/13.0))
+    side = floorf(minf((size.x-320)/float(battle.layout.size.x),(size.y-320)/float(battle.layout.size.y)))
     side = maxf(side,18)
-    origin = Vector2(32,(size.y-13*side)*0.5)
+    origin = Vector2(32,(size.y-battle.layout.size.y*side)*0.5)
     _fit_side = side
     _home = origin
-    _clip.size = Vector2(origin.x+17*side+12,size.y)
-    info.position = Vector2(origin.x+17*side+24,32)
-    info.size = Vector2(size.x-info.position.x-12,size.y-120)
+    _clip.size = Vector2(origin.x+battle.layout.size.x*side+12,size.y)
+    info.position = Vector2(size.x-298,150)
+    info.size = Vector2(size.x-info.position.x-12,size.y-244)
     end.position = Vector2(info.position.x,size.y-70)
     end.size = Vector2(info.size.x,44)
     helper.position = end.position-Vector2(0,102)
@@ -154,15 +211,8 @@ func _fit() -> void:
     leave.position = end.position
     for button in [helper,aid_button,leave]:
         button.size = end.size
-    if is_instance_valid(_test_resolution) and not deck:
-        _test_resolution.position=Vector2(info.position.x,34)
-        info.position.y=78
-        _test_resolution.size=Vector2(info.size.x,36)
-    if not deck:
-        _grid_log_button.position=Vector2(info.position.x,0)
-        _grid_log_button.size=Vector2(info.size.x,32)
-        _grid_log.position=info.position
-        _grid_log.size=info.size
+    if not deck: _arrange_grid_sidebar()
+    if navigation_deck: navigation_deck.arrange()
     if _illustrated:
         _clip.size = Vector2(maxf(1,size.x-310),size.y)
         info.position = Vector2(_clip.size.x+12,44)
@@ -172,25 +222,33 @@ func _fit() -> void:
         for button in [helper,aid_button,leave]:
             button.position.x = info.position.x
             button.size.x = info.size.x
-        if is_instance_valid(_test_resolution) and not deck:
-            _test_resolution.position=Vector2(info.position.x,34)
-            info.position.y=78
-            _test_resolution.size=Vector2(info.size.x,36)
         if not deck:
-            _grid_log_button.position=Vector2(info.position.x,0)
-            _grid_log_button.size=Vector2(info.size.x,32)
-            _grid_log.position=info.position
-            _grid_log.size=info.size
+            _arrange_grid_sidebar()
+            if navigation_deck: navigation_deck.arrange()
         if deck:
             _clip.size=size
+            # The illustrated branch moves native controls; restore final deck-local positions.
             deck.arrange()
         var coverage := Iso.artwork_bounds().size
         _min_zoom = maxf(0.65,maxf(_clip.size.x/coverage.x,_clip.size.y/coverage.y))
-        side = maxf(_min_zoom,old_zoom if previous.x > 0 else 1.0)
-        origin = _clip.size*0.5-(focus if previous.x > 0 else Iso.center(Vector2i(7,7)))*side
+        side = clampf(old_zoom,_min_zoom,maxf(2.5,_min_zoom)) if _camera_initialized else _min_zoom
+        origin = _clip.size*0.5-(focus if _camera_initialized else Iso.center(Vector2i(7,7)))*side
+        _camera_initialized=true
         _limit_camera()
         return
     _present()
+
+## Neutral/illustrated-without-private-plate profiles share the same right rail.
+func _arrange_grid_sidebar() -> void:
+    if is_instance_valid(_test_resolution):
+        _test_resolution.position=Vector2(info.position.x,70)
+        _test_resolution.size=Vector2(info.size.x,36)
+    _grid_log_button.position=Vector2(info.position.x,112)
+    _grid_log_button.size=Vector2(info.size.x,32)
+    info.position.y=270
+    info.size.y=maxf(1,size.y-info.position.y-120)
+    _grid_log.position=info.position
+    _grid_log.size=info.size
 
 func _aid() -> void:
     if helper.selected < 0:
@@ -219,6 +277,18 @@ func acknowledge(reply: Dictionary) -> bool:
 func _player() -> bool:
     return battle.ready() and battle.active.team == "hero"
 
+const Trial = preload("res://scripts/ford/presentation/unavailable_motion.gd")
+const Structured = preload("res://scripts/ford/presentation/ford_structured_contact.gd")
+
+func _presentation_observed() -> Dictionary:
+    var event: Dictionary=battle.pending
+    if Structured.receipt_identity(event).is_empty(): return {}
+    var who=battle.unit(event.actor)
+    if who==null: return {}
+    var obs:=Structured.observed(event,battle.last_resolution,battle.entry,who.weapon)
+    if obs.is_empty(): obs=Trial.observed(event,battle.last_resolution,battle.entry,who.weapon)
+    return obs
+
 func _pump() -> void:
     if not is_inside_tree() or _finished:
         return
@@ -238,7 +308,7 @@ func _pump() -> void:
                 else:
                     _resolution_notes.append(Feedback.detail(record))
                     _grid_log.text="\n\n".join(_resolution_notes)
-                if _view.begin_action(battle.pending,Battle.cell_at(battle.pending.positions[battle.pending.actor]),Battle.cell_at(battle.pending.cell)):
+                if _view.begin_action(battle.pending,Battle.cell_at(battle.pending.positions[battle.pending.actor]),Battle.cell_at(battle.pending.cell),_presentation_observed()):
                     return
                 _view.show_feedback(battle.pending,Battle.cell_at(battle.pending.cell))
         if not _view._movement.is_empty() or not _view._action_motion.is_empty(): return
@@ -289,7 +359,8 @@ func _refresh() -> void:
     aid_button.visible = show_aid and helper.item_count > 0
     aid_button.text = "Stabilize   /   free" if battle.crossing_clear else "Stabilize   /   2 AP"
     aid_button.disabled = not battle.crossing_clear and (not _player() or battle.active.ap < 2)
-    info.size.y = size.y - (235 if show_aid else 120)
+    info.size.y = size.y - info.position.y - (235 if show_aid else 120)
+    if not deck: _grid_log.size=info.size
     var lines := ["WOLVES AT THE FORD","Round %d   •   %s" % [battle.round_number," / ".join(Battle.Config.data.grid.crossings)],""]
     if battle.outcome == "terminal":
         lines.append("Expedition ended")
@@ -299,8 +370,7 @@ func _refresh() -> void:
         lines.append("Crossing clear • review casualties")
     elif battle.active:
         var u := battle.active
-        lines.append("%s   •   %d AP" % [u.name,u.ap])
-        lines.append("%s   /   %d AP" % [u.weapon.name,u.weapon.ap])
+        lines.append("%d AP remaining" % u.ap)
     lines.append("")
     for u in battle.order:
         var status: String = battle.wolves.get(u.id,"active")
@@ -308,18 +378,17 @@ func _refresh() -> void:
         if status == "active" and battle.retreating.get(u.id,false):
             health += " ↗"
         lines.append("%s %s  %s  %s" % ["›" if u == battle.active else " ",MARKS[battle.units.find(u)],u.name,health])
-    lines.append("\nSelect a numbered cell to move or a wolf to attack. Select a fallen ally to request aid.")
+    lines.append("\nSelect an empty cell to move; select an enemy twice to attack. Select a fallen ally to request aid.")
     if selected != "":
         lines.append("\n"+selected)
-    if _illustrated:
-        lines.append("Wheel zoom · Middle drag pan · F centre")
     info.text = "\n".join(lines)
     _present()
-    if deck: deck.sync()
+    if navigation_deck: navigation_deck.sync()
     if is_instance_valid(_test_resolution): _test_resolution.sync()
 
 func _end_turn() -> void:
     if _player():
+        if navigation_deck: navigation_deck.clear_intent()
         selected = ""
         battle.end_turn()
         _pump()
@@ -327,9 +396,19 @@ func _end_turn() -> void:
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
         _dragging = false
+        if is_instance_valid(navigation_deck): navigation_deck.clear_intent()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and is_instance_valid(tile_inspector) and not tile_inspector.suspended:
+        if event.keycode==KEY_T:
+            toggle_tiles()
+            get_viewport().set_input_as_handled()
+            return
+        if event.keycode==KEY_C and tile_inspector.enabled:
+            tile_inspector.copy_reference()
+            get_viewport().set_input_as_handled()
+            return
     if _illustrated and event is InputEventKey and event.pressed and not _dragging:
         if event.keycode == KEY_F:
             _recenter()
@@ -353,9 +432,13 @@ func _gui_input(event: InputEvent) -> void:
         if not event.pressed:
             _present()
     if not event is InputEventMouse or not _clip.get_rect().has_point(event.position):
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and navigation_deck:
+            navigation_deck.clear_intent()
         return
     if event is InputEventMouseMotion:
-        if deck: deck.cursor=Iso.OUTSIDE
+        if navigation_deck:
+            navigation_deck.cursor=Iso.OUTSIDE
+            navigation_deck.note_pointer(event.position)
         if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
             if _illustrated:
                 if not _dragging:
@@ -370,10 +453,16 @@ func _gui_input(event: InputEvent) -> void:
         return
     match event.button_index:
         MOUSE_BUTTON_LEFT:
+            if is_instance_valid(tile_inspector) and tile_inspector.enabled:
+                accept_event()
+                return
+            if navigation_deck: navigation_deck.note_pointer(event.position)
             var cell := _pick(event.position)
             if _illustrated:
                 cell = _view.actor_at(event.position,cell)
-            if not deck or deck.accept_cell(cell): choose(cell)
+            if navigation_deck: navigation_deck.direct_cell(cell)
+            else: choose(cell)
+            accept_event()
         MOUSE_BUTTON_WHEEL_UP:
             _view.request_zoom(1.2,event.position)
         MOUSE_BUTTON_WHEEL_DOWN:
@@ -421,7 +510,8 @@ func cell_center(cell: Vector2i) -> Vector2:
 func cell_at(point: Vector2) -> Vector2i:
     if _illustrated:
         return Iso.pick((point-origin)/side)
-    return Vector2i(((point-origin)/side).floor())
+    var cell:=Vector2i(((point-origin)/side).floor())
+    return cell if battle.valid_tile(cell) else Iso.OUTSIDE
 
 
 func _recenter() -> void:
@@ -450,7 +540,7 @@ func _limit_camera() -> void:
         origin = Iso.clamp_origin(origin,_clip.size,side)
         _present()
         return
-    origin = origin.clamp(_home-Vector2(17,13)*(side-_fit_side),_home)
+    origin = origin.clamp(_home-Vector2(battle.layout.size)*(side-_fit_side),_home)
     _present()
 
 
@@ -487,6 +577,7 @@ func _present() -> void:
             "cell":u.cell,"equipment":actor.get("equipment",{}),"appearance":appearance})
     _view.present({"deck":deck!=null,"illustrated":_illustrated,"origin":origin,"side":side,"viewport_size":_clip.size,
         "terrain":Battle.Config.data.grid.rows,"costs":costs,"units":units,
+        "action_receipt":Structured.receipt_identity(battle.pending),"action_observed":_presentation_observed(),
         "active_id":battle.active.id if battle.active else "","rain":true,"living_plate":_living_material!=null,"reduced_motion":reduced_motion})
 
 
