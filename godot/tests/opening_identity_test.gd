@@ -41,7 +41,7 @@ func through_film(film: String, next: String) -> void:
     var movie = current_scene if current_scene and current_scene.scene_file_path == "res://scenes/cinematic.tscn" else null
     var picture := movie.find_child("Film", true, false) as TextureRect if movie else null
     var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer if movie else null
-    var private_media := FileAccess.file_exists("res://private/film/" + film.get_file().get_basename() + ".json")
+    var private_media := false
     verify(movie != null and movie.film_path == film and movie.failure.is_empty() and picture != null and audio != null, "Cinematic " + film)
     if movie != null:
         if private_media:

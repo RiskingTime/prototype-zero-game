@@ -38,14 +38,14 @@ func run() -> void:
             for slot in Gear.SLOTS:
                 var button = sheet.page.get_node_or_null("Slot_" + slot)
                 if slot == "clothing":
-                    check(button != null and button.disabled and button.tooltip_text.ends_with("Simple Robe"), "Simple Robe worn and locked")
+                    check(button != null and button.disabled and str(button.get_meta("context_explanation",button.tooltip_text)).contains(" · Simple Robe · Replacement required before removing"), "Simple Robe worn and locked")
                 elif slot == "armor":
                     check(button == null and not inv.equipment.created.has("armor"), "single Torso UI with no armor equipped")
                 else:
-                    check(button != null and button.disabled and button.tooltip_text.ends_with("Empty"), "empty " + slot)
+                    check(button != null and button.disabled and str(button.get_meta("context_explanation",button.tooltip_text)).contains(" · Empty · Empty slot"), "empty " + slot)
             for category in sheet.FILTERS:
                 sheet.filter_items(category)
-                check(sheet.selected == "" and not sheet.page.has_node("ApplyItem")
+                check(sheet.selected == "" and sheet.page.has_node("ApplyItem") and sheet.page.get_node("ApplyItem").disabled
                     and sheet.page.find_children("Item_*","Button",true,false).is_empty(), "empty " + category)
             camp.close_destination()
         for destination in Market.CAMP:
@@ -71,7 +71,7 @@ func run() -> void:
         root.add_child(camp)
         camp.open_destination("Character Inventory")
         var hand = camp.sheet.page.get_node("Slot_mainHand")
-        check(not hand.disabled and hand.tooltip_text.ends_with("Dagger"), "earned dagger shown in Main Hand")
+        check(not hand.disabled and str(hand.get_meta("context_explanation",hand.tooltip_text)).contains(" · Dagger · Stow equipped item"), "earned dagger shown in Main Hand")
         camp.queue_free()
         await process_frame
         inv.stow("created","mainHand")

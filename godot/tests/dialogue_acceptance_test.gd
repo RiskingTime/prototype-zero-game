@@ -173,7 +173,7 @@ func history() -> String:
 
 func portrait(id: String, flipped: bool) -> void:
     var p := node(id) as TextureRect
-    expect(p != null and p.is_visible_in_tree() and p.texture != null and p.flip_h == flipped, id + " orientation")
+    expect(p != null and p.is_visible_in_tree() and p.texture == Portraits.placeholder() and not p.flip_h, id + " neutral placeholder and no unverified orientation")
     if p and id == "Portrait_You":
         expect(p.texture == Portraits.for_record(State.character), "Exact selected player artwork")
 

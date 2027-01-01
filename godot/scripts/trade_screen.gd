@@ -12,6 +12,8 @@ const PORTRAITS := {
     "Daro":preload("res://neutral.tres"),
 }
 
+var _navigation
+var _page: VBoxContainer
 var trader: String
 var carrier := "created"
 const Payment = preload("res://scripts/physical_payment.gd")
@@ -105,6 +107,23 @@ func select_carrier(id: String) -> bool:
     return true
 
 
+func mount_navigation(menu, location: String) -> void:
+    if is_instance_valid(_navigation): return
+    _navigation=preload("res://scripts/dialogue_navigation.gd").new()
+    add_child(_navigation)
+    _navigation.setup(menu,location)
+    _navigation.mount_context_exit(back)
+    var top=Control.new()
+    top.custom_minimum_size.y=_navigation.TOP
+    _page.add_child(top)
+    _page.move_child(top,0)
+    var bottom=Control.new()
+    bottom.custom_minimum_size.y=_navigation.BOTTOM
+    _page.add_child(bottom)
+    # Reparenting a focused Control clears its viewport focus. Restore focus
+    # only after the existing exit has reached the shared navigation layer.
+    back.grab_focus()
+
 func configure(id: String, owner := "created") -> void:
     _packing = State.packing
     carrier = owner
@@ -118,6 +137,7 @@ func configure(id: String, owner := "created") -> void:
     chrome.set_content_margin_all(16)
     add_theme_stylebox_override("panel",chrome)
     var page := VBoxContainer.new()
+    _page=page
     add_child(page)
     var header := HBoxContainer.new()
     page.add_child(header)
@@ -235,12 +255,17 @@ func _populate(buying: bool) -> void:
 func _refresh() -> void:
     _owner_menu.text = _packing.display_name(carrier) + "  ▾"
     _weight.text = _packing.load_text(carrier)
-    _treasury.text = "G gold  ·  S silver  ·  C copper        Present carriers: %s    ·    Only the selected purse pays." % Payment.describe(Payment.counts(_packing.treasury()))
+    var treasury_counts := Payment.counts(_packing.treasury())
+    Art.currency_label(_treasury, "G gold  ·  S silver  ·  C copper        Present carriers: %s    ·    Only the selected purse pays." % Payment.describe(treasury_counts), ["%d G"%treasury_counts[0], "%d S"%treasury_counts[1], "%d C"%treasury_counts[2]] if Payment.valid(treasury_counts) else [], 20)
     for side in [false,true]:
         var wallet: Dictionary = State.market.traders[trader] if side else _packing.coins(carrier)
-        balances[side].text = Payment.describe(Payment.counts(wallet))
-        if Payment.valid(Payment.counts(wallet)) and wallet.silver == 0 and wallet.copper == 0:
-            balances[side].text = "%d gold" % wallet.gold
+        var counts := Payment.counts(wallet)
+        var caption := Payment.describe(counts)
+        var tokens: Array = ["%d G"%counts[0], "%d S"%counts[1], "%d C"%counts[2]] if Payment.valid(counts) else []
+        if Payment.valid(counts) and wallet.silver == 0 and wallet.copper == 0:
+            caption = "%d gold" % wallet.gold
+            tokens = [caption]
+        Art.currency_label(balances[side], caption, tokens, 20)
     _populate(false)
     _populate(true)
     _summary()

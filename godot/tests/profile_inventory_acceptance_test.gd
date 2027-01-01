@@ -162,7 +162,7 @@ func count_named(where, id: String) -> int:
 func tile(sheet, title: String) -> Dictionary:
     var page = page_of(sheet)
     for c in all_nodes(page):
-        if not (c is Control) or c is Label or not shown(c) or str(c.tooltip_text).is_empty():
+        if not (c is Control) or c is Label or not shown(c) or context_explanation(c).is_empty():
             continue
         var titled := false
         var value := ""
@@ -197,10 +197,10 @@ func row(sheet, title: String) -> Array:
 
 func explained(sheet, needles: Array):
     for c in all_nodes(page_of(sheet)):
-        if c is Control and shown(c) and not str(c.tooltip_text).is_empty():
+        if c is Control and shown(c) and not context_explanation(c).is_empty():
             var ok := true
             for needle in needles:
-                ok = ok and str(c.tooltip_text).contains(str(needle))
+                ok = ok and context_explanation(c).contains(str(needle))
             if ok:
                 return c
     return null
@@ -251,9 +251,13 @@ func slot_buttons(sheet) -> Array:
     return all_nodes(page_of(sheet), "Slot_*").filter(func(n): return shown(n) and n is BaseButton)
 
 
+func context_explanation(control: Control) -> String:
+    return str(control.get_meta("context_explanation",control.tooltip_text))
+
+
 func slot_title(b) -> String:
-    if " · " in b.tooltip_text:
-        var candidate:String=b.tooltip_text.get_slice(" · ",0)
+    if " · " in context_explanation(b):
+        var candidate:String=context_explanation(b).get_slice(" · ",0)
         if candidate in ["Helm","Amulet","Cloak","Torso","Gloves","Belt","Main Hand","Off Hand","Ring 1","Ring 2","Legwear","Boots"]:
             return candidate
     for name in LEFT + RIGHT:
@@ -276,7 +280,7 @@ func visible_reason(sheet) -> String:
     var apply = first(page_of(sheet), "ApplyItem")
     if not shown(apply) or not apply.disabled:
         return ""
-    var reason := str(apply.tooltip_text).strip_edges()
+    var reason := context_explanation(apply).strip_edges()
     return reason if not reason.is_empty() and reason in texts(page_of(sheet)) else ""
 
 
@@ -373,15 +377,16 @@ func heading_and_tabs(sheet, back_caption: String, where: String) -> void:
     var shown_texts := texts(page)
     if sheet.v3c_frame():
         check("Forest Camp" in shown_texts and sheet.inventory_page==inventory, "%s: current tab in Forest Camp" % where)
-        back_caption="Back"
+        back_caption="X"
     else:
         check(heading in shown_texts and not other in shown_texts, "%s: heading reads %s" % [where, heading])
     check(count_named(page, "Profile") == 1 and count_named(page, "Inventory") == 1, where + ": one Profile tab and one Inventory tab")
     var profile_tab = first(page, "Profile")
     var inventory_tab = first(page, "Inventory")
     if profile_tab is Button and inventory_tab is Button:
-        var looks := func(b): return [b.has_theme_stylebox_override("normal"), b.has_theme_color_override("font_color"),
-            b.disabled, b.button_pressed]
+        var looks := func(b):
+            var normal=b.get_theme_stylebox("normal")
+            return [normal.bg_color,normal.border_color,normal.border_width_left,b.get_theme_color("font_color"),b.disabled,b.button_pressed] if normal is StyleBoxFlat else [normal,b.disabled,b.button_pressed]
         check(looks.call(profile_tab) != looks.call(inventory_tab), where + ": the active tab is distinguished")
     var back_count := 0
     for n in all_nodes(sheet.get_tree().root):
@@ -494,13 +499,12 @@ func camp_pages() -> void:
     root.add_child(camp)
     await frames(5)
     for inventory in [false, true]:
-        var origin: Button = camp.destination_button("Character Inventory") if inventory else camp.profile_button
+        var origin: Button = camp.profile_button
         origin.grab_focus()
-        if inventory:
-            camp.open_destination("Character Inventory")
-        else:
-            origin.pressed.emit()
+        origin.pressed.emit()
         await frames(4)
+        if inventory:
+            await press_named(camp.sheet, "Inventory")
         var sheet = camp.sheet
         var where := "Camp " + ("Inventory" if inventory else "Profile")
         check(alive_node(sheet) and sheet.inventory_page == inventory, where + " opens on the correct page")
@@ -514,7 +518,7 @@ func camp_pages() -> void:
             await protagonist_inventory(sheet, portrait)
         var before := snapshot()
         var back = camp.back_to_camp_button()
-        check(shown(back) and back.text.strip_edges() == "Back", where + ": Back to Camp is shown")
+        check(shown(back) and back.text.strip_edges() == "X", where + ": Back to Camp is shown")
         await press(back, where + " Back to Camp")
         check(camp.open_destination_name() == "", where + ": Back returns to Camp")
         check(root.gui_get_focus_owner() == origin, where + ": focus returns to " + origin.text)
@@ -522,13 +526,12 @@ func camp_pages() -> void:
     # Keyboard Esc and controller B also return to Camp from either page.
     for joypad in [false, true]:
         for inventory in [false, true]:
-            var origin: Button = camp.destination_button("Character Inventory") if inventory else camp.profile_button
+            var origin: Button = camp.profile_button
             origin.grab_focus()
-            if inventory:
-                camp.open_destination("Character Inventory")
-            else:
-                origin.pressed.emit()
+            origin.pressed.emit()
             await frames(4)
+            if inventory:
+                await press_named(camp.sheet, "Inventory")
             var open: bool = camp.open_destination_name() != ""
             await cancel(camp, joypad, open)
             var how := "controller B" if joypad else "Esc"
@@ -565,13 +568,13 @@ func protagonist_inventory(sheet, portrait) -> void:
     slot_layout(sheet, "Camp Inventory")
     # Stage 30B (James): one equipped Simple Robe; the protagonist is still unarmed.
     check(State.inventory.equipment["created"] == {"clothing": "simpleRobe"}
-        and slot_named(sheet, "Main Hand").tooltip_text.contains("Empty"),
+        and context_explanation(slot_named(sheet, "Main Hand")).contains("Empty"),
         "Camp keeps the protagonist unarmed even when supplies are available")
     for title in ["Belt", "Cloak", "Legwear"]:
         var b = slot_named(sheet, title)
-        check(b != null and b.disabled and b.tooltip_text.contains("Empty"), "Camp: new %s slot starts empty" % title)
+        check(b != null and b.disabled and context_explanation(b).contains("Empty"), "Camp: new %s slot starts empty" % title)
     var robe = slot_named(sheet, "Torso")
-    check(robe != null and robe.tooltip_text.contains("Simple Robe") and robe.disabled,
+    check(robe != null and context_explanation(robe).contains("Simple Robe") and robe.disabled,
         "Camp: Clothing shows the Simple Robe, which cannot be removed without a replacement")
     for id in ["RotateLeft", "RotateRight"]:
         var b = first(page, id)
@@ -588,7 +591,8 @@ func protagonist_inventory(sheet, portrait) -> void:
     var before := snapshot()
     await press_named(sheet, "FilterConsumables")
     await press_named(sheet, "Item_healingPotion")
-    check("Cannot equip with current role or loadout." in joined(page_of(sheet)), "Camp: potion use is refused with a visible reason")
+    var use_action=first(page_of(sheet),"UseItem")
+    check(use_action!=null and use_action.disabled and context_explanation(use_action)=="No healing at Camp" and "No healing at Camp" in joined(page_of(sheet)), "Camp: potion use is refused with a visible reason")
     var apply = first(page_of(sheet), "ApplyItem")
     if live(apply):
         apply.pressed.emit()
@@ -680,7 +684,7 @@ func hero_statistics(board, sheet, unit, id: String) -> void:
         var found := tile(sheet, pair[0])
         check(found.get("value", "") == pair[1], "%s %s tile shows %s (%s)" % [id, pair[0], pair[1], found.get("value", "missing")])
         if pair[0] != "Initiative roll" and found.has("control"):
-            var tip: String = found.control.tooltip_text
+            var tip: String = context_explanation(found.control)
             check(matches("=\\s*\\" + pair[1] + "\\b", tip), "%s %s explains its calculation: %s" % [id, pair[0], tip])
     check(("%d/%d" % [unit.hp, unit.max_hp]) in row(sheet, "Hit points").map(func(t): return t.replace(" ", "")),
         "%s shows current and maximum HP" % id)
@@ -706,7 +710,7 @@ func focus_explanation(sheet, title: String, id: String) -> void:
         check(false, "%s %s tile for the focus explanation" % [id, title])
         return
     var control: Control = found.control
-    var tip := str(control.tooltip_text)
+    var tip := context_explanation(control)
     check(control.mouse_filter == Control.MOUSE_FILTER_STOP and not tip.is_empty(), "%s %s explains itself on hover" % [id, title])
     check(control.focus_mode != Control.FOCUS_NONE, "%s %s can take keyboard focus" % [id, title])
     control.grab_focus()
@@ -904,7 +908,7 @@ func holy_staff(board, sheet, cleric) -> void:
         await frames(4)
         var tip := Rect2()
         for l in labels(sheet):
-            if l.text.strip_edges() == str(far.tooltip_text).strip_edges() and not far.is_ancestor_of(l):
+            if l.text.strip_edges() == context_explanation(far).strip_edges() and not far.is_ancestor_of(l):
                 tip = area(l.get_parent()) if l.get_parent() is Control else area(l)
         check(tip.size != Vector2.ZERO, "Keyboard focus on %s shows its description" % far.name)
         var covered := labels(page_of(sheet)).filter(func(l): return l.text.strip_edges() in added and area(l).intersects(tip))

@@ -7,7 +7,7 @@ const Die = preload("res://scripts/dialogue/d20_view.gd")
 const ApprovedVoice = preload("res://scripts/dialogue/approved_voice.gd")
 const VOICES = preload("res://data/camp_voices.json")
 const LABELS = {"NEXT":"Continue","ASK_ORRA":"Ask Orra about covering east watch",
-    "GIVE_NOTE":"Give Orra’s note to Mara","PREVIEW":"Review the patrol",
+    "GIVE_NOTE":"Give Orra’s note to Mara","PREVIEW":"Leave for the oak",
     "ROLL":"Roll d20   ·   Intelligence   ·   DC 3"}
 var _camp
 var _voice := AudioStreamPlayer.new()
@@ -59,7 +59,7 @@ func _button(id: String, label: String, callback: Callable) -> Button:
 
 
 func offer_bridge(token: String) -> void:
-    _button("bridge_preview","Review the north road journey",func():
+    _button("bridge_preview","I’ll take the north road to Mossgate.",func():
         if _camp._bridge != State.gift or State.gift.preview().token != token:
             return
         var view := _day.begin_bridge_preview(token)
@@ -115,7 +115,7 @@ func render(view: Dictionary) -> void:
         "COVER": body.text = "The hunters need someone to cover their watch."
         "NOTE": body.text = "You owe Orra one night on watch. Mara needs to see her note."
         "C20": body.text = "Ask about the journey back."
-        "READY": body.text = "Mara and Tovan have agreed to guide you to the oak with Bracken."
+        "READY": body.text = "Mara and Tovan have agreed to guide you to the oak with Bracken.\n\nFord crossing · Rain, rising water and fading light. Departure commits this day."
         "DEPARTURE":
             _camp.hide_conversation()
             _departure(view)
@@ -144,67 +144,18 @@ func render(view: Dictionary) -> void:
 
 func _departure(view: Dictionary) -> void:
     var oak: bool = view.route == "oak"
+    if "COMMIT" not in view.actions:
+        _camp.close_destination()
+        _camp._show_notice("Depart","Departure blocked. Check roster, equipment and carrying capacity before leaving.")
+        return
     if oak and view.check_in and not _departure_spoken:
         _departure_spoken=true
         _departure_exchange(view,0)
         return
-    _camp.prepare_location(view)
-    var lines := PackedStringArray()
-    lines.append("Day %d   ·   One quest per day. Departure commits this day." % view.day)
-    lines.append("Ford crossing   ·   Rain, rising water and fading light" if oak else "North road to Mossgate   ·   Hold-ups at the crossing")
-    var food := 0
-    var carriers := PackedStringArray()
-    for id in view.party:
-        var who: Dictionary = view.roster.members[id]
-        if id == "camp.bracken":
-            continue
-        var kit := PackedStringArray()
-        for item in who.equipment.values():
-            if item != null and item != "":
-                kit.append(Gear.ITEMS.data.get(item,{}).get("name",str(item)))
-        var name: String = State.packing.display_name(id)
-        var worn := ", ".join(kit) if not kit.is_empty() else "No equipment"
-        if not who.equipment.get("mainHand"):
-            worn += "   ·   Unarmed"
-        if who.bags.get("dagger",0) > 0:
-            worn += "   ·   Dagger packed"
-        var carried := 0
-        for batch in who.provisions:
-            if batch is Dictionary and batch.get("count") is int:
-                food += batch.count
-                carried += batch.count
-        if carried>0: carriers.append("%s: %d" % [name,carried])
-    if oak and view.check_in:
-        lines.append("Check-in arranged · Alden stays at Camp. Senn gets the route on departure.")
-    elif not oak:
-        lines.append("Mara, Tovan, Bracken and Alden stay behind." if _day.alden_available else "Mara, Tovan and Bracken stay behind.")
-    lines.append("No provisions packed." if food == 0 else "Packed portions: %d" % food)
-    if not carriers.is_empty(): lines.append("Carriers · "+", ".join(carriers))
-    if oak:
-        lines.append("Temporary patrol · Hunter equipment remains read-only.")
-    if _day.snapshot().watch_due:
-        lines.append("You owe Orra one night on watch.")
-    if not view.blocked.is_empty():
-        lines.append("Departure blocked. Return to Camp to prepare.")
-    if not oak:
-        lines.append("The north road currently ends at departure.")
-    _camp._destination_body.add_theme_font_size_override("font_size",17)
-    _camp._destination_body.text = "\n".join(lines)
-    _camp._back_to_camp.text = "Keep preparing"
-    if oak and view.day==1:
-        _camp._destination_body.text += "\nControlled test fixture; ordinary provisions acquisition is not implemented."
-        if view.trial:
-            _camp._destination_body.text += "\nTrial food   ·   Mara +0.500 kg   ·   Tovan +0.750 kg   ·   10 portions"
-        _button("provisions","Remove trial provisions" if view.trial else "Pack trial provisions (test only) · 1.250 kg",_trial.bind(view.token))
-    if "COMMIT" in view.actions:
-        _button("commit","Leave for the oak" if oak else "I’ll take the north road to Mossgate.",_pick.bind(view.token,"COMMIT"))
-    _camp._back_to_camp.grab_focus()
-
-
-func _trial(token: String) -> void:
-    var view := _day.toggle_trial(token)
-    if not view.is_empty():
-        render(view)
+    # The existing route choice is the authorization; no second preparation
+    # page or confirmation. The authoritative preview still checks packing,
+    # roster, agreement and exact token before committing the day.
+    _pick(view.token,"COMMIT")
 
 
 func checkpoint() -> void:

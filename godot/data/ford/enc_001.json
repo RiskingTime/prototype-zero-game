@@ -5,7 +5,7 @@
   "status": "Internal Godot trial only. WS03 comparison values are provisional.",
   "grid": {
     "width": 17,
-    "height": 13,
+    "height": 22,
     "origin": "A1 = (0,0), right then down",
     "rows": [
       "########..###..##",
@@ -20,7 +20,16 @@
       "#..#..#.B...##.##",
       "###.#M.T..#...###",
       "##..##.P.#..#..##",
-      "###....###...####"
+      "###....###...####",
+      "  #...OOO        ",
+      "  #...OOOO       ",
+      "  #....OOO       ",
+      "  RR#...OO.      ",
+      "  RRR#..O..      ",
+      "     #..OO.      ",
+      "      ..OO.      ",
+      "       .OO       ",
+      "        OO       "
     ],
     "legend": {
       "#": "pine: blocked, opaque",
@@ -28,7 +37,9 @@
       "=": "shallow: 2",
       ".": "floor: 1",
       "O": "trail: 1, no trigger",
-      "PMTBWL": "start markers over floor: 1"
+      "PMTBWL": "start markers over floor: 1",
+      " ": "outside authored footprint, invalid",
+      "R": "large rock: impassable, independently projectile-blocking"
     },
     "battle_map_rows": [
       "........##...##..",
@@ -43,7 +54,16 @@
       ".##.##.#####..#..",
       "...#.#####.###...",
       "..##..###.##.##..",
-      "...####...###...."
+      "...####...###....",
+      "...######........",
+      "...#######.......",
+      "...#######.......",
+      ".....######......",
+      "......#####......",
+      "......#####......",
+      "......#####......",
+      ".......###.......",
+      "........##......."
     ],
     "crossings": [
       "D8",
@@ -54,7 +74,262 @@
       "from": "~",
       "to": "="
     },
-    "trail": "I2"
+    "trail": "I2",
+    "tile_property_overrides": {
+      "F9": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "C14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "D14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "E14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "F14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "G14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I14": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "C15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "D15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "E15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "F15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "G15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J15": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "C16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "D16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "E16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "F16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "G16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J16": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "C17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "D17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "E17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "F17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "G17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "K17": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "C18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "D18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "E18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "F18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "G18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "K18": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "F19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": true
+      },
+      "G19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "K19": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "G20": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H20": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I20": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J20": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "K20": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "H21": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I21": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J21": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "I22": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      },
+      "J22": {
+        "line_of_sight_obstruction": false,
+        "ranged_attack_obstruction": false
+      }
+    },
+    "map_revision": "ENC001-footprint-r01",
+    "line_of_sight_obstructing_tiles": [
+      "B7",
+      "B6",
+      "B5",
+      "B4",
+      "B3",
+      "B2",
+      "B1",
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C10",
+      "B10",
+      "B11",
+      "C11"
+    ]
   },
   "scores": "STR DEX CON INT WIS",
   "actors": [

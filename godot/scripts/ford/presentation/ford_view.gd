@@ -4,10 +4,11 @@ extends Control
 # all input. Mount behind the HUD in place of the old immediate-mode board.
 signal zoom_requested(factor: float, anchor: Vector2)
 
+const Sampler = preload("res://scripts/animation_sampler.gd")
 const Iso = preload("res://scripts/ford/presentation/ford_projection.gd")
 var _illustrated := false
 var _idle := {}
-const GRID := Vector2i(17,13)
+var GRID := Iso.grid_size()
 const TAGS := {"created":"You","camp.mara":"MA","camp.tovan":"TO","camp.bracken":"BR",
     "ford.grey1":"G1","ford.grey2":"G2","ford.large":"LW"}
 const INK := Color("101e20")
@@ -41,46 +42,22 @@ var _feedback_seq := -1
 const Feedback = preload("res://scripts/combat_feedback.gd")
 signal motion_finished(sequence: int)
 const MotionBank = preload("res://scripts/ford/presentation/ford_motion.gd")
+const Trial = preload("res://scripts/ford/presentation/unavailable_motion.gd")
+var rp10_trials_enabled := false
+# Per-entity, presentation-only calibration. Same committed AP and path.
+# Existing grey cadence is the verified source cycle. The larger wolf has
+# a slightly longer cycle, preserving its individual sheet and natural scale.
+const WOLF_GAIT := {
+    "ford.grey1":{"walk":0.80,"run":0.48},
+    "ford.grey2":{"walk":0.80,"run":0.48},
+    "ford.large":{"walk":0.88,"run":0.52}}
+const GAIT_PARTY := ["camp.mara","camp.bracken","camp.tovan"]
+const Structured = preload("res://scripts/ford/presentation/ford_structured_contact.gd")
 
 
 
 func _load_sheets() -> void:
-    const INDEX := "res://private/ford/roles.json"
-    if not FileAccess.file_exists(INDEX):
-        return
-    var roles = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
-    if not roles is Dictionary:
-        return
-    for actor in roles:
-        if not TAGS.has(actor) or actor == "created":
-            continue
-        var digest := str(roles[actor])
-        var path := "res://private/ford/"+digest+".bin"
-        if digest.length() != 64 or not digest.is_valid_hex_number() or FileAccess.get_sha256(path) != digest:
-            continue
-        var sheet := Image.new()
-        if sheet.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK or sheet.get_size() != Vector2i(512,256):
-            continue
-        var atlas := ImageTexture.create_from_image(sheet)
-        var frames := []
-        for i in 8:
-            var tile := AtlasTexture.new()
-            tile.atlas = atlas
-            tile.region = Rect2((i%4)*128,floori(i/4.0)*128,128,128)
-            tile.filter_clip = true
-            var mask := sheet.get_region(Rect2i(tile.region))
-            var contact := 108
-            for y in range(127,63,-1):
-                var found := false
-                for x in range(128):
-                    if mask.get_pixel(x,y).a>0.25:
-                        contact=y+1
-                        found=true
-                        break
-                if found: break
-            frames.append({"mask":mask,"contact":contact,"texture":tile,"scale":1.15,"sole":108})
-        _sheets[actor] = frames
-
+    _sheets.clear()
 
 func _track_idle(u: Dictionary) -> void:
     if (_illustrated and not _frame.get("deck",false)) or not _sheets.has(u.id):
@@ -95,12 +72,15 @@ func _ready() -> void:
     add_child(preload("res://scripts/activity_menu.gd").new())
     _load_sheets()
     _motion_bank = MotionBank.load_bank()
+    _motion_bank.merge(Trial.load_bank())
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     set_process(not _frame.is_empty() and not _frame.get("reduced_motion",false))
 
 func present(frame: Dictionary) -> void:
     # Clear stale figures and overlays on teardown or an incomplete frame.
+    if frame.is_empty() and (_action_motion.get("structured_key","")!="" or _action_motion.get("rp10_key","")!=""):
+        _action_motion={}
     _frame = {}
     _people = []
     set_process(false)
@@ -130,7 +110,7 @@ func present(frame: Dictionary) -> void:
     for u in _frame.units:
         if not u is Dictionary or not TAGS.has(u.get("id")) or not u.get("cell") is Vector2i:
             continue
-        if not Rect2i(Vector2i.ZERO,GRID).has_point(u.cell) or u.get("state") in ["fled","defeated"]:
+        if not Iso.valid_cell(u.cell) or u.get("state") in ["fled","defeated"]:
             continue
         if not u.get("hp") is int or not u.get("max_hp") is int or u.max_hp < 1:
             continue
@@ -143,7 +123,7 @@ func present(frame: Dictionary) -> void:
         if _fallen(a) != _fallen(b):
             return _fallen(a)
         return a.cell.y < b.cell.y)
-    set_process(not _frame.get("reduced_motion",false) or not _feedback.is_empty() or not _action_motion.is_empty())
+    set_process(not _frame.get("reduced_motion",false) or not _feedback.is_empty() or not _action_motion.is_empty() or _movement.get("actor","")=="camp.tovan")
 
 # Primary forwards its chosen zoom gesture. No camera or click conversion here.
 func request_zoom(factor: float, anchor: Vector2) -> void:
@@ -160,15 +140,22 @@ func _process(delta: float) -> void:
     for i in range(_feedback.size()-1,-1,-1):
         if _feedback[i].age>=1.55: _feedback.remove_at(i)
     if not _movement.is_empty():
-        _movement.elapsed = minf(_movement.duration,_movement.elapsed+delta)
+        _movement.elapsed = _movement.duration if _movement.actor=="camp.tovan" and _frame.get("reduced_motion",false) else minf(_movement.duration,_movement.elapsed+delta)
         queue_redraw()
         if _movement.elapsed>=_movement.duration:
             var seq: int = _movement.seq
             _directions[_movement.actor] = _movement.direction
             _movement = {}
             motion_finished.emit(seq)
+    if not _action_motion.is_empty() and _action_motion.get("structured_key","")!="":
+        _check_structured_live()
+    if not _action_motion.is_empty() and _action_motion.get("rp10_key","")!="":
+        _check_rp10_live()
     if not _action_motion.is_empty():
-        _action_motion.elapsed = minf(_action_motion.duration,_action_motion.elapsed+delta)
+        var step: float=delta
+        if _action_motion.get("structured_key","")!="" or _action_motion.get("rp10_key","")!="":
+            step=maxf(0.0,delta if is_finite(delta) else 0.0)
+        _action_motion.elapsed = minf(_action_motion.duration,_action_motion.elapsed+step)
         queue_redraw()
         if not _action_motion.feedback and _action_motion.elapsed>=_action_motion.contact:
             _action_motion.feedback=true
@@ -198,13 +185,139 @@ func begin_motion(event: Dictionary, path: Array) -> bool:
     var direction := (STEPS.find((Vector2i(path[-1])-Vector2i(path[-2])).sign())+1)%8
     # Every actor follows the committed path, including still-fallback directions.
     var duration := clampf(float(path.size()-1)*(0.17 if cost==1 else 0.11),0.12,1.5)
+    # Presentation-only clock: admitted source cadence rather than forcing a
+    # full walk into a 170ms tile transition. The same committed path and
+    # settlement signal remain authoritative; no change to distance or AP.
+    var segment_times := _gait_segment_times(actor,cost,path,duration)
+    if not segment_times.is_empty():
+        duration=0.0
+        for seconds in segment_times: duration+=seconds
     _movement={"actor":actor,"path":path.duplicate(),"seq":int(event.seq),"cost":cost,
         "duration":duration,"elapsed":0.0,"direction":direction}
+    if not segment_times.is_empty(): _movement["gait_segments"]=segment_times
     set_process(true)
     return true
 
+# One full authored walk cycle per grid edge; two grid edges per authored
+# run cycle. Fixed path-distance cadence, not a per-command animation speed.
+# Tovan exact directional sources keep the old clock only for missing segments.
+# Missing/incompatible directional sources keep the previous safe clock.
+func _gait_segment_times(actor: String,cost: int,path: Array,legacy: float) -> Array:
+    if (not actor in GAIT_PARTY and not WOLF_GAIT.has(actor)) or not _frame.get("deck",false) \
+            or not _sheets.has(actor) or not _action_motion.is_empty(): return []
+    var u: Dictionary={}
+    for person in _people:
+        if person.id==actor: u=person;break
+    if u.is_empty() or _fallen(u): return []
+    var gait := "walk" if cost==1 else "run"
+    if actor=="camp.tovan" and u.get("equipment",{})!={"mainHand":"longsword","offHand":"roundShield","armor":"leatherArmor"}:
+        return []
+    var times: Array=[]
+    var admitted := false
+    var cycle := 0.0
+    for i in range(path.size()-1):
+        var face := (STEPS.find((Vector2i(path[i+1])-Vector2i(path[i])).sign())+1)%8
+        var key := Sampler.key(actor,gait,Sampler.DIRECTIONS[face])
+        if actor=="camp.tovan" and (not MotionBank.is_tovan_locomotion(key) or not _motion_bank.has(key)):
+            times.append(legacy/float(path.size()-1))
+            continue
+        var clip: Dictionary=_motion_bank.get(key,{})
+        var seconds:=float(clip.get("duration",0.0))
+        if not is_finite(seconds) or seconds<=0.0 or Sampler.frame_count(clip)<=0: return []
+        if actor!="camp.mara" and cycle>0.0 and not is_equal_approx(seconds,cycle): return []
+        cycle=seconds
+        var presentation_cycle:float=WOLF_GAIT[actor][gait] if WOLF_GAIT.has(actor) else seconds
+        times.append(presentation_cycle if cost==1 else presentation_cycle/2.0)
+        admitted=true
+    return times if admitted else []
+
+# One common progress calculation for both actual rendered ground position
+# and facing/frame selection, including the East-only mixed path exception.
+func _movement_progress() -> Vector2:
+    var path: Array=_movement.path
+    var times: Array=_movement.get("gait_segments",[])
+    if times.is_empty():
+        var pos:=clampf(_movement.elapsed/_movement.duration,0.0,1.0)*(path.size()-1)
+        var index:=mini(floori(pos),path.size()-2)
+        return Vector2(index,pos-index)
+    var t:=float(_movement.elapsed)
+    for index in times.size():
+        var seconds:=float(times[index])
+        if t<seconds or index==times.size()-1:
+            var fraction:=clampf(t/seconds,0.0,1.0)
+            if WOLF_GAIT.has(_movement.actor) or _movement.actor=="camp.mara":
+                fraction=_canine_edge_fraction(fraction,index,times.size())
+            return Vector2(index,fraction)
+        t-=seconds
+    return Vector2(times.size()-1,1.0)
+
+# Brief easing at the first/last 15% of the committed path. Position and
+# gait phase both use this same fraction; no gameplay or receipt interpolation.
+static func _canine_edge_fraction(f:float,index:int,count:int) -> float:
+    const EDGE:=0.15
+    if index==0 and f<EDGE:
+        return f*f*(2.0*EDGE-f)/(EDGE*EDGE)
+    if index==count-1 and f>1.0-EDGE:
+        var r:=1.0-f
+        return 1.0-r*r*(2.0*EDGE-r)/(EDGE*EDGE)
+    return f
+
 # Playback consumes an already resolved strike receipt. No damage or AP writes.
-func begin_action(event: Dictionary, from: Vector2i, to: Vector2i) -> bool:
+func _cancel_structured_live() -> void:
+    if _action_motion.get("structured_key","")=="": return
+    var motion:=_action_motion
+    _action_motion={}
+    # Never emit a stale completion (or feedback) for a vanished/new receipt.
+    if _frame.get("action_receipt",{})!=Structured.receipt_identity(motion.event): return
+    if not motion.feedback: show_feedback(motion.event,motion.target_cell)
+    queue_redraw()
+    motion_finished.emit(int(motion.seq))
+
+func _check_structured_live() -> void:
+    var motion:=_action_motion
+    var identity:=Structured.receipt_identity(motion.event)
+    if identity.is_empty() or _frame.get("action_receipt",{})!=identity:
+        _action_motion={}
+        return
+    var actor_present:=false
+    var target_present:=false
+    for u in _people:
+        if u.id==motion.event.actor: actor_present=true
+        if u.id==motion.event.target: target_present=true
+    # Current same-hit lethal removal is lawful, not a missing target (N7).
+    var actual_binding:=Structured.select(_motion_bank,motion.event,motion.observed,motion.facing)
+    if not actor_present or (not target_present and not Structured.killed_by_receipt(motion.event)) \
+            or actual_binding!=motion.structured_key or _motion_bank[actual_binding].structured!=motion.descriptor \
+            or _frame.get("action_observed",{})!=motion.observed:
+        _cancel_structured_live()
+
+func _check_rp10_live() -> void:
+    var motion:=_action_motion
+    if _frame.get("action_receipt",{})!=Structured.receipt_identity(motion.event):
+        _action_motion={}
+        return
+    var actor_present:=false
+    var target_present:=false
+    for u in _people:
+        if u.id==motion.event.actor and not _fallen(u): actor_present=true
+        if u.id==motion.event.target: target_present=true
+    if not rp10_trials_enabled or _frame.get("reduced_motion",false) or not _frame.get("deck",false) or not actor_present or (not target_present and not Structured.killed_by_receipt(motion.event)) or Trial.select(_motion_bank,motion.event,motion.observed,motion.facing)!=motion.rp10_key or _frame.get("action_observed",{})!=motion.observed:
+        _action_motion={}
+        if not motion.feedback: show_feedback(motion.event,motion.target_cell)
+        motion_finished.emit(int(motion.seq))
+
+# One presentation projectile derived from the existing committed legal longbow
+# receipt. No new attack, hit or gameplay projectile simulation is introduced.
+func rp10_projectile() -> Dictionary:
+    if _action_motion.get("rp10_key","")!=Trial.MARA: return {}
+    var t:=float(_action_motion.elapsed)
+    if t<0.66 or t>=0.78: return {}
+    var start:=_center(_action_motion.source_cell)-Vector2(0,52*_side)
+    var finish:=_center(_action_motion.target_cell)-Vector2(0,23*_side)
+    var pos:=start.lerp(finish,(t-0.66)/0.12)
+    return {"point":pos,"direction":(finish-start).normalized(),"seq":_action_motion.seq}
+
+func begin_action(event: Dictionary, from: Vector2i, to: Vector2i, observed_action: Dictionary={}) -> bool:
     if not _illustrated or _frame.get("reduced_motion",false) or not _action_motion.is_empty(): return false
     var face := (STEPS.find((to-from).sign())+1)%8
     if from==to: return false
@@ -213,7 +326,23 @@ func begin_action(event: Dictionary, from: Vector2i, to: Vector2i) -> bool:
     var attack_key := "%s/bite/%s" % [event.actor,facings[face]]
     var length := 0.0
     var contact := 0.0
-    if _motion_bank.has(attack_key):
+    var structured_key:=Structured.select(_motion_bank,event,observed_action,facings[face])
+    # Admission requires a matching current committed receipt; otherwise the
+    # independent legacy path below remains unchanged.
+    if _frame.get("action_receipt",{})!=Structured.receipt_identity(event) or _frame.get("action_observed",{})!=observed_action:
+        structured_key=""
+    var trial_key: String=Trial.select(_motion_bank,event,observed_action,facings[face]) if rp10_trials_enabled and _frame.get("deck",false) and _frame.get("action_receipt",{})==Structured.receipt_identity(event) and _frame.get("action_observed",{})==observed_action else ""
+    if trial_key!="":
+        var private_clip:Dictionary=_motion_bank[trial_key]
+        length=private_clip.duration
+        contact=float(private_clip.rp10.cue)
+        actors[event.actor]={"key":trial_key,"face":face,"delay":0.0}
+    elif structured_key!="":
+        var clip: Dictionary=_motion_bank[structured_key]
+        length=clip.duration
+        contact=clip.contact # sole validated action-relative cue, in seconds
+        actors[event.actor]={"key":structured_key,"face":face,"delay":0.0}
+    elif _motion_bank.has(attack_key):
         length = _motion_bank[attack_key].duration
         contact = length*float(_motion_bank[attack_key].contact)
         actors[event.actor]={"key":attack_key,"face":face,"delay":0.0}
@@ -227,6 +356,18 @@ func begin_action(event: Dictionary, from: Vector2i, to: Vector2i) -> bool:
     if actors.is_empty(): return false
     for id in actors: _directions[id]=actors[id].face
     _action_motion={"seq":int(event.seq),"actors":actors,"elapsed":0.0,"duration":length,"contact":contact,"feedback":false,"event":event.duplicate(true),"target_cell":to}
+    if trial_key!="":
+        _action_motion.merge({"rp10_key":trial_key,"observed":observed_action.duplicate(true),"facing":facings[face],"source_cell":from})
+        _check_rp10_live()
+        if _action_motion.is_empty(): return true
+    elif structured_key!="":
+        _action_motion.merge({"structured_key":structured_key,"descriptor":_motion_bank[structured_key].structured.duplicate(true),
+            "observed":observed_action.duplicate(true),"facing":facings[face]})
+        # Check actual actor/target and current pin before even a zero-time cue.
+        # If invalid, return true: cancellation already delivered ordinary
+        # feedback and matched completion. Board must not start a second motion.
+        _check_structured_live()
+        if _action_motion.is_empty(): return true
     if contact<=0.0:
         _action_motion.feedback=true
         show_feedback(event,to)
@@ -266,52 +407,73 @@ func _draw_feedback() -> void:
 func _action_frame(u: Dictionary, idle: Dictionary) -> Dictionary:
     if idle.is_empty() or _action_motion.is_empty() or not _action_motion.actors.has(u.id): return idle
     var record: Dictionary = _action_motion.actors[u.id]
-    var clip: Dictionary = _motion_bank[record.key]
     var elapsed: float = _action_motion.elapsed-record.delay
-    if elapsed<0 or elapsed>=clip.duration: return idle
-    var frame := mini(31,floori(elapsed/float(clip.duration)*32.0))
-    if not clip.timing.is_empty():
-        for i in range(1,clip.timing.size()):
-            var a: Array = clip.timing[i-1]
-            var b: Array = clip.timing[i]
-            if elapsed<=float(b[0]):
-                frame=clampi(floori(lerpf(float(a[1]),float(b[1]),clampf(inverse_lerp(float(a[0]),float(b[0]),elapsed),0.0,1.0))),0,31)
-                break
-    var tile := AtlasTexture.new()
-    tile.atlas = clip.atlas
-    tile.region = Rect2((frame%8)*128,floori(frame/8.0)*128,128,128)
-    tile.filter_clip = true
+    var sample := Sampler.sample(_motion_bank,record.key,elapsed)
+    if sample.is_empty() or sample.finished: return idle
     var visual: Dictionary = _sheets[u.id][record.face].duplicate()
-    visual.texture = tile
-    visual.contact = clip.ground_y if clip.ground_y>0 else clip.contacts[frame]
+    visual.texture = sample.texture
+    visual.contact = sample.contact
+    if record.key.begins_with(u.id+"/rp10_"): visual.ground_pivot=sample.ground_pivot
     return visual
 
 func _visual_feet(u: Dictionary) -> Vector2:
     if _movement.is_empty() or _movement.actor!=u.id: return _center(u.cell)
     var path: Array = _movement.path
-    var t := clampf(_movement.elapsed/_movement.duration,0.0,1.0)*(path.size()-1)
-    var i := mini(floori(t),path.size()-2)
-    return _center(path[i]).lerp(_center(path[i+1]),t-i)
+    var progress:=_movement_progress()
+    var i:=int(progress.x)
+    return _center(path[i]).lerp(_center(path[i+1]),progress.y)
 
 func _moving_frame(u: Dictionary, idle: Dictionary) -> Dictionary:
     if _movement.is_empty() or _movement.actor!=u.id or idle.is_empty(): return idle
     var path: Array = _movement.path
-    var pos := clampf(_movement.elapsed/_movement.duration,0.0,1.0)*(path.size()-1)
-    var i := mini(floori(pos),path.size()-2)
+    var progress:=_movement_progress()
+    var i:=int(progress.x)
     var face := (STEPS.find((Vector2i(path[i+1])-Vector2i(path[i])).sign())+1)%8
     var base: Dictionary = _sheets[u.id][face]
     var gait: String = "walk" if _movement.cost==1 else "run"
     var key := "%s/%s/%s" % [u.id,gait,["S","SW","W","NW","N","NE","E","SE"][face]]
-    if not _motion_bank.has(key): return base
-    var clip: Dictionary = _motion_bank[key]
-    var frame := floori(fposmod(_movement.elapsed/float(clip.duration),1.0)*32.0)
-    var tile := AtlasTexture.new()
-    tile.atlas = clip.atlas
-    tile.region = Rect2((frame%8)*128,floori(frame/8.0)*128,128,128)
-    tile.filter_clip = true
+    var sample_time: float = _movement.elapsed
+    if WOLF_GAIT.has(u.id) and _movement.has("gait_segments"):
+        # One shared canonical sample clock, indexed by traversed distance.
+        # Retain phase across turns; one walk cycle/edge and one run cycle/2
+        # edges regardless of the contextual presentation duration.
+        var clip:Dictionary=_motion_bank.get(key,{})
+        if not clip.is_empty():
+            var cycle:float=clip.duration
+            sample_time=(float(i)+progress.y)*cycle/(1.0 if gait=="walk" else 2.0)
+    if u.id=="camp.mara" and _movement.has("gait_segments"):
+        var clip:Dictionary=_motion_bank.get(key,{})
+        if not clip.is_empty():
+            sample_time=(float(i)+progress.y)*float(clip.duration)/(1.0 if gait=="walk" else 2.0)
+            if progress.y>=1.0: sample_time=maxf(0.0,sample_time-0.000001)
+    if u.id=="camp.tovan":
+        # Owner-approved exact shieldless/sheathed-sword presentation only.
+        # Missing direction, nonmatching gear, combat or reduced motion uses
+        # the established direction-specific still with equipped shield.
+        if not MotionBank.is_tovan_locomotion(key) or not _motion_bank.has(key) or not _illustrated or not _frame.get("deck",false) \
+                or _frame.get("reduced_motion",false) or _fallen(u) or not _action_motion.is_empty() \
+                or u.get("equipment",{})!={"mainHand":"longsword","offHand":"roundShield","armor":"leatherArmor"}:
+            return base
+        var cycle:float=_motion_bank[key].duration
+        # Walk one cycle per edge; run one cycle per two edges. Contact A and
+        # B correspond across approved facings, including mixed-path segments.
+        sample_time=(float(i)+progress.y)*cycle/(1.0 if gait=="walk" else 2.0)
+        # Maintain one distance-derived normalized phase across every facing.
+        # A full authored walk cycle per edge means a turn occurs at the cycle
+        # seam, not a mid-cycle restart. Keep the final pre-settle sample in
+        # the previous cycle, avoiding floating-point seam overshoot.
+        if progress.y>=1.0: sample_time=maxf(0.0,sample_time-0.000001)
+    if rp10_trials_enabled and u.id=="camp.bracken" and key=="camp.bracken/walk/E" and _illustrated and _frame.get("deck",false) and not _frame.get("reduced_motion",false) and not _fallen(u) and _motion_bank.has(Trial.BRACKEN):
+        key=Trial.BRACKEN
+        sample_time=minf(progress.y*1.2,1.199999)
+    if u.id=="camp.mara" and _motion_bank.get(key,{}).has("mara_candidate") and (not _illustrated or not _frame.get("deck",false) or _frame.get("reduced_motion",false) or _fallen(u) or not _action_motion.is_empty() or u.get("equipment",{}).get("mainHand")!="longbow"):
+        return idle
+    var sample := Sampler.sample(_motion_bank,key,sample_time)
+    if sample.is_empty(): return base
     var visual := base.duplicate()
-    visual.texture = tile
-    visual.contact = clip.contacts[frame]
+    visual.texture = sample.texture
+    visual.contact = sample.contact
+    if sample.has("ground_pivot"): visual.ground_pivot=sample.ground_pivot
     return visual
 
 func _center(cell: Vector2i) -> Vector2:
@@ -323,6 +485,7 @@ func _fallen(u: Dictionary) -> bool:
     return u.hp <= 0 or u.get("state") in ["down","stable","stabilized","dead","incapacitated"]
 
 func _text(pos: Vector2, word: String, color: Color, px: int) -> void:
+    if px <= 0: return
     var font := ThemeDB.fallback_font
     var width := font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     var pen := pos+Vector2(-width*0.5,(font.get_ascent(px)-font.get_descent(px))*0.5)
@@ -338,6 +501,8 @@ func _draw() -> void:
         return
     if _illustrated:
         _draw_illustrated()
+        var projectile:=rp10_projectile()
+        if not projectile.is_empty(): draw_line(projectile.point-projectile.direction*12*_side,projectile.point,PAPER,2.0,true)
         _draw_feedback()
         return
     var phase := 0.0 if _frame.get("reduced_motion",false) else _time
@@ -347,7 +512,7 @@ func _draw() -> void:
     for y in GRID.y:
         for x in GRID.x:
             var c := Vector2i(x,y)
-            _ground(c,_frame.terrain[y][x],phase)
+            if Iso.valid_cell(c): _ground(c,_frame.terrain[y][x],phase)
     if _rain:
         _weather(rect,phase)
     if _clean_view:
@@ -513,6 +678,7 @@ func _idle_box(u: Dictionary, idle: Dictionary) -> Rect2:
     var sole := Vector2(64,idle.sole)
     if idle.texture is AtlasTexture:
         sole.y=idle.contact
+    if idle.has("ground_pivot"): sole=idle.ground_pivot
     return Rect2((_center(u.cell)-sole*(pixels/128.0)).round(),Vector2.ONE*pixels)
 
 
@@ -540,6 +706,7 @@ func _draw_illustrated() -> void:
         var colors := {"#":PINE,"~":DEEP,"=":SHALLOW}
         for row in GRID.y:
             for col in GRID.x:
+                if not Iso.valid_cell(Vector2i(col,row)): continue
                 var tile := _diamond(Vector2i(col,row))
                 draw_colored_polygon(tile,colors.get(_frame.terrain[row][col],GROUND))
                 draw_polyline(tile,INK,1.0)

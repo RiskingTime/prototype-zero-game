@@ -1,4 +1,6 @@
 extends CanvasLayer
+# Only Phase 1 hosts opt in. Cinematic and tactical hosts retain existing policy.
+var presentation_state: String=""
 var external_trigger=false
 var trigger=Button.new()
 var resume=Button.new()
@@ -6,6 +8,10 @@ var cover=ColorRect.new()
 var cinematic=false
 var prior
 var active=false
+var inspection_suspended=false
+# Only a read-only dialogue Profile owns this nested presentation context.
+var inspection_pause_owned=false
+var dialogue_focus: Control
 func _ready():
     layer=68
     name="ActivityMenu"
@@ -38,8 +44,13 @@ func _ready():
     resume.position=Vector2(510,400)
     resume.size=Vector2(260,54)
     resume.pressed.connect(close)
+    get_viewport().gui_focus_changed.connect(_remember_dialogue_focus)
     if get_parent().has_method("dialogue_settings"): get_parent().dialogue_settings(cover)
+func _remember_dialogue_focus(control: Control) -> void:
+    if presentation_state=="GS-04" and not active and not inspection_suspended and control!=trigger and control!=null:
+        dialogue_focus=control
 func _eligible() -> bool:
+    if inspection_suspended: return false
     var node=get_parent()
     while node!=null:
         if node.process_mode==Node.PROCESS_MODE_DISABLED: return false
@@ -57,9 +68,10 @@ func _input(event):
         get_viewport().set_input_as_handled()
         open()
 func open():
-    if not _eligible() or active or get_tree().paused or cinematic and not get_parent().paused: return
+    if not _eligible() or active or (get_tree().paused and not inspection_pause_owned) or cinematic and not get_parent().paused: return
     active=true
     prior=get_viewport().gui_get_focus_owner()
+    if presentation_state=="GS-04" and prior==trigger and is_instance_valid(dialogue_focus): prior=dialogue_focus
     trigger.hide()
     cover.show()
     get_tree().paused=true
@@ -68,10 +80,12 @@ func close():
     if not active: return
     cover.hide()
     active=false
-    get_tree().paused=false
+    if not inspection_pause_owned: get_tree().paused=false
     trigger.visible=not cinematic and not external_trigger
     if cinematic and get_parent().paused:
         get_parent().pause_button.grab_focus()
+    # Resume the exact prior focus, including a disabled but focusable control.
+    # This is restoration, not an action or a new destination selection.
     elif is_instance_valid(prior) and prior.is_visible_in_tree(): prior.grab_focus()
 func _exit_tree():
-    if active: get_tree().paused=false
+    if active and not inspection_pause_owned: get_tree().paused=false

@@ -2,6 +2,7 @@ extends VBoxContainer
 
 # Native widgets share a 1280 x 800 design grid, scaled uniformly inside the
 # available viewport. The page is rebuilt independently of the header and Back.
+const Chrome = preload("res://scripts/state_ui.gd")
 const Art = preload("res://scripts/menu_art.gd")
 const MenuTheme = preload("res://scripts/menu_theme.gd")
 const Serif = preload("res://assets/fonts/LiberationSerif-Regular.ttf")
@@ -19,6 +20,7 @@ var hint: Label
 var _tip: PanelContainer
 var _tip_text: Label
 var _owner: Control
+var context_tip: Chrome.ContextTooltip
 
 func _box(fill: Color, border: Color, radius := 4) -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
@@ -31,6 +33,11 @@ func _box(fill: Color, border: Color, radius := 4) -> StyleBoxFlat:
     return style
 
 func v3c_frame() -> bool:
+    return false
+
+# The camp and conversation character sheets use the location header.
+# Tactical inspections and legacy sheets retain their existing context chrome.
+func uses_location_header() -> bool:
     return false
 
 func _build_frame() -> void:
@@ -57,12 +64,18 @@ func _build_frame() -> void:
     surround.add_child(stage)
     surround.resized.connect(_fit)
     if v3c_frame():
-        var plate=preload("res://scripts/ornate.gd").private_plate("res://private/creator/forest.bin") if not get("ford_inspection") else null
+        var plate=preload("res://scripts/ornate.gd").private_plate("") if not get("ford_inspection") else null
         if plate != null:
             var backdrop=_picture("SheetForest",plate,0,0,1280,800,false,stage)
             backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-        _panel(28,16,1224,680,Color("#0c141f"),Color("#a38b63"))
-        _panel(32,20,1216,40,Color("#131f2c"),EDGE)
+        var outer := _panel(20,14,1241,672,Chrome.SHELL,Chrome.GOLD)
+        outer.name="SharedSheetShell"
+        var rail := _panel(26,20,1229,41,Color("#111b25ed"),Chrome.EDGE)
+        rail.name="SharedSheetHeader"
+        if uses_location_header():
+            rail.position=Vector2.ZERO
+            rail.size=Vector2(1280,42)
+            rail.add_theme_stylebox_override("panel",Chrome.chrome_box(Color("#10161dec"),Chrome.EDGE,0))
     else:
         _panel(0,0,1280,800,Color("#0e1d20"),Color("#97794c"))
         _panel(28,76,1224,2,EDGE,EDGE)
@@ -70,7 +83,13 @@ func _build_frame() -> void:
     page.size = GRID
     stage.add_child(page)
     page.mouse_filter = MOUSE_FILTER_IGNORE
-    hint = _label("",486 if v3c_frame() else 28,770,565 if v3c_frame() else 1030,24,13,MUTED,false,stage)
+    hint = _label("",770 if v3c_frame() else 28,746 if v3c_frame() else 770,286 if v3c_frame() else 1030,42 if v3c_frame() else 24,12 if v3c_frame() else 13,MUTED,false,stage)
+    if v3c_frame():
+        hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        context_tip=Chrome.ContextTooltip.new()
+        stage.add_child(context_tip)
+        context_tip.protected_controls.append(stage.get_node("SharedSheetHeader"))
+        return
     _tip = PanelContainer.new()
     _tip.z_index = 10
     _tip.mouse_filter = MOUSE_FILTER_IGNORE
@@ -94,9 +113,16 @@ func _fit() -> void:
 func attach_back(back: Button) -> void:
     back.reparent(stage,false)
     back.custom_minimum_size = Vector2.ZERO
-    back.position = Vector2(42,25) if v3c_frame() else Vector2(1074,17)
-    back.size = Vector2(82,28) if v3c_frame() else Vector2(178,44)
-    if v3c_frame(): back.text="Back"
+    if v3c_frame():
+        back.text="Back"
+        Chrome.chrome_button(back)
+        context_tip.bind_target(back,func(): return ["Back","Return to exact caller",""])
+    back.position = Vector2(34,25) if v3c_frame() else Vector2(1074,17)
+    back.size = Vector2(84,30) if v3c_frame() else Vector2(178,44)
+    if uses_location_header():
+        # Keep navigation in its own row below the standard location status bar.
+        back.position=Vector2(34,44)
+        back.size=Vector2(84,24)
 
 func _place(control: Control, x: float, y: float, w: float, h: float, parent = null) -> void:
     (page if parent == null else parent).add_child(control)
@@ -105,6 +131,9 @@ func _place(control: Control, x: float, y: float, w: float, h: float, parent = n
 
 func _panel(x,y,w,h,fill := PANEL,edge := EDGE) -> Panel:
     var panel := Panel.new()
+    if v3c_frame():
+        if fill==PANEL: fill=Chrome.PANEL
+        if edge==EDGE: edge=Chrome.EDGE
     panel.add_theme_stylebox_override("panel",_box(fill,edge))
     panel.mouse_filter = MOUSE_FILTER_IGNORE
     _place(panel,x,y,w,h,stage if page == null else page)
@@ -116,6 +145,10 @@ func _label(caption: String,x,y,w,h,points := 15,ink := WHITE,serif := false,par
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     label.clip_text = true
     label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    if v3c_frame():
+        if ink==WHITE: ink=Chrome.INK
+        elif ink==MUTED: ink=Chrome.SECONDARY
+        elif ink==GOLD: ink=Chrome.HEADING
     label.add_theme_color_override("font_color",ink)
     label.add_theme_font_size_override("font_size",points)
     if serif:
@@ -132,6 +165,7 @@ func _button(id: String,caption: String,x,y,w,h,callback: Callable,active := fal
     if active:
         b.add_theme_stylebox_override("normal",_box(ACTIVE,GOLD))
         b.add_theme_color_override("font_color",GOLD)
+    if v3c_frame(): Chrome.chrome_button(b,active)
     b.pressed.connect(callback)
     _place(b,x,y,w,h)
     return b
@@ -155,9 +189,10 @@ func _explain(control: Control, explanation: String) -> void:
     control.focus_mode = FOCUS_ALL
     control.tooltip_text = explanation
     # Keyboard and pad users get the same calculation as a mouse hover.
-    control.focus_entered.connect(_show_tip.bind(control,explanation))
-    control.focus_exited.connect(_hide_tip.bind(control))
-    control.mouse_entered.connect(_hide_tip.bind(null))
+    if not v3c_frame():
+        control.focus_entered.connect(_show_tip.bind(control,explanation))
+        control.focus_exited.connect(_hide_tip.bind(control))
+        control.mouse_entered.connect(_hide_tip.bind(null))
     if not control is BaseButton:
         control.draw.connect(_focus_ring.bind(control))
         control.focus_exited.connect(control.queue_redraw)
@@ -168,6 +203,10 @@ func _focus_ring(control: Control) -> void:
         control.draw_rect(Rect2(Vector2.ZERO,control.size),GOLD,false,1.5)
 
 func _hide_tip(control) -> void:
+    if is_instance_valid(context_tip):
+        if control==null: context_tip.cancel()
+        else: context_tip.cancel_for(control)
+        return
     if _owner == control or control == null:
         _owner = null
         _tip.hide()
@@ -195,3 +234,13 @@ func _position_tip() -> void:
     var bag := _owner.find_parent("Items") as ScrollContainer
     var right := GRID.x if bag == null else bag.position.x + bag.size.x
     _tip.position = Vector2(clampf(at.x,8,right - _tip.size.x - 8),maxf(8,y))
+
+
+func _bind_context_tree(node: Node) -> void:
+    if not is_instance_valid(context_tip): return
+    if node is Control and not node.tooltip_text.is_empty():
+        var caption: String = str(node.text) if node is Button or node is Label else str(node.name)
+        if caption.is_empty(): caption=str(node.tooltip_text).get_slice(" · ",0)
+        if node is Label: node.mouse_filter=Control.MOUSE_FILTER_STOP
+        context_tip.bind_native(node,caption)
+    for child in node.get_children(): _bind_context_tree(child)

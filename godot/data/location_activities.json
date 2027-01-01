@@ -1,0 +1,427 @@
+{
+  "schema_version": 1,
+  "definitions": {
+    "location.patrol.loop.v1": {
+      "id": "location.patrol.loop.v1",
+      "classification": "waypoint_loop",
+      "phases": [
+        "dwell",
+        "walk"
+      ],
+      "transitions": {
+        "dwell": "walk",
+        "walk": "dwell"
+      },
+      "loop": true,
+      "required_roles": [
+        "locomotion"
+      ],
+      "occupancy": "swept_footprint",
+      "fallback": "idle"
+    },
+    "location.stationary.sniff.v1": {
+      "id": "location.stationary.sniff.v1",
+      "classification": "stationary_one_shot",
+      "phases": [
+        "animation"
+      ],
+      "loop": false,
+      "required_roles": [
+        "stationary"
+      ],
+      "occupancy": "stationary_footprint",
+      "fallback": "idle"
+    },
+    "location.stationary.sit.v1": {
+      "id": "location.stationary.sit.v1",
+      "classification": "stationary_cycle",
+      "phases": [
+        "entry_hold",
+        "exit"
+      ],
+      "fallback": "idle"
+    },
+    "location.stationary.rest.v1": {
+      "id": "location.stationary.rest.v1",
+      "classification": "stationary_cycle",
+      "phases": [
+        "entry_hold",
+        "exit"
+      ],
+      "fallback": "idle"
+    }
+  },
+  "assignments": {
+    "forest-camp.bracken.patrol": {
+      "id": "forest-camp.bracken.patrol",
+      "entity_id": "camp.bracken",
+      "location_id": "forest-camp",
+      "activity_id": "location.patrol.loop.v1",
+      "bounds": [
+        592,
+        574,
+        275,
+        87
+      ],
+      "radius": 16,
+      "speed": 53,
+      "waypoints": [
+        {
+          "at": [
+            626,
+            623
+          ],
+          "wait": 1.25
+        },
+        {
+          "at": [
+            726,
+            618
+          ],
+          "wait": 0
+        },
+        {
+          "at": [
+            826,
+            608
+          ],
+          "wait": 1.75
+        },
+        {
+          "at": [
+            726,
+            618
+          ],
+          "wait": 0
+        }
+      ],
+      "directions": [
+        "E",
+        "W"
+      ],
+      "bindings": {
+        "locomotion": "Bracken/camp_walk",
+        "standing_idle": "Bracken/camp_idle"
+      },
+      "eligibility": {
+        "present": true,
+        "motion_mode": 2,
+        "requires_plate": true
+      },
+      "stationary": {
+        "activity_id": "location.stationary.sniff.v1",
+        "binding": "Bracken/camp_sniff",
+        "every_n_visits": 2,
+        "post_wait": 0.45,
+        "stops": [
+          {
+            "waypoint": 2,
+            "direction": "E"
+          },
+          {
+            "waypoint": 0,
+            "direction": "W"
+          }
+        ]
+      },
+      "cycle": {
+        "activity_id": "location.stationary.sit.v1",
+        "waypoint": 2,
+        "direction": "E",
+        "every_n_visits": 2,
+        "visit_offset": 1,
+        "bindings": {
+          "entry_hold": "Bracken/camp_sit",
+          "exit": "Bracken/camp_stand"
+        },
+        "post_wait": 0.45,
+        "seated_hold_seconds": 3.0
+      },
+      "rest_cycle": {
+        "activity_id": "location.stationary.rest.v1",
+        "waypoint": 1,
+        "direction": "E",
+        "every_n_visits": 2,
+        "visit_offset": 1,
+        "bindings": {
+          "entry_hold": "Bracken/camp_lie",
+          "exit": "Bracken/camp_rise"
+        },
+        "post_wait": 0.45,
+        "resting_hold_seconds": 4.0,
+        "pre_wait": 0.45
+      }
+    }
+  },
+  "preview_cycles": {
+    "Bracken/rest": {
+      "directions": [
+        "E",
+        "W"
+      ],
+      "held_directions": [
+        "W"
+      ],
+      "phases": [
+        {
+          "label": "Walk in",
+          "binding": "Bracken/camp_walk",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing idle",
+          "kind": "dwell",
+          "binding": "Bracken/camp_idle",
+          "setting": "rest_cycle.pre_wait"
+        },
+        {
+          "label": "Lie down",
+          "binding": "Bracken/camp_lie",
+          "kind": "entry"
+        },
+        {
+          "label": "Resting hold",
+          "binding": "Bracken/camp_rest",
+          "kind": "hold",
+          "setting": "rest_cycle.resting_hold_seconds"
+        },
+        {
+          "label": "Rise",
+          "binding": "Bracken/camp_rise",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing idle",
+          "kind": "dwell",
+          "binding": "Bracken/camp_idle",
+          "setting": "rest_cycle.post_wait"
+        },
+        {
+          "label": "Walk out",
+          "binding": "Bracken/camp_walk",
+          "kind": "clip"
+        }
+      ],
+      "label": "Complete resting cycle",
+      "assignment_id": "forest-camp.bracken.patrol"
+    },
+    "Bracken/activities": {
+      "label": "Complete activity sequence",
+      "directions": [
+        "E",
+        "W"
+      ],
+      "held_directions": [
+        "W"
+      ],
+      "assignment_id": "forest-camp.bracken.patrol",
+      "phases": [
+        {
+          "label": "Walk in",
+          "binding": "Bracken/camp_walk",
+          "kind": "clip"
+        },
+        {
+          "label": "Sniff",
+          "binding": "Bracken/camp_sniff",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Sit",
+          "binding": "Bracken/camp_sit",
+          "kind": "entry"
+        },
+        {
+          "label": "Seated hold",
+          "binding": "Bracken/camp_seated",
+          "kind": "hold",
+          "setting": "cycle.seated_hold_seconds"
+        },
+        {
+          "label": "Rise",
+          "binding": "Bracken/camp_stand",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing pause",
+          "binding": "Bracken/camp_idle",
+          "kind": "dwell",
+          "setting": "cycle.post_wait"
+        },
+        {
+          "label": "Alert (controlled preview)",
+          "binding": "Bracken/camp_alert",
+          "kind": "clip"
+        },
+        {
+          "label": "Return to idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Walk out",
+          "binding": "Bracken/camp_walk",
+          "kind": "clip"
+        }
+      ]
+    },
+    "Bracken/animated_seated": {
+      "label": "Animated seated cycle (diagnostic)",
+      "directions": [
+        "E",
+        "W"
+      ],
+      "held_directions": [
+        "E",
+        "W"
+      ],
+      "phases": [
+        {
+          "label": "Standing idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Enter",
+          "binding": "Bracken/camp_sit",
+          "kind": "entry"
+        },
+        {
+          "label": "Animated hold",
+          "binding": "Bracken/camp_seated_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Rise",
+          "binding": "Bracken/camp_stand",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        }
+      ]
+    },
+    "Bracken/animated_lying": {
+      "label": "Animated lying cycle (diagnostic)",
+      "directions": [
+        "E"
+      ],
+      "held_directions": [
+        "E",
+        "W"
+      ],
+      "phases": [
+        {
+          "label": "Standing idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Enter",
+          "binding": "Bracken/camp_lie",
+          "kind": "entry"
+        },
+        {
+          "label": "Animated hold",
+          "binding": "Bracken/camp_lying_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Rise",
+          "binding": "Bracken/camp_rise",
+          "kind": "clip"
+        },
+        {
+          "label": "Standing idle",
+          "binding": "Bracken/camp_idle",
+          "kind": "clip"
+        }
+      ]
+    },
+    "Bera/preparation": {
+      "label": "Preparation sequence (diagnostic)",
+      "directions": [
+        "E",
+        "W"
+      ],
+      "held_directions": [
+        "E",
+        "W"
+      ],
+      "phases": [
+        {
+          "label": "Idle",
+          "binding": "Bera/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Preparation",
+          "binding": "Bera/camp_prep",
+          "kind": "clip"
+        },
+        {
+          "label": "Return to idle",
+          "binding": "Bera/camp_idle",
+          "kind": "clip"
+        }
+      ]
+    },
+    "Bera/inspection": {
+      "label": "Inspection sequence (diagnostic)",
+      "directions": [
+        "E",
+        "W"
+      ],
+      "held_directions": [
+        "E",
+        "W"
+      ],
+      "phases": [
+        {
+          "label": "Idle",
+          "binding": "Bera/camp_idle",
+          "kind": "clip"
+        },
+        {
+          "label": "Inspect",
+          "binding": "Bera/camp_inspect",
+          "kind": "clip"
+        },
+        {
+          "label": "Return to idle",
+          "binding": "Bera/camp_idle",
+          "kind": "clip"
+        }
+      ]
+    }
+  },
+  "preview_actions": {
+    "Bracken/camp_sniff": "Ground sniff",
+    "Bracken/camp_sit": "Stand to sit",
+    "Bracken/camp_seated": "Seated idle",
+    "Bracken/camp_stand": "Sit to stand",
+    "Bracken/camp_lie": "Stand to lie",
+    "Bracken/camp_rest": "Resting idle",
+    "Bracken/camp_rise": "Lie to stand",
+    "Bracken/camp_idle": "Standing idle",
+    "Bracken/camp_alert": "Alert reaction",
+    "Bracken/camp_seated_idle": "Animated seated idle",
+    "Bracken/camp_lying_idle": "Animated lying idle",
+    "Bera/camp_idle": "Standing idle",
+    "Bera/camp_prep": "Occupational preparation",
+    "Bera/camp_inspect": "Work-area inspection",
+    "Bera/camp_walk": "Walking study",
+    "Bracken/camp_stretch": "Standing stretch",
+    "Bracken/camp_shake": "Full-body shake",
+    "Bracken/camp_air_scent": "Air scent",
+    "Iven/camp_idle": "Standing idle",
+    "Daro/camp_idle": "Standing idle"
+  }
+}

@@ -83,7 +83,7 @@ func ac1_opening_screen() -> bool:
     var opening = current_scene
     var title: Label = opening.find_child("Title", true, false)
     var background: TextureRect = opening.find_child("Background", true, false)
-    var illustrated := FileAccess.file_exists("res://private/opening/gate.bin")
+    var illustrated := FileAccess.file_exists("")
     check(title != null and title.text == "AVERETH" and title.visible != illustrated,
         "One Avereth title, embedded or neutral")
     check(background != null and (background.texture != null) == illustrated,
@@ -147,7 +147,7 @@ func ac2_every_identity() -> void:
                 check(c.draft()["hair_slot"] == slot and button.button_pressed
                     and c.hair_label().text == Portraits.label(ancestry, gender, slot)
                     and not c.hair_label().text.is_empty(), "Hairstyle %s is chosen and named" % file)
-    check(seen.size() == (120 if FileAccess.file_exists("res://private/creator/forest.bin") else 0), "Approved media or neutral placeholders (%d distinct portraits)" % seen.size())
+    check(seen.size() == (120 if FileAccess.file_exists("") else 0), "Approved media or neutral placeholders (%d distinct portraits)" % seen.size())
     # Changing ancestry keeps the hairstyle slot.
     await click(c.hair_button(4))
     await click(c.option_button("ancestry", "Gnome"))
@@ -220,19 +220,17 @@ func ac4_record_and_camp() -> void:
     check(GameState.draft.is_empty(), "The draft is used up")
     var camp = current_scene
     var shown := visible_text(camp)
-    check("You" in shown and not record.has("class") and not "Scores" in shown, "Camp uses the approved neutral identity label and no invented scores")
-    camp.open_destination("Character Inventory")
-    await process_frame
-    camp.sheet.switch_page()
-    await process_frame
+    check(camp.profile_button.is_visible_in_tree() and camp.profile_button.accessibility_name == "Unknown" and camp.profile_button.text.is_empty() and not record.has("class") and not "Scores" in shown, "Camp uses the approved neutral identity label and no invented scores")
+    await click(camp.profile_button)
+    check(not camp.sheet.inventory_page, "Portrait opens Profile")
     shown = visible_text(camp)
     var unassigned := 0
     for n in camp.sheet.find_children("*", "Label", true, false):
-        if n.is_visible_in_tree() and n.text == "—" and n.tooltip_text in ["Melee attacks", "Ranged attacks and armor class", "Physical defense and initiative", "wizard spells", "Magic resistance and cleric spells"]:
+        if n.is_visible_in_tree() and n.text == "—    —" and str(n.get_meta("context_explanation",n.tooltip_text)) in ["Melee attacks", "Ranged attacks and armor class", "Physical defense and initiative", "wizard spells", "Magic resistance and cleric spells"]:
             unassigned += 1
     check("No class yet" in shown and unassigned == 5 and not "Traveller" in shown, "Character profile shows no class or assigned scores")
-    camp.sheet.switch_page()
-    await process_frame
+    await click(camp.sheet.page.get_node("Inventory"))
+    check(camp.sheet.inventory_page, "Inventory opens from Profile tab")
     # Stage 30B (James): the protagonist starts wearing exactly one Simple Robe; nothing else.
     check(GameState.inventory.bags.is_empty() and GameState.inventory.equipment["created"] == {"clothing": "simpleRobe"}
         and GameState.market.gold == 0, "First Camp starts with only the Simple Robe after character creation")
@@ -243,7 +241,8 @@ func ac4_record_and_camp() -> void:
     check(GameState.inventory.equipment["created"].get("boots") == "swiftBoots"
         and GameState.inventory.bags.get("swiftBoots", 0) == bags_before - 1,
         "The classless protagonist can equip gear any class may use")
-    camp.close_destination()
+    await click(camp.back_to_camp_button())
+    check(camp.open_destination_name() == "" and focus() == camp.profile_button, "Back returns to Camp portrait")
     completed += 1
 
 
@@ -253,7 +252,10 @@ func ac5_destinations_battles_and_fresh_game() -> void:
     var camp = current_scene
     var before: Dictionary = GameState.character.duplicate(true)
     check(camp.destination_names() == DESTINATIONS + ["Weapons", "Equipment"], "Current Camp destinations and merchant categories")
+    check(not camp.destination_button("Character Inventory").is_visible_in_tree(), "No separate Inventory destination")
     for destination in DESTINATIONS:
+        if destination == "Character Inventory":
+            continue # Inventory is exercised through the visible Profile destination below.
         var button: Button = camp.destination_button(destination)
         check(button != null and button.is_visible_in_tree() and not button.disabled
             and button.focus_mode != Control.FOCUS_NONE, "Live focusable destination " + destination)
@@ -264,6 +266,8 @@ func ac5_destinations_battles_and_fresh_game() -> void:
         check(camp.open_destination_name() == route, "Opened " + destination)
         if destination == "Character Profile":
             check(not camp.sheet.inventory_page, "Profile opens on the character page")
+            await click(camp.sheet.page.get_node("Inventory"))
+            check(camp.sheet.inventory_page, "Inventory opens through Profile tab")
         if destination == "Blacksmith":
             for category in ["Weapons", "Equipment"]:
                 if category == "Equipment":
@@ -279,6 +283,8 @@ func ac5_destinations_battles_and_fresh_game() -> void:
             await key(KEY_ESCAPE)
         check(camp.open_destination_name() == "" and button.is_visible_in_tree(),
             "Back to Camp returns from " + destination)
+        if destination == "Character Profile":
+            check(focus() == button, "Back restores portrait focus from Inventory")
         check(GameState.character == before, "Character record unchanged after " + destination)
     check(camp.destination_button("Town Square") == null and camp.destination_button("The Bent Wren") == null
         and not camp.open_destination("Town Square") and not camp.open_destination("The Bent Wren"),
@@ -302,7 +308,7 @@ func ac5_destinations_battles_and_fresh_game() -> void:
         check(encounter.battle.outcome == outcome, "Battle resolved as " + outcome)
         await click(return_button)
         check(await wait_for_scene(CAMP), outcome + " returns to Camp")
-        check(GameState.character == before and "You" in visible_text(current_scene),
+        check(GameState.character == before and current_scene.profile_button.is_visible_in_tree() and current_scene.profile_button.accessibility_name == "Unknown",
             "Camp keeps the same protagonist after " + outcome)
     change_scene_to_file(OPENING)
     check(await wait_for_scene(OPENING), "Return to the opening screen")
@@ -448,7 +454,7 @@ func skip_film(film: String, how: String) -> void:
     var audio := movie.find_child("Audio", true, false) as AudioStreamPlayer
     check(movie.film_path == film and movie.failure.is_empty() and picture != null
         and audio != null and not movie.paused, "Playing " + film)
-    if FileAccess.file_exists("res://private/film/"+film.get_file().get_basename()+".json"):
+    if FileAccess.file_exists(""+film.get_file().get_basename()+".json"):
         check(picture.texture != null and picture.is_visible_in_tree() and audio.stream is AudioStreamOggVorbis
             and audio.playing and not audio.stream_paused, "Approved picture and audio")
     else:

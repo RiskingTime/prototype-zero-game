@@ -88,7 +88,7 @@ func run() -> void:
     for path in [ROOTS, ASH, WATCH]:
         expect(not ResourceLoader.exists(path), "Superseded music excluded: " + path)
     expect(is_equal_approx(music.volume_db, -10.0) and music.bus == &"Master", "Documented level on Master")
-    var approved := FileAccess.file_exists("res://private/opening/roots.ogg.bin")
+    var approved := false
     State.start_new_game()
     await open(OPENING)
     if approved:

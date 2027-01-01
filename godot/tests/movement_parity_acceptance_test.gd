@@ -3,8 +3,9 @@ extends SceneTree
 # Stage 29 Phase A independent reviewer acceptance test (Claude): S29-01 gameplay parity.
 # For seeded battles on Mossgate Road and the Causeway, one deterministic command stream is
 # played through the real scene (play_cell, select_action, end_player_turn, _enemy_step) in
-# six playback combinations: Normal, 2x and Instant, each with the detailed roll dialog and with
-# compact feedback. Playback advances on the test-only manual clock; detailed dice are
+# six playback combinations: Normal, 2x and Instant, each with compact gameplay and with
+# an isolated detailed-roll presentation of the same committed resolution records. The retired
+# mandatory gameplay modal remains disabled in every mode. Playback advances on the test-only manual clock; detailed dice are
 # confirmed only after they land. After every settled command the authoritative state is
 # digested: round, active unit, every unit's cell, HP, AP, movement spend, initiative, turn
 # count and slow expiry, the log, the outcome, the movement and resolution serials and the
@@ -69,7 +70,7 @@ func _run() -> void:
                 started.clear()
                 finished.clear()
                 cancelled = 0
-                var run := play_scene(scene, where)
+                var run := play_scene(scene, where, mode[1])
                 var trace: Array = run[0]
                 if reference.is_empty():
                     reference = trace
@@ -90,6 +91,9 @@ func _run() -> void:
                 check(once and cancelled == 0, where + ": every move finished exactly once and none was cancelled")
                 if mode[1]:
                     dialog_counts[mode[0]] = run[2]
+                # The completed run has no pending movement or enemy timer.
+                # Release queued presentation nodes before the next full replay.
+                await process_frame
             check(dialog_counts.get("instant", -1) == dialog_counts.get("fast", -2) and dialog_counts.get("fast", -2) == dialog_counts.get("normal", -3),
                 "%s seed %d: detailed mode shows the same roll dialogs at every speed %s" % [name, battle_seed, dialog_counts])
             dialogs += dialog_counts.get("normal", 0)
@@ -128,14 +132,18 @@ func settle(scene, where: String) -> int:
     return dialogs
 
 
-func play_scene(scene, where: String) -> Array:
+func play_scene(scene, where: String, detailed: bool) -> Array:
     var rules = scene.battle
     var trace := [state(rules)]
     var commands := []
     var dialogs := 0
+    var diagnostic = preload("res://scripts/roll_dialog.gd").new()
+    scene.add_child(diagnostic)
+    diagnostic.time_scale = 0.01
     for i in COMMAND_LIMIT:
         if not rules.outcome.is_empty():
             break
+        var prior_serial: int = rules.last_resolution.get("serial", -1)
         var who = rules.active
         if who.team == "enemy":
             commands.append(["enemy"])
@@ -151,8 +159,21 @@ func play_scene(scene, where: String) -> Array:
             else:
                 scene.end_player_turn()
         dialogs += settle(scene, where)
+        check(not scene.is_roll_dialog_open(), where + ": compact gameplay never requires a modal")
+        if detailed and rules.last_resolution.get("serial", -1) != prior_serial:
+            var before := state(rules)
+            diagnostic.open(rules.last_resolution)
+            for j in 400:
+                if diagnostic.is_ready():
+                    break
+                diagnostic._process(0.25)
+            check(diagnostic.record() == rules.last_resolution, where + ": detailed view uses exact committed dice")
+            check(diagnostic.dismiss(), where + ": landed dice can be confirmed")
+            check(state(rules) == before, where + ": detailed view cannot change committed gameplay")
+            dialogs += 1
         scene._enemy_timer.stop()
         trace.append(state(rules))
+    diagnostic.free()
     return [trace, commands, dialogs]
 
 

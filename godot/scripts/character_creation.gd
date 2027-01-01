@@ -177,7 +177,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build() -> void:
     var backdrop := TextureRect.new()
     backdrop.name = "Backdrop"
-    var forest := Ornate.private_plate("res://private/creator/forest.bin")
+    var forest := Ornate.private_plate("")
     backdrop.texture = forest if forest else BACKDROP
     backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     backdrop.stretch_mode = TextureRect.STRETCH_SCALE

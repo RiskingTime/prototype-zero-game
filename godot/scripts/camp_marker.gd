@@ -7,7 +7,10 @@ var board := false
 
 
 func configure(caption: String, centre: Vector2, point: Vector2, area: Rect2) -> void:
-    board = caption == "Town Square"
+    board = false
+    if caption == "Town Square":
+        centre = area.get_center()
+        point = centre
     name = caption.replace(" ", "")
     accessibility_name = caption
     text = "" if board else caption

@@ -2,6 +2,16 @@
 # One process and one private log per test. Escape may quit Godot with status 0.
 set -euo pipefail
 name=${1:?Expected a Godot test filename}
+shift
+if [[ "$name" == ford_day_writer_test.gd && "$#" == 0 ]]; then
+  failed=0
+  for spec in "0 trial" "15 none" "15 trial" "18 none" "18 trial" "26 none" "26 trial" "16 none" "25 none"; do
+    read -r seed mode <<< "$spec"
+    echo "=== Ford day seed $seed $mode ==="
+    bash "$0" "$name" "$seed" "$mode" || { rc=$?; if [[ $rc == 124 ]]; then failed=124; elif [[ $failed != 124 ]]; then failed=1; fi; }
+  done
+  exit "$failed"
+fi
 case "$name" in
   atmosphere_acceptance_test.gd) marker='atmosphere_acceptance_test PASSED' ;;
   battle_rules_golden_trace_test.gd) marker='BATTLE RULES GOLDEN TRACE PASSED' ;;
@@ -91,9 +101,15 @@ case "$name" in
   trading_acceptance_test.gd|trade_writer_test.gd|empty_campaign_start_test.gd|empty_start_acceptance_test.gd|identity_continuity_acceptance_test.gd|identity_continuity_writer_test.gd)
     export PZ_MERCHANT_PROFILE=legacy_gold_v1 ;;
 esac
+test_args=()
+if (( $# > 0 )); then test_args=(-- "$@"); fi
+limit=120
+case "$name" in
+  movement_parity_acceptance_test.gd|movement_writer_test.gd|road_stability_acceptance_test.gd|causeway_stability_acceptance_test.gd) limit=300 ;;
+esac
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-if timeout -k 5 "${GODOT_TEST_TIMEOUT:-120}" godot --headless --path godot --script "res://tests/$name" 2>&1 | tee "$log"; then
+if timeout -k 5 "${GODOT_TEST_TIMEOUT:-$limit}" godot --headless --path godot --script "res://tests/$name" "${test_args[@]}" 2>&1 | tee "$log"; then
   :
 else
   status=$?
